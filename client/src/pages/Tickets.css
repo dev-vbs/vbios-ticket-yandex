@@ -85,6 +85,36 @@
   border-bottom: 1px solid var(--mantine-color-default-border);
   margin-bottom: var(--mantine-spacing-md);
 }
+.ticket-create-hero {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 15px;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: 16px;
+  background: linear-gradient(135deg, var(--mantine-primary-color-light), var(--mantine-color-body));
+}
+.ticket-create-hero__icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  border-radius: 13px;
+  color: var(--mantine-primary-color-filled);
+  background: var(--mantine-color-body);
+  box-shadow: 0 5px 16px #00000012;
+}
+.ticket-create-hero__title { font-size: 15px; font-weight: 700; margin-bottom: 2px; }
+.ticket-create-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+  color: var(--mantine-color-dimmed);
+  font-size: 11px;
+}
+.ticket-create-steps span { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.ticket-create-steps b { color: var(--mantine-primary-color-filled); font-size: 10px; letter-spacing: .04em; }
 .ticket-create__options {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -215,4 +245,5 @@
  .ticket-create .mantine-Modal-header{padding:16px}
  .ticket-create .mantine-Modal-body{padding:16px}
  .ticket-create-note{line-height:1.6}
+ .ticket-create-steps { grid-template-columns: 1fr; gap: 5px; }
 }

@@ -1101,7 +1101,18 @@ export default function Tickets() {
         size="md"
       >
         <Stack gap="md">
-          <Text size="sm" c="dimmed">Опишите вопрос и приложите скриншот, если он поможет разобраться.</Text>
+          <div className="ticket-create-hero">
+            <div className="ticket-create-hero__icon"><IconHeadset size={22} /></div>
+            <div>
+              <Text className="ticket-create-hero__title">Поможем разобраться</Text>
+              <Text size="sm" c="dimmed">Опишите вопрос и приложите скриншот, если он поможет разобраться.</Text>
+            </div>
+          </div>
+          <div className="ticket-create-steps" aria-label="Как работает обращение">
+            <span><b>01</b> Опишите вопрос</span>
+            <span><b>02</b> Получите ответ ИИ</span>
+            <span><b>03</b> Подключите оператора</span>
+          </div>
           {(creating || sending) && <Progress value={uploadProgress} aria-label="Передача вложения" />}
           <Text className="ticket-create-note" size="xs" c="dimmed">{aiAvailable ? 'Сначала вам ответит ИИ-помощник. Кнопка «Связаться с оператором» доступна внутри обращения.' : 'Ваше обращение получит сотрудник поддержки.'}</Text>
           <div className="ticket-create-layout">
