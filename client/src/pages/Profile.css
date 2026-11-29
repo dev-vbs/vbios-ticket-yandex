@@ -74,3 +74,21 @@
   .profile-shortcuts small { display: none; }
   .profile-photo-actions .mantine-Button-root { min-height: 44px; }
 }
+/* Profile: make the account overview feel like a clear, calm starting point. */
+.profile-page > .page-header { padding: 4px 2px 8px; }
+.profile-page .page-header__title { letter-spacing: -0.035em; font-size: clamp(26px, 3vw, 36px); }
+.profile-page .profile-card--account { box-shadow: 0 14px 38px color-mix(in srgb, var(--ui-accent) 11%, transparent); }
+.profile-page .profile-card--account::after { content:''; position:absolute; width:190px; height:190px; right:-76px; top:-92px; border-radius:50%; border:1px solid color-mix(in srgb, var(--ui-accent) 22%, transparent); box-shadow:0 0 0 20px color-mix(in srgb, var(--ui-accent) 5%, transparent),0 0 0 42px color-mix(in srgb, var(--ui-accent) 3%, transparent); pointer-events:none; }
+.profile-page .profile-account-info,.profile-page .profile-referrals { position:relative; z-index:1; }
+.profile-page .profile-referrals { box-shadow:0 8px 24px #0000000a; }
+.profile-page .profile-contact-value { padding:13px 14px; border:1px solid var(--ui-border); border-radius:12px; background:var(--ui-surface-soft); }
+.profile-page .profile-form .mantine-InputWrapper-root { gap:5px; }
+.profile-page .profile-form .mantine-InputWrapper-label { letter-spacing:.01em; }
+.profile-page .profile-shortcuts a { transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease; }
+.profile-page .profile-shortcuts a:hover { transform:translateY(-2px); box-shadow:0 8px 20px #0000000b; }
+@media(max-width:700px) {
+  .profile-page > .page-header { padding-inline:0; }
+  .profile-page .profile-card--account { box-shadow:0 8px 24px color-mix(in srgb, var(--ui-accent) 8%, transparent); }
+  .profile-page .profile-contact-value { padding:11px 12px; }
+  .profile-page .profile-shortcuts a:hover { transform:none; }
+}
