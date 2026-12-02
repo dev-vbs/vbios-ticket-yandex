@@ -1363,6 +1363,18 @@ sub process_message {
         }
     }
 
+    if ( defined $args{update_id} && $args{update_id} =~ /\A[0-9]+\z/ ) {
+        my $key = 'telegram:update:' . unpack('H*', sha256($self->token)) . ':' . $args{update_id};
+        my $redis = cache->redis;
+        my $claimed = $redis->set($key, 1, 'NX', 'EX', 172800);
+        unless ( $claimed ) {
+            return { msg => 'Telegram update already received' } if $redis->get($key);
+            report->status(503);
+            report->add_error('Telegram update cache unavailable');
+            return undef;
+        }
+    }
+
     my $user = $self->auth();
 
     if ( my $data = $self->get_pre_checkout_query ) {
