@@ -341,7 +341,6 @@ sub api_data_by_auth {
     my $oauth2 = $self->data_by_name('oauth2') || {};
     my $telegram = $self->data_by_name('telegram') || {};
     my $passkey = $self->data_by_name('passkey') || {};
-
     my %args = @_;
     my %providers;
     for my $provider ( keys %$oauth2 ) {

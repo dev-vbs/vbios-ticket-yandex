@@ -243,6 +243,7 @@ state $routes //= {
         skip_check_auth => 1,
         params => {
             login    => { type => 'string', required => 1, min_length => 1, max_length => 64 },
+            login_type => { type => 'string', required => 0, enum => ['login','email'] },
             password => { type => 'string', required => 1, min_length => 1, max_length => 128 },
             otp_token => { type => 'string', required => 0, min_length => 1, max_length => 128 },
         },
@@ -448,6 +449,32 @@ state $routes //= {
         method => 'passwd_reset_request',
         skip_check_auth => 1,
         swagger => { summary => 'Запрос на сброс пароля пользователя' },
+    },
+},
+'/user/passwd/reset/code' => {
+    swagger => { tags => 'Пользователи' },
+    POST => {
+        controller => 'User',
+        method => 'passwd_reset_code_request',
+        skip_check_auth => 1,
+        params => {
+            email => { type => 'email', required => 1, max_length => 254 },
+        },
+        swagger => { summary => 'Запрос кода восстановления пароля на подтверждённый email' },
+    },
+},
+'/user/passwd/reset/code/verify' => {
+    swagger => { tags => 'Пользователи' },
+    POST => {
+        controller => 'User',
+        method => 'passwd_reset_code_verify',
+        skip_check_auth => 1,
+        params => {
+            email => { type => 'email', required => 1, max_length => 254 },
+            code => { type => 'string', required => 1, min_length => 6, max_length => 6 },
+            password => { type => 'string', required => 1, min_length => 8, max_length => 128 },
+        },
+        swagger => { summary => 'Установка нового пароля по одноразовому коду' },
     },
 },
 '/user/passwd/reset/verify' => {
@@ -2067,6 +2094,38 @@ state $routes //= {
         },
     },
 },
+'/telegram/get_updates' => {
+    POST => {
+        params => {
+            token => { type => 'string', required => 1, min_length => 1, max_length => 128, pattern => '^[0-9]+:[A-Za-z0-9_-]+\z' },
+        },
+        controller => 'Transport::Telegram',
+        method => 'get_updates',
+        args => {
+            format => 'json',
+        },
+        swagger => {
+            summary => 'Получение обновлений Telegram бота (getUpdates)',
+        },
+    },
+},
+'/telegram/send_message' => {
+    POST => {
+        params => {
+            token   => { type => 'string', required => 1, min_length => 1, max_length => 128, pattern => '^[0-9]+:[A-Za-z0-9_-]+\z' },
+            chat_id => { type => 'string', required => 1, min_length => 1, max_length => 64, pattern => '^(?:-?[0-9]+|@[A-Za-z0-9_]+)\z' },
+            text    => { type => 'string', min_length => 1, max_length => 4096 },
+        },
+        controller => 'Transport::Telegram',
+        method => 'send_test_message',
+        args => {
+            format => 'json',
+        },
+        swagger => {
+            summary => 'Отправка тестового сообщения Telegram ботом',
+        },
+    },
+},
 
 # ─── MAX (VK / OK messenger) bot ─────────────────────────────────────────────
 '/max/bot/*' => {
@@ -2169,6 +2228,7 @@ state $routes //= {
         params => {
             profile          => { type => 'string' },
             register_if_not_exists => { type => 'boolean' },
+            partner_id       => { type => 'integer', min => 2 },
             bind_to_profile  => { type => 'boolean' },
             bind_only_if_new => { type => 'boolean' },
             session_id       => { type => 'string', min => 1 },
@@ -2228,6 +2288,7 @@ state $routes //= {
             return_url             => { type => 'string' },
             scope                  => { type => 'string' },
             register_if_not_exists => { type => 'boolean' },
+            partner_id             => { type => 'integer', min => 2 },
             bind_to_profile        => { type => 'boolean' },
             bind_only_if_new       => { type => 'boolean' },
             session_id             => { type => 'string', min => 1 },
@@ -2272,6 +2333,7 @@ state $routes //= {
             return_url             => { type => 'string' },
             scope                  => { type => 'string' },
             register_if_not_exists => { type => 'boolean' },
+            partner_id             => { type => 'integer', min => 2 },
             bind_to_profile        => { type => 'boolean' },
             bind_only_if_new       => { type => 'boolean' },
             session_id             => { type => 'string', min => 1 },
@@ -2443,6 +2505,7 @@ state $routes //= {
         params => {},
         controller => 'Cloud',
         method => 'get_user',
+        args => { format => 'json' },
     },
     PUT => {
         params => {
@@ -2452,7 +2515,8 @@ state $routes //= {
             captcha_answer => { type => 'string' },
         },
         controller => 'Cloud',
-        method => 'reg_user',
+        method => 'reg',
+        args => { format => 'json' },
     },
 },
 '/admin/cloud/user/auth' => {
@@ -2465,12 +2529,23 @@ state $routes //= {
             password => { type => 'string', required => 1, min_length => 1, max_length => 128 },
         },
         controller => 'Cloud',
-        method => 'login_user',
+        method => 'auth',
+        args => { format => 'json' },
+    },
+    PUT => {
+        params => {
+            login    => { type => 'string', required => 1, min_length => 1, max_length => 128 },
+            password => { type => 'string', required => 1, min_length => 1, max_length => 128 },
+        },
+        controller => 'Cloud',
+        method => 'reset_user_ip',
+        args => { format => 'json' },
     },
     DELETE => {
         params => {},
         controller => 'Cloud',
-        method => 'logout_user',
+        method => 'logout',
+        args => { format => 'json' },
     },
 },
 '/admin/cloud/paysystems' => {
@@ -2478,6 +2553,7 @@ state $routes //= {
         params => {},
         controller => 'Cloud',
         method => 'paysystems',
+        args => { format => 'json' },
     },
 },
 '/admin/cloud/currencies' => {
@@ -2487,6 +2563,7 @@ state $routes //= {
         },
         controller => 'Cloud::Currency',
         method => 'currencies',
+        args => { format => 'json' },
     },
     POST => {
         params => {
@@ -2494,6 +2571,7 @@ state $routes //= {
         },
         controller => 'Cloud::Currency',
         method => 'save',
+        args => { format => 'json' },
     },
 },
 '/admin/cloud/proxy/*' => {
@@ -2502,33 +2580,25 @@ state $routes //= {
         params => {},
         controller => 'Cloud',
         method => 'proxy',
-        args => {
-            format => 'json',
-        },
+        args => { format => 'json' },
     },
     POST => {
         params => {},
         controller => 'Cloud',
         method => 'proxy',
-        args => {
-            format => 'json',
-        },
+        args => { format => 'json' },
     },
     PUT => {
         params => {},
         controller => 'Cloud',
         method => 'proxy',
-        args => {
-            format => 'json',
-        },
+        args => { format => 'json' },
     },
     DELETE => {
         params => {},
         controller => 'Cloud',
         method => 'proxy',
-        args => {
-            format => 'json',
-        },
+        args => { format => 'json' },
     },
 }
 
@@ -2815,7 +2885,9 @@ if ( my $p = $router->match( sprintf("%s:%s", $ENV{REQUEST_METHOD}, $uri )) ) {
         );
     } elsif ( $ENV{REQUEST_METHOD} eq 'PUT' ) {
         my $ret = $service->$method( %safe_args );
-        if ( length $ret ) {
+        if ( $safe_args{format} ) {
+            @data = ( $ret );
+        } elsif ( length $ret ) {
             if ( ref $ret eq 'HASH' ) {
                 push @data, $ret;
             } elsif ( ref $ret eq 'ARRAY' ) {
