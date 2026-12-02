@@ -519,6 +519,22 @@ sub bot {
         return undef;
     }
 
+    # Event notifications can be queued more than once by a retried spool
+    # task. Keep one delivery per user, profile, command and arguments during
+    # the retry window. Interactive menu commands remain unaffected.
+    if ( defined $cmd && $cmd =~ /\Anotification[:_]/i ) {
+        my $args_key = ref($args) eq 'ARRAY' ? join(',', map { defined $_ ? "$_" : '' } @$args) : '';
+        my $identity = join(':', $self->user->id || 0, $self->profile_name || '', $cmd, $args_key);
+        my $digest = unpack('H*', sha256($identity));
+        my $key = 'telegram:notification:' . $digest;
+        my $redis = cache->redis;
+        my $claimed = $redis->set($key, 1, 'NX', 'EX', 90);
+        unless ($claimed) {
+            return { message => 'duplicate notification suppressed' } if $redis->get($key);
+            logger->warning('Telegram notification deduplication unavailable');
+        }
+    }
+
     return $self->exec_template(
         cmd => $cmd,
         args => $args,
