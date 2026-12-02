@@ -342,10 +342,13 @@ sub api_data_by_auth {
     my $telegram = $self->data_by_name('telegram') || {};
     my $passkey = $self->data_by_name('passkey') || {};
 
+    my %args = @_;
     my %providers;
     for my $provider ( keys %$oauth2 ) {
         my $provider_cfg = $oauth2->{$provider} || {};
-        if ( $provider_cfg->{enabled} == JSON::true ) {
+        next unless ref($provider_cfg) eq 'HASH';
+        next if ($provider eq 'keycloak' || $provider_cfg->{only_admin}) && !$args{admin};
+        if ( ($provider_cfg->{enabled} // JSON::false) == JSON::true ) {
             $providers{$provider} = {
                 enabled => ( $provider_cfg->{client_id} && $provider_cfg->{client_secret} ) ? JSON::true : JSON::false,
             };

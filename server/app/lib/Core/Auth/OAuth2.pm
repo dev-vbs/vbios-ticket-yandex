@@ -1,7 +1,7 @@
 package Core::Auth::OAuth2;
 
 use v5.14;
-use parent 'Core::Auth::Base', 'Core::Auth::OAuth2::Google', 'Core::Auth::OAuth2::Yandex', 'Core::Auth::OAuth2::GitHub';
+use parent 'Core::Auth::Base', 'Core::Auth::OAuth2::Google', 'Core::Auth::OAuth2::Yandex', 'Core::Auth::OAuth2::GitHub', 'Core::Auth::OAuth2::Keycloak';
 use Core::Base;
 use SHM qw( validate_session );
 use Core::System::ServiceManager qw( get_service logger );
@@ -86,6 +86,11 @@ sub oauth2_init {
         || ($args{return_url} && !Core::Utils::safe_return_url($args{return_url}))) {
         report->status(400);
         report->error('Invalid redirect URL');
+        return undef;
+    }
+    if ($provider eq 'keycloak' && $args{bind_to_profile}) {
+        report->status(400);
+        report->error('Keycloak is available for administrator sign-in only');
         return undef;
     }
     if ($args{bind_to_profile}) {
@@ -515,6 +520,10 @@ sub oauth2_callback {
         return undef;
     }
 
+    if ( $provider eq 'keycloak' && ($args{bind_to_profile} || !$claims->{email}{verified}) ) {
+        return { error => 'Keycloak requires a verified email and administrator sign-in' };
+    }
+
     if ( $uid && $self->user->id($uid) ) {
         switch_user( $uid );
 
@@ -538,13 +547,22 @@ sub oauth2_callback {
     my $user;
     if ( $login_obj ) {
         my $settings = $provider_login_obj ? ( $provider_login_obj->get_settings || {} ) : {};
-        unless ( $self->oauth2_account_is_linked( $settings )
+        my $linked = $self->oauth2_account_is_linked( $settings )
             && defined $settings->{subject} && $settings->{subject} eq $claims->{subject}
-            && $provider_login_obj->get_user_id == $login_obj->get_user_id ) {
+            && $provider_login_obj->get_user_id == $login_obj->get_user_id;
+        my $auto_link = $provider eq 'keycloak' && $pcfg->{auto_link} && !$provider_login_obj;
+        unless ( $linked || $auto_link ) {
             return { error => "Account with this email exists but is not linked to $provider yet. Log in and link your $provider account from your profile first." };
         }
         $user = $self->user->id( $login_obj->get_user_id );
+        if ( $provider eq 'keycloak' && (!$user || !$user->is_admin
+            || ($linked && ($settings->{issuer} // '') ne $pcfg->{issuer})) ) {
+            return { error => 'Keycloak administrator account mismatch' };
+        }
+        $claims->{issuer} = $pcfg->{issuer} if $provider eq 'keycloak';
         $self->save_oauth2_account( $user, $provider, $claims );
+    } elsif ( $pcfg->{no_register} ) {
+        return { error => "No SHM account found for this email ($provider)" };
     } else {
         $user = $self->user->reg(
             login => $email,

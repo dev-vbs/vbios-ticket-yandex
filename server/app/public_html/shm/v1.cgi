@@ -98,6 +98,17 @@ state $routes //= {
         },
     },
 },
+'/system/admin/auth' => {
+    swagger => { tags => 'Авторизация' },
+    GET => {
+        params => {},
+        args => { admin => 1 },
+        skip_check_auth => 1,
+        controller => 'Config',
+        method => 'api_data_by_auth',
+        swagger => { summary => 'Способы входа для админки' },
+    },
+},
 '/apps' => {
     GET => {
         params => {}, controller => 'Config', method => 'api_data_by_apps',

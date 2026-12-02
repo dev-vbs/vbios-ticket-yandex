@@ -31,7 +31,7 @@ sub save_browser_state {
 
 sub provider_names {
     my $self = shift;
-    my @providers = @_ ? @_ : qw(google yandex github);
+    my @providers = @_ ? @_ : qw(google yandex github keycloak);
     return sort grep { $self->can("${_}_config") } @providers;
 }
 
