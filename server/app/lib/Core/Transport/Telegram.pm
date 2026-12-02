@@ -404,7 +404,10 @@ sub send {
     my @profiles = $self->profile_name
         ? ( $self->profile_name )
         : $self->user_profiles();
-    for my $profile ( @profiles ) {
+    my %sent_to;
+    my $chat_override = $self->{chat_id} if $self->profile_name;
+    for my $profile ( sort @profiles ) {
+        $self->{chat_id} = $chat_override;
         $self->profile( $profile );
 
         unless ( $self->{chat_id} ) {
@@ -426,6 +429,11 @@ sub send {
             push @ret, { msg => "Чат с ботом не найден: пользователь ещё не запустил бота", profile => $profile };
             next;
         }
+
+        # Old and named profiles can refer to the same Telegram bot and chat.
+        # Keep distinct bots and destinations independent.
+        my $destination = join ':', $self->token, $settings{chat_id} || $self->chat_id;
+        next if $sent_to{$destination};
 
         my $response;
         if ( ref $data ) {
@@ -463,6 +471,7 @@ sub send {
 
         my $message = decode_json( $response->decoded_content );
         if ( $response->is_success ) {
+            $sent_to{$destination} = 1;
             logger->info( $message );
             push @ret, {
                 message => 'successful',
