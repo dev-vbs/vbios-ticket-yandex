@@ -1,4 +1,22 @@
 services:
+  cloud:
+    build:
+      context: ./cloud
+    restart: unless-stopped
+    profiles: [cloud]
+    environment:
+      CLOUD_PORT: "8095"
+      CLOUD_DB_HOST: "${MYSQL_HOST:-mysql}"
+      CLOUD_DB_USER: "${MYSQL_USER}"
+      CLOUD_DB_PASSWORD: "${MYSQL_PASS}"
+      CLOUD_DB_NAME: "${MYSQL_DATABASE}"
+      CLOUD_JWT_SECRET: "${CLOUD_JWT_SECRET:?Set CLOUD_JWT_SECRET}"
+    ports:
+      - "${CLOUD_PORT:-127.0.0.1:8095}:8095"
+    depends_on:
+      mysql:
+        condition: service_healthy
+
   api:
     image: "${SHM_REPO}/vbios-api:${CORE_VERSION}"
     pull_policy: always
