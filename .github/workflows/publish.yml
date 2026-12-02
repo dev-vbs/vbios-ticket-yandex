@@ -70,18 +70,35 @@ jobs:
       - name: Prepare backend version metadata
         if: matrix.context == './server'
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          # SHM reads this file during init and exposes it through /admin/system/version.
-          VERSION="$(git tag --sort=-v:refname | head -n1 | sed 's/^v//' || true)"
-          VERSION="${VERSION:-3.7.0}"
-          SHORT_SHA="${GITHUB_SHA:0:12}"
-          cat > server/app/version.json <<EOF
-          {
-            "version": "${VERSION}-${SHORT_SHA}",
-            "commitSha": "${GITHUB_SHA}",
-            "releaseUrl": "https://github.com/${GITHUB_REPOSITORY}/releases/tag/v${VERSION}"
-          }
-          EOF
+          release_file="$(mktemp)"
+          status="$(curl --silent --show-error --retry 2 --max-time 15 \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H 'Accept: application/vnd.github+json' \
+            --output "$release_file" --write-out '%{http_code}' \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/releases/latest")"
+          case "$status" in
+            200)
+              tag="$(jq -er '.tag_name | strings | select(length > 0)' "$release_file")"
+              version="${tag#v}"
+              release_url="$(jq -er '.html_url | strings | select(length > 0)' "$release_file")"
+              ;;
+            404)
+              version="0.0.0"
+              release_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases"
+              ;;
+            *)
+              echo "::error::GitHub Releases returned HTTP $status"
+              exit 1
+              ;;
+          esac
+
+          jq -n --arg version "$version-${GITHUB_SHA:0:12}" \
+            --arg commitSha "$GITHUB_SHA" --arg releaseUrl "$release_url" \
+            '{version: $version, commitSha: $commitSha, releaseUrl: $releaseUrl}' \
+            > server/app/version.json
           cat server/app/version.json
       - name: Normalize registry owner
         id: owner
