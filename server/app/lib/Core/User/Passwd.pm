@@ -205,6 +205,12 @@ sub passwd_reset_request {
         return { msg => 'User is blocked' };
     }
 
+    my @verified_emails = grep { $_->{email_verified} } $self->get_emails;
+    my ($destination) = grep { $email_confirmed && lc($_->{email}) eq lc($email) } @verified_emails;
+    $destination ||= $verified_emails[0];
+    return { msg => 'Verified email required' } unless $destination;
+    my $send_to = $destination->{email};
+
     unless ( cfg('cli')->{use_for_reset_password} ) {
         $self->make_event( 'user_password_reset' );
         return { msg => 'Successful' };
@@ -229,14 +235,6 @@ sub passwd_reset_request {
             expires => $expires,
         },
     });
-
-    # SECURITY: the reset token must only ever be delivered to an address
-    # already tied to the resolved account. Never trust a client-supplied
-    # `email` that just happens to be sent alongside a different `login` —
-    # otherwise anyone could redirect another user's reset token to an
-    # address of their choosing (login=<victim>, email=<attacker>).
-    my $send_to = ( $email_confirmed ? $email : undef ) || $self->get_email->{email};
-    return { msg => 'Email not found' } unless $send_to;
 
     my $project_name = cfg('company')->{name} || 'SHM';
     my $url = cfg('cli')->{url};

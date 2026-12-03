@@ -51,7 +51,7 @@ function AppContent() {
   const hasAddToHomeScreen = searchParams.has('addToHomeScreen');
   const isPWA = window.matchMedia('(display-mode: standalone)').matches || !!(window.navigator as Navigator & { standalone?: boolean }).standalone;
 
-  const { isAuthenticated, isLoading, setUser, setIsLoading, user } = useStore();
+  const { isAuthenticated, isLoading, setUser, setIsLoading, user, userEmail, userEmailVerified, isEmailLoaded, setOpenEmailModal, setOpenVerifyModal } = useStore();
   const { t, i18n } = useTranslation();
   const {
     modalOpen: globalEmailModalOpen,
@@ -267,6 +267,24 @@ function AppContent() {
   );
 
 
+
+  if (config.EMAIL_REQUIRED === 'true' && (!isEmailLoaded || !userEmail || !Number(userEmailVerified))) {
+    return (
+      <>
+        {emailRequiredModal}
+        {verifyRequiredModal}
+        <Center mih="100vh" p="lg">
+          <Stack maw={420} align="center" gap="md">
+            <Text fw={700} size="xl">{t('profile.verifyEmail')}</Text>
+            <Text ta="center">{t('profile.emailHint')}</Text>
+            <Button onClick={() => userEmail ? setOpenVerifyModal(true) : setOpenEmailModal(true)}>
+              {t(userEmail ? 'profile.verify' : 'profile.linkEmail')}
+            </Button>
+          </Stack>
+        </Center>
+      </>
+    );
+  }
 
   return (
     <>
