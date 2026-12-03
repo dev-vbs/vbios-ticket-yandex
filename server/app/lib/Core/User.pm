@@ -348,11 +348,27 @@ sub auth {
     }
 
     my $login = $self->logins->id( $args{login}, $args{login_type} );
-    # Telegram registration stores the numeric login under a separate type.
-    if ( !$login && !$args{login_type} && $args{login} =~ /\A[1-9][0-9]*\z/ ) {
-        $login = $self->logins->id( $args{login}, 'telegram' );
+    my ($user, $login_password, $password);
+    my $numeric_login = !$args{login_type} && $args{login} =~ /\A[1-9][0-9]*\z/;
+
+    # An unqualified numeric login can also be a Telegram ID. Try the
+    # existing account first to preserve ordinary login and phone precedence.
+    for my $candidate_type ( 'primary', $numeric_login ? ('telegram') : () ) {
+        my $candidate = $candidate_type eq 'primary'
+            ? $login : $self->logins->id( $args{login}, 'telegram' );
+        next unless $candidate;
+
+        my $owner = $self->id( $candidate->user_id );
+        my $account_password = $candidate->get_password;
+        my $stored = $account_password || $owner->get_password;
+        next unless $stored && $owner->verify_password( $args{password}, $stored, $candidate->get_login );
+
+        ($login, $user, $login_password, $password) = ($candidate, $owner, $account_password, $stored);
+        last;
     }
-    unless ( $login ) {
+
+    unless ( $user ) {
+        $self->report->add_error('Incorrect login or password') if $login;
         return undef;
     }
 
@@ -366,20 +382,12 @@ sub auth {
         return undef;
     }
 
-    my $self = $self->id( $login->user_id );
-    if ( $self->is_blocked ) {
+    if ( $user->is_blocked ) {
         $self->report->add_error('Account blocked');
         return undef;
     }
 
-    my $login_password = $login->get_password;
-    my $password = $login_password || $self->get_password;
-    return undef unless $password;
-
-    unless ( $self->verify_password( $args{password}, $password, $login->get_login ) ) {
-        $self->report->add_error('Incorrect login or password: ' . $login->get_login );
-        return undef;
-    }
+    $self = $user;
 
     # Auto-upgrade to current scheme ($N$) on successful login
     if ( $password !~ /^\$\d+\$/ ) {

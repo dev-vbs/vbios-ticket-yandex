@@ -954,9 +954,6 @@ vBios предоставляет доступ к цифровым VPN-услуг
 {{ END }}
 
 {{ cabinet_login = user.login || '' }}
-{{ IF cabinet_login.match('^[1-9][0-9]*$') && user.logins.id(cabinet_login, 'telegram', 'user_id', user.id) }}
-  {{ cabinet_login = 'tg:' _ cabinet_login }}
-{{ END }}
 {{ IF !cabinet_login }}
   {{ tg_api(sendMessage = { text = 'У аккаунта нет логина для входа в кабинет. Обратитесь в поддержку.' }) }}
   {{ STOP }}
