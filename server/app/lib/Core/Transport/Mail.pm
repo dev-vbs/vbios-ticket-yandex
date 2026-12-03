@@ -241,11 +241,13 @@ sub send_mail {
         Encoding => 'B',
     );
 
+    $args{message_id} ||= message_id( $args{from} );
+
     my $email = Email::Simple->create(
         header => [
             From    => sprintf("%s <%s>", $encoded_from_name, $args{from} ),
             # 550 5.7.1, RFC 5322
-            'Message-ID' => $args{message_id} || message_id( $args{from} ),
+            'Message-ID' => $args{message_id},
             'MIME-Version' => '1.0',
             To      => $args{to},
             $args{cc} ? ( Cc => $args{cc} ) : (),
@@ -319,7 +321,7 @@ sub send_mail {
             # Never return id (it shouldn't be saved into user_services setting)
         },
         mail => {
-            map { $_ => $args{$_} } qw(host from to subject template_id template_name),
+            map { $_ => $args{$_} } qw(host from to subject template_id template_name message_id),
         },
         $err ? ( error => $err ) : (),
     };
