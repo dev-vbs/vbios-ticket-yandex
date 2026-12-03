@@ -14,7 +14,7 @@ import { IconLogin, IconUserPlus, IconHeadset, IconFingerprint, IconShieldLock, 
 import { notifications } from '@mantine/notifications';
 import { useTranslation } from 'react-i18next';
 import { auth, monitorApi, passkeyApi, userApi, telegramSessionId } from '../api/client';
-import { setCookie, clearResetLink, readResetLink } from '../api/cookie';
+import { setCookie, getResetTokenCookie, removeResetTokenCookie, parseAndSaveResetToken } from '../api/cookie';
 import { useStore } from '../store/useStore';
 
 import { config } from '../config';
@@ -109,7 +109,7 @@ export default function Login() {
   const [showResetPassword, setShowResetPassword] = useState(false);
   const [resetLoading, setResetLoading] = useState(false);
   const [showNewPasswordForm, setShowNewPasswordForm] = useState(false);
-  const [resetToken, setResetToken] = useState<{ login: string; token: string } | null>(null);
+  const [resetToken, setResetToken] = useState<string | null>(null);
   const [newPasswordData, setNewPasswordData] = useState({ password: '', confirmPassword: '' });
   const [acceptedLegal, setAcceptedLegal] = useState(false);
   const [verifyingToken, setVerifyingToken] = useState(false);
@@ -199,7 +199,8 @@ export default function Login() {
 
   useEffect(() => {
     const checkResetToken = async () => {
-      const token = readResetLink();
+      const urlToken = parseAndSaveResetToken();
+      const token = urlToken || getResetTokenCookie();
 
       if (!token) return;
 
@@ -207,19 +208,19 @@ export default function Login() {
       setResetToken(token);
 
       try {
-        const response = await userApi.verifyResetToken(token.login, token.token);
+        const response = await userApi.verifyResetToken(token);
         const msg = response.data?.data?.[0]?.msg || response.data?.data?.msg;
 
         if (msg === 'Successful') {
           setShowNewPasswordForm(true);
         } else {
           notifications.show({ title: t('common.error'), message: t('auth.invalidResetToken'), color: 'red' });
-          clearResetLink();
+          removeResetTokenCookie();
           setResetToken(null);
         }
       } catch {
         notifications.show({ title: t('common.error'), message: t('auth.invalidResetToken'), color: 'red' });
-        clearResetLink();
+        removeResetTokenCookie();
         setResetToken(null);
       } finally {
         setVerifyingToken(false);
@@ -247,7 +248,7 @@ export default function Login() {
 
     setResetLoading(true);
     try {
-      const response = await userApi.resetPasswordWithToken(resetToken.login, resetToken.token, newPasswordData.password);
+      const response = await userApi.resetPasswordWithToken(resetToken, newPasswordData.password);
       const msg = response.data?.data?.[0]?.msg || response.data?.data?.msg;
 
       if (msg === 'Password reset successful') {
@@ -258,7 +259,7 @@ export default function Login() {
     } catch {
       notifications.show({ title: t('common.error'), message: t('auth.invalidResetToken'), color: 'red' });
     } finally {
-      clearResetLink();
+      removeResetTokenCookie();
       setResetToken(null);
       setShowNewPasswordForm(false);
       setNewPasswordData({ password: '', confirmPassword: '' });
@@ -442,12 +443,6 @@ export default function Login() {
       if (loginMsg === 'Successful') {
         notifications.show({ title: t('common.success'), message: t('auth.resetSuccess'), color: 'green' });
         setShowResetPassword(false);
-        setResetLoading(false);
-        return;
-      }
-
-      if (loginMsg === 'Verified email required') {
-        notifications.show({ title: t('common.error'), message: t('auth.resetTelegramEmailRequired'), color: 'red' });
         setResetLoading(false);
         return;
       }
@@ -905,7 +900,7 @@ export default function Login() {
         opened={showNewPasswordForm}
         onClose={() => {
           setShowNewPasswordForm(false);
-          clearResetLink();
+          removeResetTokenCookie();
           setResetToken(null);
           setNewPasswordData({ password: '', confirmPassword: '' });
         }}
@@ -935,7 +930,7 @@ export default function Login() {
           <Group justify="flex-end" gap="sm">
             <Button variant="default" onClick={() => {
               setShowNewPasswordForm(false);
-              clearResetLink();
+              removeResetTokenCookie();
               setResetToken(null);
               setNewPasswordData({ password: '', confirmPassword: '' });
             }}>

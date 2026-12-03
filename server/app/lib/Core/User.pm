@@ -337,21 +337,10 @@ sub auth {
         get_smart_args( @_ ),
     );
 
-    $args{login} = lc( $args{login} // '' );
-    $args{login} =~ s/^\s+|\s+$//g;
+    $args{login} = lc( $args{login} );
     return undef unless $args{login} && $args{password};
 
-    # An explicit Telegram login avoids collisions with numeric phone aliases.
-    if ( !$args{login_type} && $args{login} =~ /\Atg:([1-9][0-9]*)\z/ ) {
-        $args{login} = $1;
-        $args{login_type} = 'telegram';
-    }
-
     my $login = $self->logins->id( $args{login}, $args{login_type} );
-    # Telegram registration stores the numeric login under a separate type.
-    if ( !$login && !$args{login_type} && $args{login} =~ /\A[1-9][0-9]*\z/ ) {
-        $login = $self->logins->id( $args{login}, 'telegram' );
-    }
     unless ( $login ) {
         return undef;
     }
@@ -557,13 +546,12 @@ sub email_verify_code_send {
         vars => \%mail_vars,
     );
 
-    my $queued = $self->send_mail_message(
+    $self->send_mail_message(
         to => $email,
         subject => $subject,
         message => $message,
     );
 
-    return { msg => 'Unable to queue verification email' } unless $queued;
     return { msg => 'Verification code sent' };
 }
 

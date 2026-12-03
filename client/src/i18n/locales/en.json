@@ -99,7 +99,6 @@
     "confirmNewPasswordLabel": "Confirm password",
     "resetPasswordButton": "Reset password",
     "passwordResetSuccess": "Password reset successfully. Please log in.",
-    "resetTelegramEmailRequired": "Recovery by Telegram ID requires a verified email. If you have not verified one, open a private chat with the bot and send /forgot_password.",
     "invalidResetToken": "Invalid or expired reset token.",
     "verifyingToken": "Verifying token...",
     "acceptLegal": "I agree to",

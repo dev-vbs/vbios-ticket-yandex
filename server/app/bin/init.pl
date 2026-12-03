@@ -105,9 +105,6 @@ if ( $ENV{DEV} || $tables_count == 0 ) {
     $config->set_value( { version => $version . $version_prefix } );
 }
 
-# Release tags can stay unchanged between images, so check the live schema.
-repair_spool_auto_increment($dbh);
-
 # Load cloud and download paysystems and templates
 get_service('Cloud::Jobs')->startup();
 
@@ -115,25 +112,6 @@ $dbh->commit();
 $dbh->disconnect();
 
 exit 0;
-
-sub repair_spool_auto_increment {
-    my ($dbh) = @_;
-    my ($type, $extra, $key) = $dbh->selectrow_array(q{
-        SELECT COLUMN_TYPE, EXTRA, COLUMN_KEY
-        FROM information_schema.COLUMNS
-        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'spool' AND COLUMN_NAME = 'id'
-    });
-    die "Cannot inspect spool.id: " . ($dbh->errstr // 'column missing') . "\n"
-        unless defined $type;
-    return if $extra =~ /\bauto_increment\b/i;
-
-    die "Unexpected spool.id definition; inspect SHOW CREATE TABLE spool\n"
-        unless $key eq 'PRI' && $type =~ /\A(?:tinyint|smallint|mediumint|int|bigint)(?:\([0-9]+\))?(?: unsigned)?\z/i;
-
-    $dbh->do("ALTER TABLE spool MODIFY COLUMN id $type NOT NULL AUTO_INCREMENT")
-        or die "Cannot restore AUTO_INCREMENT on spool.id: " . $dbh->errstr . "\n";
-    say "Restored AUTO_INCREMENT on spool.id";
-}
 
 sub import_sql_file {
     my $dbh = shift;
