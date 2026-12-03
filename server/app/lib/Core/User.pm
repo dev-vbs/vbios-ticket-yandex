@@ -473,7 +473,11 @@ sub set_bonus {
 
     my $bonus_id = $self->bonus->add( %args );
 
-    $self->set_balance( bonus => $args{bonus} );
+    unless ( $bonus_id && $self->set_balance( bonus => $args{bonus} ) ) {
+        $self->rollback;
+        $self->report->add_error('Unable to record bonus');
+        return undef;
+    }
     $self->make_event( 'bonus', settings => { bonus_id => $bonus_id } ) if $args{bonus} > 0;
 
     return $bonus_id;
@@ -537,7 +541,11 @@ sub payment {
         return undef;
     }
 
-    $self->set_balance( balance => $args{money} );
+    unless ( defined $self->set_balance( balance => $args{money} ) ) {
+        $self->rollback;
+        $self->report->add_error('Unable to update balance');
+        return undef;
+    }
     $self->add_bonuses_for_partners( $args{money} ) if $args{money} && $args{money} > 0;
 
     $self->make_event( 'payment', settings => { pay_id => $pay_id } );

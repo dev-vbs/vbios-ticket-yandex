@@ -319,7 +319,13 @@ export const servicesApi = {
   order_list: (filter?: { category?: string; service_id?: number | string }) => api.get('/service/order', {
     params: filter ? { filter: JSON.stringify(filter) } : {},
   }),
-  order: (serviceId: number) => api.put('/service/order', { service_id: serviceId }),
+  order: async (serviceId: number) => {
+    const response = await api.put('/service/order', { service_id: serviceId });
+    const data = response.data?.data;
+    const service = Array.isArray(data) ? data[0] : data;
+    if (!service?.user_service_id) throw new Error('Order response has no user service ID');
+    return response;
+  },
   getOrderList: () => api.get('/service/order'),
 };
 

@@ -199,6 +199,7 @@ sub add {
     }
 
     my $usi = $self->SUPER::add( %args );
+    return undef unless $usi;
     return $self->srv('us', _id => $usi );
 }
 
@@ -1109,6 +1110,11 @@ sub create {
     unless ( $us ) {
         switch_user( $self->user_id );
         $us = create_service( %args );
+        unless ( $us ) {
+            $self->rollback;
+            report->add_error('Unable to create user service');
+            return undef;
+        }
 
         if ( $us->get_expire && $args{end_date} ) {
             $us->set( expire => $args{end_date} );

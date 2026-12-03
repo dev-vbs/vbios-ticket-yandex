@@ -68,7 +68,7 @@ sub create_service_recursive {
 
     $args{next} = $service->get_next;
 
-    my $us = get_service('us')->add( %args );
+    my $us = get_service('us')->add( %args ) or return undef;
 
     if ( $service->get_pay_always || !$args{parent} ) {
         my %srv = $service->get;
@@ -80,12 +80,12 @@ sub create_service_recursive {
             logger->error( "Failed to add withdraw for user service: " . $us->id );
             return undef;
         }
-        $us->set( withdraw_id => $wd_id );
+        return undef unless defined $us->set( withdraw_id => $wd_id );
     }
 
     my $ss = $service->subservices;
     for ( @{ $ss } ) {
-        create_service_recursive( %{ $_ }, parent => $us->id );
+        create_service_recursive( %{ $_ }, parent => $us->id ) or return undef;
     }
 
     return $us;
