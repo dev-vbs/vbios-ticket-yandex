@@ -849,84 +849,45 @@ vBios предоставляет доступ к цифровым VPN-услуг
 {{ # Конец profile с переданными переменными }}
 
 {{ CASE '/forgot_password' }}
-{{ tg_api(deleteMessage = { message_id = message.message_id }) }}
-
-{{
-    # Пароль не передаётся через URL: параметры URL попадают в историю браузера, журналы и заголовок Referer.
-    new_password = user.set_new_passwd
-    webapp_url = config.cli.url _ '/profile'
-}}
-{{ IF !new_password }}
-  {{ tg_api(sendMessage = { text = 'Не удалось назначить пароль для кабинета. Обратитесь в поддержку.' }) }}
+{{ IF message.chat.type != 'private' }}
+  {{ tg_api(sendMessage = { text = 'Откройте личный чат с ботом, чтобы получить пароль от кабинета.' }) }}
   {{ STOP }}
 {{ END }}
 
-{{ TEXT = BLOCK }}
+{{ new_password = user.set_new_passwd }}
+{{ IF !new_password }}
+  {{ tg_api(sendMessage = { text = 'Не удалось создать пароль. Обратитесь в поддержку.' }) }}
+  {{ STOP }}
+{{ END }}
 
-🔐 <b>Новый пароль сформирован</b>
+{{ password_text = BLOCK }}
+🔐 <b>Новый пароль для кабинета</b>
 
-Привет, <b>{{ user.full_name FILTER html }}</b>!
+<b>Логин</b>
+<code>{{ user.login FILTER html }}</code>
 
-Для твоего личного кабинета был сгенерирован новый пароль.
-┌ <b>Логин:</b> 
-└─ <code>{{ user.login FILTER html }}</code>
+<b>Пароль</b>
+<code>{{ new_password FILTER html }}</code>
 
-┌ <b>Новый пароль:</b>
-└─ <code>{{ new_password FILTER html }}</code>
-
-⚠️ <b>Важно</b>
-• Сохрани этот пароль в надежном месте
-• Пароль можно изменить в любой момент
-• Никому не сообщай свои данные для входа
-
-💡 <b>Рекомендации</b>
-• Используй сложные пароли
-• Не используй один пароль на разных сервисах
-• Регулярно меняй пароль для безопасности
-
+Войдите с этими данными. Прежний пароль больше не действует. Храните новый пароль в менеджере паролей.
 {{ END }}
 
 {{ buttons = [] }}
-
-{{ # Основное действие: открыть личный кабинет }}
-{{ buttons.push([
-    { 
-        text = '🌐 Открыть приложение', 
-        url = webapp_url
-    }
-]) }}
-
-{{ buttons.push([
-    { text = '🔄 Сгенерировать снова', callback_data = '/forgot_password' }
-]) }}
-
-{{ # Дополнительные опции }}
-{{ buttons.push([
-    { text = '👤 Мой профиль', callback_data = '/profile' },
-    { text = '📱 Мои подписки', callback_data = '/list' }
-]) }}
-
-{{ # Возврат в меню }}
-{{ buttons.push([
-    { text = '🏠 Главное меню', callback_data = config.bot.mainMenuCmd }
-]) }}
-
-{{ IF config.logo.url }}
-  {{ tg_api(sendPhoto = {
-      photo = config.logo.url,
-      caption = TEXT,
-      parse_mode = 'HTML',
-      reply_markup = { inline_keyboard = buttons }
-  }) }}
-{{ ELSE }}
-  {{ tg_api(sendMessage = {
-      text = TEXT,
-      parse_mode = 'HTML',
-      reply_markup = { inline_keyboard = buttons }
-  }) }}
+{{ cabinet_url = config.cli.url || '' }}
+{{ IF cabinet_url.match('^https?://[^/\s]+') }}
+  {{ buttons.push([{ text = '🌐 Открыть кабинет', url = cabinet_url }]) }}
 {{ END }}
+{{ buttons.push([
+    { text = '👤 Профиль', callback_data = '/profile' },
+    { text = '🏠 Главное меню', callback_data = mainMenuCmd }
+]) }}
 
-
+{{ tg_api(sendMessage = {
+    text = password_text.trim,
+    parse_mode = 'HTML',
+    protect_content = 1,
+    reply_markup = { inline_keyboard = buttons }
+}) }}
 
 {{ CASE '/manage_services' }}
 {{ tg_api( deleteMessage = { message_id = message.message_id } ) }}
