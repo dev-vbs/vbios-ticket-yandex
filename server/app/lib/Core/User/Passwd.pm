@@ -130,6 +130,8 @@ sub send_mail_message {
     );
 
     return $self->srv('spool')->add(
+        user_id => $self->user_id,
+        status => TASK_NEW,
         event => {
             title => 'send verify code',
             name => 'SYSTEM',
