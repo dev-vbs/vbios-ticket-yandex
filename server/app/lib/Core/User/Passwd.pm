@@ -32,13 +32,11 @@ sub passwd {
         $user = get_service('user', _id => $args{user_id} );
     }
 
-    # auth() checks the account's own password (accounts.settings.password.hash)
-    # first and falls back to users.password, so both must be handled here.
-    # Without an explicit `login` the password is changed for all login/email
-    # accounts of the user, since any of them can be used to log in.
+    # All aliases accepted by password authentication must be updated.
+    my $password_login_types = ['login', 'email', 'phone', 'telegram'];
     my @logins;
     if ( $args{login} ) {
-        my $login_obj = $user->logins->id( $args{login}, ['login','email'], user_id => $user->user_id );
+        my $login_obj = $user->logins->id( $args{login}, $password_login_types, user_id => $user->user_id );
         unless ( $login_obj ) {
             $report->add_error('Account not found');
             return undef;
@@ -49,7 +47,7 @@ sub passwd {
             admin => 1,
             where => {
                 user_id => $user->user_id,
-                type => { '-in' => ['login','email'] },
+                type => { '-in' => $password_login_types },
             },
         ) || [] };
     }
