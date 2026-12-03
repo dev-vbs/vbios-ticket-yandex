@@ -128,7 +128,7 @@ vBios предоставляет доступ к цифровым VPN-услуг
 {{ END }}
 
 {{# Обязательное подтверждение почты после регистрации и соглашения. #}}
-{{ IF user.id && cmd != 'USER_NOT_FOUND' && cmd != '/register' && message.chat.type == 'private' && (callback_query.id || message.from.id) && !user.email }}
+{{ BLOCK cabinet_email_verification }}
   {{ email_key = 'vbios:recovery-email:' _ user.id }}
   {{ pending_email = cache.get(email_key) || '' }}
   {{ onboarding_input = message.text.trim }}
@@ -194,6 +194,10 @@ vBios предоставляет доступ к цифровым VPN-услуг
   {{ END }}
   {{ tg_api(sendMessage = { text = email_text.trim, reply_markup = { inline_keyboard = email_buttons } }) }}
   {{ STOP }}
+{{ END }}
+
+{{ IF user.id && cmd != 'USER_NOT_FOUND' && cmd != '/register' && message.chat.type == 'private' && (callback_query.id || message.from.id) && !user.email }}
+  {{ PROCESS cabinet_email_verification }}
 {{ END }}
 
 {{# SHM 3.6.3: транспорт Telegram выполняет JSON-действия и помощники tg_api. #}}
@@ -943,6 +947,12 @@ vBios предоставляет доступ к цифровым VPN-услуг
   {{ STOP }}
 {{ END }}
 
+{{ verified_cabinet_email = user.email }}
+{{ IF !verified_cabinet_email }}
+  {{ PROCESS cabinet_email_verification }}
+  {{ STOP }}
+{{ END }}
+
 {{ cabinet_login = user.login || '' }}
 {{ IF cabinet_login.match('^[1-9][0-9]*$') && user.logins.id(cabinet_login, 'telegram', 'user_id', user.id) }}
   {{ cabinet_login = 'tg:' _ cabinet_login }}
@@ -969,19 +979,14 @@ vBios предоставляет доступ к цифровым VPN-услуг
 <code>{{ new_password FILTER html }}</code>
 
 Войдите с этими данными. Прежний пароль больше не действует. Храните новый пароль в менеджере паролей.
-{{ IF cabinet_url.match('^https://[^/\s?#]+') }}
 
-Чтобы восстановить доступ через сайт, войдите в кабинет, добавьте email в профиле и подтвердите его кодом из письма.
-{{ END }}
+<b>Подтверждённая почта для восстановления</b>
+<code>{{ verified_cabinet_email FILTER html }}</code>
 {{ END }}
 
 {{ buttons = [] }}
 {{ IF cabinet_url.match('^https?://[^/\s]+') }}
   {{ buttons.push([{ text = '🌐 Открыть кабинет', url = cabinet_url }]) }}
-{{ END }}
-{{ IF cabinet_url.match('^https://[^/\s?#]+') }}
-  {{ email_profile_url = cabinet_url.replace('/+$', '') _ '/profile' }}
-  {{ buttons.push([{ text = '✉️ Привязать почту для восстановления', url = email_profile_url }]) }}
 {{ END }}
 {{ buttons.push([
     { text = '👤 Профиль', callback_data = '/profile' },
