@@ -119,13 +119,17 @@ vBios предоставляет доступ к цифровым VPN-услуг
   {{ pending_email = cache.get(email_key) || '' }}
   {{ onboarding_input = message.text.trim }}
   {{ onboarding_notice = '' }}
+  {{ email_action = callback_query.data || cmd }}
 
   {{ IF callback_query.id }}
     {{ tg_api(answerCallbackQuery = { callback_query_id = callback_query.id }) }}
-    {{ IF cmd == '/email:change' }}
-      {{ cleared_email = cache.delete(email_key) }}
-      {{ pending_email = '' }}
-    {{ END }}
+
+  {{ END }}
+
+  {{ IF email_action == '/email:change' }}
+    {{ cleared_email = cache.delete(email_key) }}
+    {{ tg_api(sendMessage = { text = 'Введите новый email. Бот отправит на него код подтверждения.' }) }}
+    {{ STOP }}
   {{ END }}
 
   {{ IF pending_email && !callback_query.id && onboarding_input.match('^[0-9]{6}$') }}
@@ -141,10 +145,10 @@ vBios предоставляет доступ к цифровым VPN-услуг
     {{ ELSE }}
       {{ onboarding_notice = 'Проверка кода временно недоступна. Попробуйте через 10 минут.' }}
     {{ END }}
-  {{ ELSIF (pending_email && callback_query.id && cmd == '/email:resend') || (!pending_email && !callback_query.id && onboarding_input.match('^[^\\s@]+@[^\\s@]+[.][^\\s@]+$') && onboarding_input.length <= 128) }}
+  {{ ELSIF (pending_email && callback_query.id && email_action == '/email:resend') || (!callback_query.id && onboarding_input.match('^[^\\s@]+@[^\\s@]+[.][^\\s@]+$') && onboarding_input.length <= 128) }}
     {{ email_send_attempt = cache.increment(email_key _ ':send', 60) }}
     {{ IF email_send_attempt == 1 }}
-      {{ candidate_email = pending_email || onboarding_input.lower }}
+      {{ candidate_email = callback_query.id ? pending_email : onboarding_input.lower }}
       {{ own_email = user.logins.id(candidate_email, 'email', 'user_id', user.id) }}
       {{ IF !own_email }}
         {{ added_email = user.set_email('email', candidate_email) }}
