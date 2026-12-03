@@ -6,6 +6,7 @@ use Core::Base;
 use Digest::SHA qw(sha1_hex sha256_hex hmac_sha512);
 use Math::Random::Secure qw(rand);
 use Core::Const;
+use URI;
 use Core::Utils qw(
     random_bytes
     is_email
@@ -224,11 +225,15 @@ sub passwd_reset_request {
 
     my $project_name = cfg('company')->{name} || 'SHM';
     my $url = cfg('cli')->{url};
-    my $link = $url ? "$url?login=$login_str&token=$token" : undef;
+    my $link;
+    if ( $url ) {
+        $link = URI->new($url);
+        $link->query_form( $link->query_form, login => $login_str, token => $token );
+    }
     my %mail_vars = (
         token => $token,
         login => $login_str,
-        link => $link || '',
+        link => $link ? $link->as_string : '',
         url => $url || '',
         email => $send_to,
         project_name => $project_name,
@@ -244,12 +249,13 @@ sub passwd_reset_request {
         vars => \%mail_vars,
     );
 
-    $self->send_mail_message(
+    my $queued = $self->send_mail_message(
         to => $send_to,
         subject => $subject,
         message => $message,
     );
 
+    return { msg => 'Unable to queue reset email' } unless $queued;
     return { msg => 'Successful' };
 }
 
