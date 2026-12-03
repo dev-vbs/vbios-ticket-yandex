@@ -183,6 +183,21 @@ sub passwd_reset_request {
         }
     }
 
+    # Resolve Telegram IDs to an already verified email on the same account.
+    # Keep the reset token on the email login used by the existing verifier.
+    if ( !$user_id && ($args{login} // '') =~ /\A\s*(?:tg:)?([1-9][0-9]*)\s*\z/i ) {
+        my $telegram = $self->logins->id( $1, 'telegram' );
+        if ( $telegram ) {
+            my $owner = $self->id( $telegram->get_user_id );
+            my ($verified) = grep { $_->{email_verified} } $owner->get_emails;
+            return { msg => 'Verified email required' } unless $verified;
+
+            $user_id = $telegram->get_user_id;
+            $email = $login_str = $verified->{email};
+            $email_confirmed = 1;
+        }
+    }
+
     return { msg => 'User not found' } unless $user_id;
 
     $self = $self->id( $user_id );
@@ -202,7 +217,7 @@ sub passwd_reset_request {
     # login/email, already resolved into $login_str above.
     return { msg => 'Login not found' } unless $login_str;
 
-    my $login_obj = $self->logins->id( $login_str, ['login','email'] );
+    my $login_obj = $self->logins->id( $login_str, ['login','email'], user_id => $user_id );
     return { msg => 'Account not found' } unless $login_obj;
 
     my $token   = passgen( 35 );

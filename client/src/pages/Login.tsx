@@ -446,6 +446,12 @@ export default function Login() {
         return;
       }
 
+      if (loginMsg === 'Verified email required') {
+        notifications.show({ title: t('common.error'), message: t('auth.resetTelegramEmailRequired'), color: 'red' });
+        setResetLoading(false);
+        return;
+      }
+
       const emailResponse = await userApi.resetPassword({ email: loginOrEmail });
       const emailMsg = emailResponse.data?.data?.[0]?.msg || emailResponse.data?.data?.msg;
       if (emailMsg === 'Successful') {
