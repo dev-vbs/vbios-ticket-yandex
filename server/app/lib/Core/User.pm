@@ -557,12 +557,13 @@ sub email_verify_code_send {
         vars => \%mail_vars,
     );
 
-    $self->send_mail_message(
+    my $queued = $self->send_mail_message(
         to => $email,
         subject => $subject,
         message => $message,
     );
 
+    return { msg => 'Unable to queue verification email' } unless $queued;
     return { msg => 'Verification code sent' };
 }
 
