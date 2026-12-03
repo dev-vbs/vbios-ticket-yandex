@@ -119,6 +119,7 @@ like($out->{session_cookie},qr/HttpOnly/,'logout preserves HttpOnly semantics');
     sub gen_session {{id=>'new-password-session'}}
     sub set {1}
     package FakePasswordAuth;
+    sub cfg { {} }
     sub auth {bless {},'FakePasswordUser'}
     sub get_service {bless {},'FakeOTP'}
     sub now {'2026-11-11 12:00:00'}
@@ -127,7 +128,7 @@ like($out->{session_cookie},qr/HttpOnly/,'logout preserves HttpOnly semantics');
     sub session_id_cookie {return 'cookie:'.$_[0]}
     sub print_header {my %args=@_;$written_cookie=$args{cookie}}
 }
-my $password_auth=source_method('server/app/lib/Core/User.pm','auth_api_safe','auth');
+my $password_auth=source_method('server/app/lib/Core/User/Auth.pm','auth_api_safe','auth');
 eval "package FakePasswordAuth; $password_auth";die $@ if $@;
 delete $ENV{SHM_TEST};
 my $password_result=(bless {},'FakePasswordAuth')->auth_api_safe(login=>'qa',password=>'qa');

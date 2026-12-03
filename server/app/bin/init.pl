@@ -23,6 +23,9 @@ if ( -f "$ENV{SHM_ROOT_DIR}/version.json" ) {
     $version_prefix = "-" . $version_data->{commitSha};
     $version =~s/-.+$//;
     say "SHM version: $version$version_prefix";
+    $version = $version_data->{schemaVersion}
+        if !$ENV{SHM_VERSION_OVERRIDE} && $version_data->{schemaVersion}
+            && version->parse($version) < version->parse($version_data->{schemaVersion});
 }
 
 my $logger = get_service('logger');

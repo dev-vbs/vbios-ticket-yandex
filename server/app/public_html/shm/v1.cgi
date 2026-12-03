@@ -159,8 +159,12 @@ state $routes //= {
             partner_id => { type => 'integer', min => 2 },
             captcha_token  => { type => 'string' },
             captcha_answer => { type => 'string' },
+            code => { type => 'string', min_length => 1, max_length => 16 },
         },
-        swagger => { summary => 'Регистрация пользователя' },
+        swagger => {
+            summary => 'Регистрация пользователя',
+            description => 'Если требуется email, запрос с email и паролем создаёт пользователя и отправляет код или ссылку. Повторный запрос без code отправляет письмо повторно (с капчей, если она включена). Для режима кода повторный запрос с code подтверждает email.',
+        },
     },
 },
 '/user/profile' => {
@@ -546,6 +550,19 @@ state $routes //= {
         controller => 'User',
         method => 'delete_email',
         swagger => { summary => 'Удаление email пользователя' },
+    },
+},
+'/user/email/verify-link' => {
+    swagger => { tags => 'Пользователи' },
+    POST => {
+        controller => 'User',
+        method => 'email_verify_link_check',
+        skip_check_auth => 1,
+        params => {
+            email => { type => 'email', required => 1, max_length => 254 },
+            token => { type => 'string', required => 1, min_length => 48, max_length => 48 },
+        },
+        swagger => { summary => 'Подтверждение email по ссылке' },
     },
 },
 '/user/service' => {
@@ -1391,7 +1408,7 @@ state $routes //= {
     },
 },
 '/admin/server' => {
-    swagger => { tags => 'Сервера' },
+    swagger => { tags => 'Серверы' },
     GET => {
         params => {
             server_id  => { type => 'integer', min => 1 },
@@ -2513,9 +2530,54 @@ state $routes //= {
             password       => { type => 'string', required => 1, min_length => 1, max_length => 128 },
             captcha_token  => { type => 'string' },
             captcha_answer => { type => 'string' },
+            code           => { type => 'string', min_length => 1, max_length => 16 },
         },
         controller => 'Cloud',
         method => 'reg',
+        args => { format => 'json' },
+    },
+},
+'/admin/cloud/user/passwd/reset/code' => {
+    swagger => { tags => 'Cloud SHM' },
+    POST => {
+        controller => 'Cloud',
+        method => 'passwd_reset_code_request',
+        params => {
+            email => { type => 'email', required => 1, max_length => 254 },
+        },
+        args => { format => 'json' },
+    },
+},
+'/admin/cloud/user/passwd/reset/code/verify' => {
+    swagger => { tags => 'Cloud SHM' },
+    POST => {
+        controller => 'Cloud',
+        method => 'passwd_reset_code_verify',
+        params => {
+            email => { type => 'email', required => 1, max_length => 254 },
+            code => { type => 'string', required => 1, min_length => 6, max_length => 6 },
+            password => { type => 'string', required => 1, min_length => 8, max_length => 128 },
+        },
+        args => { format => 'json' },
+    },
+},
+'/admin/cloud/user/email' => {
+    swagger => { tags => 'Cloud SHM' },
+    PUT => {
+        params => {
+            email => { type => 'email', required => 1, max_length => 254 },
+        },
+        controller => 'Cloud',
+        method => 'set_email',
+        args => { format => 'json' },
+    },
+    POST => {
+        params => {
+            email => { type => 'email', required => 1, max_length => 254 },
+            code => { type => 'string', min_length => 1, max_length => 16 },
+        },
+        controller => 'Cloud',
+        method => 'verify_email',
         args => { format => 'json' },
     },
 },

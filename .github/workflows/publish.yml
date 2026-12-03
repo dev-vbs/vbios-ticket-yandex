@@ -97,7 +97,7 @@ jobs:
 
           jq -n --arg version "$version-${GITHUB_SHA:0:12}" \
             --arg commitSha "$GITHUB_SHA" --arg releaseUrl "$release_url" \
-            '{version: $version, commitSha: $commitSha, releaseUrl: $releaseUrl}' \
+            '{version: $version, schemaVersion: "3.9.0", commitSha: $commitSha, releaseUrl: $releaseUrl}' \
             > server/app/version.json
           cat server/app/version.json
       - name: Normalize registry owner

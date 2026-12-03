@@ -49,7 +49,7 @@ sub user_max_settings {
     my ( $login ) = $self->user->logins->items_by_types('max');
     return {} unless $login;
 
-    my $data = $self->login->settings->{max} || {};
+    my $data = $login->settings->{max} || {};
     my $profile = $data->{ $self->profile_name } || {};
 
     $data = { %{$data}, %{$profile} };
@@ -173,7 +173,11 @@ sub _incoming_chat_id {
     } elsif ( $update_type eq 'bot_started' || $update_type eq 'bot_added' ) {
         return $res->{chat_id};
     } elsif ( my $cb = $self->get_callback ) {
-        return $cb->{message}->{recipient}->{chat_id};
+        # В апдейте message_callback MAX кладёт исходное сообщение на ВЕРХНИЙ
+        # уровень (рядом с callback), а не внутрь callback — иначе chat_id
+        # оставался пустым, auth() отваливался и любая inline-кнопка приводила
+        # к USER_NOT_FOUND + «Unknown recipient» при ответе.
+        return $res->{message}->{recipient}->{chat_id} // $cb->{message}->{recipient}->{chat_id};
     }
 
     return undef;
@@ -185,7 +189,10 @@ sub message_text {
         return $msg->{body}->{text} // '';
     }
     if ( my $cb = $self->get_callback ) {
-        return $cb->{callback_id} // '';
+        # payload — это «токен кнопки» (значение, заданное боту в кнопке type=callback),
+        # по нему роутятся команды. callback_id — идентификатор самого нажатия,
+        # он нужен только для POST /answers и командой не является.
+        return $cb->{payload} // $cb->{callback_id} // '';
     }
     return '';
 }
@@ -224,6 +231,11 @@ sub _verify_contact_hash {
     my $token = $self->token || return 0;
 
     $vcf =~ s/\\r\\n/\r\n/g;
+
+    # vcf_info is a character string after JSON decode; the HMAC must be
+    # computed over its UTF-8 bytes, otherwise Digest::SHA dies with
+    # "Wide character in subroutine entry" on non-ASCII names
+    utf8::encode( $vcf ) if utf8::is_utf8( $vcf );
 
     return lc( hmac_sha256_hex( $vcf, $token ) ) eq lc( $hash );
 }
@@ -557,7 +569,6 @@ sub process_message {
     my ( $cmd, @cmd_args ) = $self->cmd;
     $cmd ||= '/start';
 
-    my $user = $self->auth();
     if ( !$user ) {
         logger->warning( 'MAX: USER_NOT_FOUND:', $self->max_user );
         logger->warning( 'MAX: CMD:', $cmd );

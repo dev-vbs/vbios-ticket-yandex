@@ -163,6 +163,7 @@ sub reg {
         login => undef,
         login_type => 'email',
         password => undef,
+        code => undef,
         captcha_token => undef,
         captcha_answer => undef,
         @_,
@@ -175,6 +176,7 @@ sub reg {
             login    => $args{login},
             login_type => $args{login_type},
             password => $args{password},
+            code => $args{code},
             captcha_token => $args{captcha_token},
             captcha_answer => $args{captcha_answer},
         },
@@ -188,6 +190,18 @@ sub reg {
 
     my $answer = $response->json_content || {};
 
+    my $registration = exists $answer->{email_validation_required} ? $answer
+        : ref $answer->{data} eq 'ARRAY' ? $answer->{data}->[0]
+        : ref $answer->{data} eq 'HASH' ? $answer->{data}
+        : $answer;
+    if ( ref $registration eq 'HASH' && $registration->{email_validation_required} ) {
+        return {
+            email_validation_required => $registration->{email_validation_required},
+            email_validation => $registration->{email_validation},
+            email => $registration->{email},
+        };
+    }
+
     if ( $answer->{token} ) {
         $self->save_auth_token(
             token => $answer->{token},
@@ -200,6 +214,116 @@ sub reg {
     }
 
     return { successful => 1 };
+}
+
+sub set_email {
+    my $self = shift;
+    my %args = @_;
+
+    my $result = $self->_email_request(
+        method => 'put',
+        content => { email => $args{email} },
+        messages => ['Successful', 'already in use'],
+    ) or return undef;
+
+    return $self->verify_email( email => $args{email} );
+}
+
+sub verify_email {
+    my $self = shift;
+    my %args = @_;
+
+    return $self->_email_request(
+        method => 'post',
+        content => {
+            email => $args{email},
+            defined $args{code} ? ( code => $args{code} ) : (),
+        },
+        messages => defined $args{code}
+            ? ['Email verified successfully']
+            : ['Verification code sent', 'Email verified successfully'],
+    );
+}
+
+sub _email_request {
+    my $self = shift;
+    my %args = @_;
+
+    my $response = $self->cloud_request(
+        url => '/shm/v1/user/email',
+        method => $args{method},
+        content => $args{content},
+    ) or return undef;
+    return undef unless $response->is_success;
+
+    return $self->_cloud_message_result( $response, $args{messages}, 'Invalid cloud email response' );
+}
+
+sub passwd_reset_code_request {
+    my $self = shift;
+    my %args = @_;
+
+    return $self->_passwd_reset_code_request(
+        path => '/shm/v1/user/passwd/reset/code',
+        content => { email => $args{email} },
+        message => 'Password reset code requested',
+    );
+}
+
+sub passwd_reset_code_verify {
+    my $self = shift;
+    my %args = @_;
+
+    return $self->_passwd_reset_code_request(
+        path => '/shm/v1/user/passwd/reset/code/verify',
+        content => { map { $_ => $args{$_} } qw(email code password) },
+        message => 'Password reset successful',
+    );
+}
+
+sub _passwd_reset_code_request {
+    my $self = shift;
+    my %args = @_;
+
+    # Recovery must work without saved cloud credentials.
+    my $response = $self->http(
+        url => CLOUD_URL . $args{path},
+        method => 'post',
+        content => $args{content},
+    );
+    unless ( $response ) {
+        report->status( 502 );
+        report->add_error('Cloud service unavailable');
+        return undef;
+    }
+    unless ( $response->is_success ) {
+        my $answer = $response->json_content;
+        my $error = ref $answer eq 'HASH' ? $answer->{error} : undef;
+        report->status( $response->code == 401 ? 400 : $response->code );
+        report->add_error( $error || $response->decoded_content || 'Password recovery failed' );
+        return undef;
+    }
+    return $self->_cloud_message_result( $response, [$args{message}], 'Invalid cloud password recovery response' );
+}
+
+sub _cloud_message_result {
+    my ( $self, $response, $messages, $invalid_response ) = @_;
+
+    my $answer = $response->json_content;
+    my $result = ref $answer eq 'HASH' && exists $answer->{data} ? $answer->{data} : $answer;
+    $result = $result->[0] if ref $result eq 'ARRAY';
+    unless ( ref $result eq 'HASH' && defined $result->{msg} ) {
+        report->status( 502 );
+        report->add_error($invalid_response);
+        return undef;
+    }
+    unless ( grep { $_ eq $result->{msg} } @$messages ) {
+        report->status( 400 );
+        report->add_error( $result->{msg} );
+        return undef;
+    }
+
+    return $result;
 }
 
 sub auth {
@@ -311,18 +435,26 @@ sub reset_user_ip {
         @_,
     );
 
-    my $response = $self->cloud_request(
-        url => '/cloud/user/reset',
+    my $response = $self->http(
+        url => CLOUD_URL . '/cloud/user/reset',
         method => 'post',
         content => {
             login    => $args{login},
             password => $args{password},
         },
-    ) || return undef;
+    );
+
+    unless ( $response ) {
+        report->status( 502 );
+        report->add_error('Cloud service unavailable');
+        return undef;
+    }
 
     unless ( $response->is_success ) {
-        report->status( 400 );
-        report->add_error( $response->decoded_content || 'ERROR' );
+        my $answer = $response->json_content;
+        my $error = ref $answer eq 'HASH' ? $answer->{error} : undef;
+        report->status( $response->code == 401 ? 400 : $response->code );
+        report->add_error( $error || $response->decoded_content || 'IP reset failed' );
         return undef;
     }
 

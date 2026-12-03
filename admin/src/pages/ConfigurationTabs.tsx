@@ -180,12 +180,12 @@ function ConfigurationTabs() {
       configData.forEach((item: ConfigItem) => {
         if (item.key === 'api') {
           setApiUrl(item.value?.url || '');
+          setAllowUserRegisterApi(item.value?.allow_user_register ?? true);
         } else if (item.key === 'cli') {
           setCliUrl(item.value?.url || '');
         } else if (item.key === 'billing') {
           setBillingType(item.value?.type || 'Simpler');
           setPartnerIncomePercent(item.value?.partner?.income_percent || 20);
-          setAllowUserRegisterApi(item.value?.allow_user_register_api !== undefined ? item.value.allow_user_register_api : true);
         } else if (item.key === 'company') {
           setCompanyName(item.value?.name || '');
           setLogoUrl(item.value?.logoUrl || '');
@@ -227,12 +227,12 @@ function ConfigurationTabs() {
     saveConfigItem('cli', { url: cliUrl });
   };
 
-  const saveBilling = () => {
-    saveConfigItem('billing', {
+  const saveBilling = async () => {
+    await saveConfigItem('billing', {
       type: billingType,
       partner: { income_percent: partnerIncomePercent },
-      allow_user_register_api: allowUserRegisterApi,
     });
+    await saveConfigItem('api', { allow_user_register: allowUserRegisterApi });
   };
 
   const saveCompany = () => {
