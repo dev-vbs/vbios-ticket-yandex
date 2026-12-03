@@ -50,7 +50,7 @@ sub api_create {
     }
     my $id;
     eval {
-        $id=$self->add(user_id=>$uid,subject=>$subject,status=>'open',priority=>($a{priority}||'normal'),ticket_type=>($a{ticket_type}||'other'),user_service_id=>$a{user_service_id});
+        $id=$self->add(user_id=>$uid,subject=>$subject,status=>'open',priority=>($a{priority}||'normal'),ticket_type=>($a{ticket_type}||'other'),user_service_id=>($a{user_service_id} || undef));
         die 'ticket insert failed' unless $id;
         $db->do('INSERT INTO ticket_preferences(ticket_id,responder) VALUES(?,?)',undef,$id,$responder);
         $self->_add_message($id,$uid,0,$msg,$a{media_ids});

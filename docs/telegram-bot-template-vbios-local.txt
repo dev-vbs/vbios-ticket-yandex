@@ -511,11 +511,11 @@ vBios предоставляет доступ к цифровым VPN-услуг
 {{ END }}
 {{ IF cmd == '/ticket:service' }}
   {{ TRY }}
-    {{ chosen_service = args.0 || '' }}
-    {{ IF !callback_query.id || !chosen_service.match('^[0-9]+$') }}{{ THROW ticket.invalid }}{{ END }}
+    {{ chosen_service = args.0.defined ? args.0 : '' }}
+    {{ IF !callback_query.id || !chosen_service.match('^(0|[1-9][0-9]*)$') }}{{ THROW ticket.invalid }}{{ END }}
     {{ IF chosen_service != '0' }}
-      {{ owned_ticket_service = user.services.list_for_api('usi', chosen_service) }}
-      {{ IF !owned_ticket_service.user_service_id }}{{ THROW ticket.invalid }}{{ END }}
+      {{ owned_ticket_service = ref(user.services.list_for_api('usi', chosen_service)).first }}
+      {{ IF owned_ticket_service.user_service_id != chosen_service || owned_ticket_service.user_id != user.id }}{{ THROW ticket.invalid }}{{ END }}
     {{ END }}
     {{ saved = user.set_settings({ 'state' => 'ticket_subject', 'ticketDraftSubject' => '', 'ticketDraftServiceId' => chosen_service }) }}
     {{ tg_api(sendMessage = { text = '📝 Напишите короткую тему обращения одним сообщением. Затем бот попросит описать проблему.', reply_markup = { inline_keyboard = [[{ text = '❌ Отмена', callback_data = '/ticket:cancel' }]] } }) }}
@@ -856,6 +856,10 @@ vBios предоставляет доступ к цифровым VPN-услуг
     new_password = user.set_new_passwd
     webapp_url = config.cli.url _ '/profile'
 }}
+{{ IF !new_password }}
+  {{ tg_api(sendMessage = { text = 'Не удалось назначить пароль для кабинета. Обратитесь в поддержку.' }) }}
+  {{ STOP }}
+{{ END }}
 
 {{ TEXT = BLOCK }}
 
@@ -1692,48 +1696,44 @@ ID кошелька: {{ payMethod.account_number }}
 ) }}
 
 
-{{ CASE '/change_id' }}
-
-{{ tg_api(deleteMessage = { message_id = message.message_id }) }}
-
-{{ change = us.id(args.0).change(service_id = args.1) }}
-
-{{ TEXT = BLOCK }}
-🎉 <b>Тариф успешно изменён!</b>
-
-📝 <b>Новый тариф:</b>
-{{ FOR item IN ref(service.list_for_api('service_id', args.1)) }}
-• {{ item.name }}
+{{ CASE '/change' }}
+{{ IF !args.0.match('^[1-9][0-9]*$') }}
+  {{ tg_api(sendMessage = { text = 'Выберите подписку в разделе «Мои подписки».', reply_markup = { inline_keyboard = [[{ text = 'Мои подписки', callback_data = '/list' }]] } }) }}
+  {{ STOP }}
 {{ END }}
-
-{{ IF user.pays.forecast('blocked',1).total > 0 }}
-💳 <b>Требуется доплата:</b> {{ user.pays.forecast('blocked',1).total }} ₽
-<i>Остаток предыдущего тарифа учтён.</i>
-{{ us.finish('money_back',1) }}
+{{ current = ref(user.services.list_for_api('usi', args.0)).first }}
+{{ IF current.user_service_id != args.0 || current.user_id != user.id || !current.status.match('^(ACTIVE|BLOCK|NOT PAID)$') }}
+  {{ tg_api(sendMessage = { text = 'Для этой подписки смена тарифа недоступна.' }) }}
+  {{ STOP }}
 {{ END }}
-
-👇 <b>Выберите действие:</b>
-{{ END }}
-
 {{ buttons = [] }}
+{{ FOR tariff IN ref(service.api_price_list).nsort('cost') }}
+  {{ IF tariff.service_id != current.service_id && tariff.cost > 0 }}
+    {{ buttons.push([{ text = tariff.name _ ' · ' _ tariff.cost _ ' ₽', callback_data = '/change_id ' _ current.user_service_id _ ' ' _ tariff.service_id }]) }}
+  {{ END }}
+{{ END }}
+{{ change_text = buttons.size ? 'Выберите новый тариф. Нажатие на тариф запустит смену подписки.' : 'Сейчас нет доступных тарифов для перехода.' }}
+{{ buttons.push([{ text = '↩️ К подписке', callback_data = '/service ' _ current.user_service_id }]) }}
+{{ tg_api(sendMessage = { text = change_text, reply_markup = { inline_keyboard = buttons } }) }}
 
-{{ buttons.push(
-    [{
-      text = '🏠 Главное меню',
-      callback_data = config.bot.mainMenuCmd
-    }]
-  )
-}}
-
-{{ tg_api(
-    sendPhoto = {
-        photo = config.logo.url,
-        caption = TEXT,
-        parse_mode = "HTML",
-        reply_markup = { inline_keyboard = buttons }
-    }
-) }}
-
+{{ CASE '/change_id' }}
+{{ IF !callback_query.id || !args.0.match('^[1-9][0-9]*$') || !args.1.match('^[1-9][0-9]*$') }}
+  {{ tg_api(sendMessage = { text = 'Откройте подписку и выберите новый тариф через «Сменить тариф».' }) }}
+  {{ STOP }}
+{{ END }}
+{{ current = ref(user.services.list_for_api('usi', args.0)).first }}
+{{ IF current.user_service_id != args.0 || current.user_id != user.id || !current.status.match('^(ACTIVE|BLOCK|NOT PAID)$') }}
+  {{ tg_api(sendMessage = { text = 'Для этой подписки смена тарифа недоступна.' }) }}
+  {{ STOP }}
+{{ END }}
+{{ target = ref(service.api_price_list('service_id', args.1)).first }}
+{{ IF target.service_id != args.1 || target.service_id == current.service_id || target.cost <= 0 }}
+  {{ tg_api(sendMessage = { text = 'Этот тариф больше недоступен для перехода.' }) }}
+  {{ STOP }}
+{{ END }}
+{{ changed = us(args.0).change('service_id', args.1) }}
+{{ change_text = changed ? '✅ Запрос на смену тарифа принят. Проверьте статус подписки и сумму к оплате.' : 'Не удалось сменить тариф. Проверьте статус подписки.' }}
+{{ tg_api(sendMessage = { text = change_text, reply_markup = { inline_keyboard = [[{ text = '↩️ К подписке', callback_data = '/service ' _ current.user_service_id }]] } }) }}
 
 {{ CASE '/renewal' }}
 

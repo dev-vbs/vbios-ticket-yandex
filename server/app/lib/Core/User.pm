@@ -341,6 +341,10 @@ sub auth {
     return undef unless $args{login} && $args{password};
 
     my $login = $self->logins->id( $args{login}, $args{login_type} );
+    # Telegram registration stores the numeric login under a separate type.
+    if ( !$login && !$args{login_type} && $args{login} =~ /\A[1-9][0-9]*\z/ ) {
+        $login = $self->logins->id( $args{login}, 'telegram' );
+    }
     unless ( $login ) {
         return undef;
     }
