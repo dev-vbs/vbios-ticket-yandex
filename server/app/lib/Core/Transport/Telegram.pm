@@ -525,7 +525,7 @@ sub bot {
     if ( defined $cmd && $cmd =~ /\Anotification[:_]/i ) {
         my $args_key = ref($args) eq 'ARRAY' ? join(',', map { defined $_ ? "$_" : '' } @$args) : '';
         my $identity = join(':', $self->user->id || 0, $self->profile_name || '', $cmd, $args_key);
-        my $digest = unpack('H*', sha256($identity));
+        my $digest = unpack('H*', sha256(encode_utf8($identity)));
         my $key = 'telegram:notification:' . $digest;
         my $redis = cache->redis;
         my $claimed = $redis->set($key, 1, 'NX', 'EX', 90);
