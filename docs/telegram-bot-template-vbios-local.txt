@@ -875,6 +875,7 @@ vBios предоставляет доступ к цифровым VPN-услуг
   {{ STOP }}
 {{ END }}
 
+{{ cabinet_url = config.cli.url || '' }}
 {{ password_text = BLOCK }}
 🔐 <b>Новый пароль для кабинета</b>
 
@@ -885,12 +886,19 @@ vBios предоставляет доступ к цифровым VPN-услуг
 <code>{{ new_password FILTER html }}</code>
 
 Войдите с этими данными. Прежний пароль больше не действует. Храните новый пароль в менеджере паролей.
+{{ IF cabinet_url.match('^https://[^/\s?#]+') }}
+
+Чтобы восстановить доступ через сайт, войдите в кабинет, добавьте email в профиле и подтвердите его кодом из письма.
+{{ END }}
 {{ END }}
 
 {{ buttons = [] }}
-{{ cabinet_url = config.cli.url || '' }}
 {{ IF cabinet_url.match('^https?://[^/\s]+') }}
   {{ buttons.push([{ text = '🌐 Открыть кабинет', url = cabinet_url }]) }}
+{{ END }}
+{{ IF cabinet_url.match('^https://[^/\s?#]+') }}
+  {{ email_profile_url = cabinet_url.replace('/+$', '') _ '/profile' }}
+  {{ buttons.push([{ text = '✉️ Привязать почту для восстановления', url = email_profile_url }]) }}
 {{ END }}
 {{ buttons.push([
     { text = '👤 Профиль', callback_data = '/profile' },
