@@ -262,6 +262,7 @@ sub send_mail {
 
     unless ( $ENV{SHM_TEST} ) {
         my ( $host, $port ) = split(/:/, $args{host} );
+        $port ||= 25;
 
         # Empty string means "not set" (common for UI forms); let port defaults decide.
         my $ssl = defined $args{ssl} && $args{ssl} ne '' ? $args{ssl} : undef;
@@ -271,7 +272,9 @@ sub send_mail {
         #   ssl => 'ssl'      for direct TLS
         #   ssl => 'starttls' for STARTTLS upgrade
         my $tls_mode;
-        if ( defined $ssl ) {
+        if ( $port == 465 ) {
+            $tls_mode = 'ssl';
+        } elsif ( defined $ssl ) {
             $tls_mode = $ssl ? 'ssl' : '';
         } elsif ( defined $starttls ) {
             $tls_mode = $starttls ? 'starttls' : '';
@@ -279,17 +282,15 @@ sub send_mail {
 
         # Auto-select TLS mode by port only when no explicit flags were provided.
         unless ( defined $ssl || defined $starttls ) {
-            if ( $port == 465 ) {
-                $tls_mode = 'ssl';
-            } elsif ( $port == 587 || $port == 25 ) {
+            if ( $port == 587 || $port == 25 ) {
                 $tls_mode = 'starttls';
             }
         }
 
         my %smtp_params = (
             host    => $host,
-            port    => $port || 25,
-            timeout => $args{timeout} || 5,
+            port    => $port,
+            timeout => $args{timeout} || 15,
             $tls_mode ? ( ssl => $tls_mode ) : (),
         );
 
@@ -318,7 +319,7 @@ sub send_mail {
             # Never return id (it shouldn't be saved into user_services setting)
         },
         mail => {
-            %args,
+            map { $_ => $args{$_} } qw(host from to subject template_id template_name),
         },
         $err ? ( error => $err ) : (),
     };

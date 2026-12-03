@@ -103,6 +103,7 @@
     "confirmNewPasswordLabel": "Подтвердите пароль",
     "resetPasswordButton": "Сбросить пароль",
     "passwordResetSuccess": "Пароль успешно сброшен. Пожалуйста, войдите.",
+    "resetTelegramEmailRequired": "Для восстановления по Telegram ID нужна подтверждённая почта. Если её нет, откройте бота в личном чате и отправьте /forgot_password.",
     "invalidResetToken": "Недействительный или просроченный токен сброса пароля.",
     "verifyingToken": "Проверка токена...",
     "acceptLegal": "Я принимаю",

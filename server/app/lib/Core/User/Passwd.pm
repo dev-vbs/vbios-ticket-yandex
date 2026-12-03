@@ -6,6 +6,7 @@ use Core::Base;
 use Digest::SHA qw(sha1_hex sha256_hex hmac_sha512);
 use Math::Random::Secure qw(rand);
 use Core::Const;
+use URI;
 use Core::Utils qw(
     random_bytes
     is_email
@@ -32,13 +33,11 @@ sub passwd {
         $user = get_service('user', _id => $args{user_id} );
     }
 
-    # auth() checks the account's own password (accounts.settings.password.hash)
-    # first and falls back to users.password, so both must be handled here.
-    # Without an explicit `login` the password is changed for all login/email
-    # accounts of the user, since any of them can be used to log in.
+    # All aliases accepted by password authentication must be updated.
+    my $password_login_types = ['login', 'email', 'phone', 'telegram'];
     my @logins;
     if ( $args{login} ) {
-        my $login_obj = $user->logins->id( $args{login}, ['login','email'], user_id => $user->user_id );
+        my $login_obj = $user->logins->id( $args{login}, $password_login_types, user_id => $user->user_id );
         unless ( $login_obj ) {
             $report->add_error('Account not found');
             return undef;
@@ -49,7 +48,7 @@ sub passwd {
             admin => 1,
             where => {
                 user_id => $user->user_id,
-                type => { '-in' => ['login','email'] },
+                type => { '-in' => $password_login_types },
             },
         ) || [] };
     }
@@ -184,12 +183,33 @@ sub passwd_reset_request {
         }
     }
 
+    # Resolve Telegram IDs to an already verified email on the same account.
+    # Keep the reset token on the email login used by the existing verifier.
+    if ( !$user_id && ($args{login} // '') =~ /\A\s*(?:tg:)?([1-9][0-9]*)\s*\z/i ) {
+        my $telegram = $self->logins->id( $1, 'telegram' );
+        if ( $telegram ) {
+            my $owner = $self->id( $telegram->get_user_id );
+            my ($verified) = grep { $_->{email_verified} } $owner->get_emails;
+            return { msg => 'Verified email required' } unless $verified;
+
+            $user_id = $telegram->get_user_id;
+            $email = $login_str = $verified->{email};
+            $email_confirmed = 1;
+        }
+    }
+
     return { msg => 'User not found' } unless $user_id;
 
     $self = $self->id( $user_id );
     if ( $self->is_blocked ) {
         return { msg => 'User is blocked' };
     }
+
+    my @verified_emails = grep { $_->{email_verified} } $self->get_emails;
+    my ($destination) = grep { $email_confirmed && lc($_->{email}) eq lc($email) } @verified_emails;
+    $destination ||= $verified_emails[0];
+    return { msg => 'Verified email required' } unless $destination;
+    my $send_to = $destination->{email};
 
     unless ( cfg('cli')->{use_for_reset_password} ) {
         $self->make_event( 'user_password_reset' );
@@ -203,7 +223,7 @@ sub passwd_reset_request {
     # login/email, already resolved into $login_str above.
     return { msg => 'Login not found' } unless $login_str;
 
-    my $login_obj = $self->logins->id( $login_str, ['login','email'] );
+    my $login_obj = $self->logins->id( $login_str, ['login','email'], user_id => $user_id );
     return { msg => 'Account not found' } unless $login_obj;
 
     my $token   = passgen( 35 );
@@ -216,21 +236,17 @@ sub passwd_reset_request {
         },
     });
 
-    # SECURITY: the reset token must only ever be delivered to an address
-    # already tied to the resolved account. Never trust a client-supplied
-    # `email` that just happens to be sent alongside a different `login` —
-    # otherwise anyone could redirect another user's reset token to an
-    # address of their choosing (login=<victim>, email=<attacker>).
-    my $send_to = ( $email_confirmed ? $email : undef ) || $self->get_email->{email};
-    return { msg => 'Email not found' } unless $send_to;
-
     my $project_name = cfg('company')->{name} || 'SHM';
     my $url = cfg('cli')->{url};
-    my $link = $url ? "$url?login=$login_str&token=$token" : undef;
+    my $link;
+    if ( $url ) {
+        $link = URI->new($url);
+        $link->query_form( $link->query_form, login => $login_str, token => $token );
+    }
     my %mail_vars = (
         token => $token,
         login => $login_str,
-        link => $link || '',
+        link => $link ? $link->as_string : '',
         url => $url || '',
         email => $send_to,
         project_name => $project_name,
@@ -246,12 +262,13 @@ sub passwd_reset_request {
         vars => \%mail_vars,
     );
 
-    $self->send_mail_message(
+    my $queued = $self->send_mail_message(
         to => $send_to,
         subject => $subject,
         message => $message,
     );
 
+    return { msg => 'Unable to queue reset email' } unless $queued;
     return { msg => 'Successful' };
 }
 

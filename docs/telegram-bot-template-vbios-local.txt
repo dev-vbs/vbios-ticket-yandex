@@ -1,3 +1,4 @@
+{{# ── Фоновые рассылки и новости кабинета ── #}}
 {{# vBios: сохранение Telegram-рассылки как новости кабинета. #}}
 {{ IF task.settings.broadcast_dispatcher && task.settings.broadcast_batch_id }}
   {{ TRY }}
@@ -18,6 +19,7 @@
 {{# Совместимость кнопок уведомления и карточки тикета. #}}
 {{ IF cmd == 'ticket_reply' || cmd == '/ticket_reply' }}{{ cmd = '/ticket:reply' }}{{ END }}
 {{# vBios: шлюз доступа. Вставляется перед остальным шаблоном. #}}
+{{# ── Проверка пользователя и принятие соглашения ── #}}
 {{ gate_version = '2026-12-02-v2' }}
 {{ gate_identity = callback_query.from.id || message.from.id || '' }}
 {{ gate_sender_is_bot = 0 }}
@@ -111,6 +113,93 @@ vBios предоставляет доступ к цифровым VPN-услуг
   {{ END }}
 {{ END }}
 
+{{# Письмо для установки пароля отправляется на подтверждённую почту. #}}
+{{ IF user.id && callback_query.id && callback_query.data == '/email:cabinet' && message.chat.type == 'private' && user.email }}
+  {{ tg_api(answerCallbackQuery = { callback_query_id = callback_query.id }) }}
+  {{ request_count = cache.increment('vbios:cabinet-link:' _ user.id, 60) }}
+  {{ IF request_count == 1 && config.cli.use_for_reset_password && config.cli.url }}
+    {{ setup_result = user.passwd_reset_request('email', user.email) }}
+    {{ setup_text = setup_result.msg == 'Successful' ? 'Проверьте почту: письмо для установки пароля поставлено в очередь. После установки войдите в личный кабинет по email или по логину из бота.' : 'Не удалось подготовить письмо. Получите пароль в личном чате командой /forgot_password.' }}
+  {{ ELSE }}
+    {{ setup_text = 'Повторите запрос через минуту. Если письма недоступны, получите пароль командой /forgot_password.' }}
+  {{ END }}
+  {{ tg_api(sendMessage = { text = setup_text }) }}
+  {{ STOP }}
+{{ END }}
+
+{{# Обязательное подтверждение почты после регистрации и соглашения. #}}
+{{ BLOCK cabinet_email_verification }}
+  {{ email_key = 'vbios:recovery-email:' _ user.id }}
+  {{ pending_email = cache.get(email_key) || '' }}
+  {{ onboarding_input = message.text.trim }}
+  {{ onboarding_notice = '' }}
+  {{ email_action = callback_query.data || cmd }}
+
+  {{ IF callback_query.id }}
+    {{ tg_api(answerCallbackQuery = { callback_query_id = callback_query.id }) }}
+
+  {{ END }}
+
+  {{ IF email_action == '/email:change' }}
+    {{ cleared_email = cache.delete(email_key) }}
+    {{ tg_api(sendMessage = { text = 'Введите новый email. Бот отправит на него код подтверждения.' }) }}
+    {{ STOP }}
+  {{ END }}
+
+  {{ IF pending_email && !callback_query.id && onboarding_input.match('^[0-9]{6}$') }}
+    {{ email_attempt = cache.increment(email_key _ ':verify', 600) }}
+    {{ IF email_attempt && email_attempt <= 5 }}
+      {{ verified_email = user.verify_email('email', pending_email, 'code', onboarding_input) }}
+      {{ IF verified_email.msg == 'Email verified successfully' }}
+        {{ cleared_email = cache.delete(email_key) }}
+        {{ tg_api(sendMessage = { text = '✅ Почта подтверждена. В кабинет можно войти по email или логину из бота. Если пароль ещё не задан, получите его здесь.', reply_markup = { inline_keyboard = [[{ text = '✉️ Установить пароль по письму', callback_data = '/email:cabinet' }], [{ text = '🔐 Получить пароль в боте', callback_data = '/forgot_password' }], [{ text = '🏠 Главное меню', callback_data = '/start' }]] } }) }}
+        {{ STOP }}
+      {{ END }}
+      {{ onboarding_notice = 'Код неверный или устарел. Проверьте письмо или запросите новый код.' }}
+    {{ ELSE }}
+      {{ onboarding_notice = 'Проверка кода временно недоступна. Попробуйте через 10 минут.' }}
+    {{ END }}
+  {{ ELSIF (pending_email && callback_query.id && email_action == '/email:resend') || (!callback_query.id && onboarding_input.match('^[^\\s@]+@[^\\s@]+[.][^\\s@]+$') && onboarding_input.length <= 128) }}
+    {{ email_send_attempt = cache.increment(email_key _ ':send', 60) }}
+    {{ IF email_send_attempt == 1 }}
+      {{ candidate_email = callback_query.id ? pending_email : onboarding_input.lower }}
+      {{ own_email = user.logins.id(candidate_email, 'email', 'user_id', user.id) }}
+      {{ IF !own_email }}
+        {{ added_email = user.set_email('email', candidate_email) }}
+        {{ own_email = user.logins.id(candidate_email, 'email', 'user_id', user.id) }}
+      {{ END }}
+      {{ IF own_email && cache.set(email_key, candidate_email, 1800) }}
+        {{ pending_email = candidate_email }}
+        {{ requested_code = user.verify_email('email', pending_email) }}
+        {{ onboarding_notice = requested_code.msg == 'Verification code sent' ? 'Письмо с кодом поставлено в очередь. Проверьте входящие и папку «Спам».' : 'Не удалось отправить код. Попробуйте позже.' }}
+      {{ ELSE }}
+        {{ onboarding_notice = 'Не удалось привязать этот адрес. Проверьте его или введите другой.' }}
+      {{ END }}
+    {{ ELSE }}
+      {{ onboarding_notice = 'Запрашивать новый код можно раз в минуту. Попробуйте чуть позже.' }}
+    {{ END }}
+  {{ END }}
+
+  {{ email_buttons = [] }}
+  {{ IF pending_email }}
+    {{ email_buttons.push([{ text = 'Отправить код ещё раз', callback_data = '/email:resend' }, { text = 'Изменить email', callback_data = '/email:change' }]) }}
+  {{ END }}
+  {{ email_prompt = pending_email ? 'Введите шестизначный код из письма.' : 'У vBios есть личный кабинет: там можно управлять подпиской и оплатой. Введите email, чтобы открыть доступ и настроить восстановление пароля.' }}
+  {{ email_text = BLOCK }}
+✉️ Подтвердите почту
+
+{{ IF onboarding_notice }}{{ onboarding_notice }}
+
+{{ END }}{{ email_prompt }}
+  {{ END }}
+  {{ tg_api(sendMessage = { text = email_text.trim, reply_markup = { inline_keyboard = email_buttons } }) }}
+  {{ STOP }}
+{{ END }}
+
+{{ IF user.id && cmd != 'USER_NOT_FOUND' && cmd != '/register' && message.chat.type == 'private' && (callback_query.id || message.from.id) && !user.email }}
+  {{ PROCESS cabinet_email_verification }}
+{{ END }}
+
 {{# SHM 3.6.3: транспорт Telegram выполняет JSON-действия и помощники tg_api. #}}
 {{# ============================================================================
    Telegram-бот vBIOS — рабочий шаблон
@@ -118,6 +207,7 @@ vBios предоставляет доступ к цифровым VPN-услуг
    Аргументы callback передаются через пробел: команда аргумент1 аргумент2.
    ============================================================================ #}}
 {{# SHM 3.6.3: при формировании шаблона не выполняются внешние API-запросы. #}}
+{{# ── Настройки бота и общие функции ── #}}
 {{ MACRO getBotUsername BLOCK }}
     {{
         configuredUsername = tpl.settings.telegram.username || config.bot.botUsername || tpl.settings.username || '';
@@ -499,6 +589,7 @@ vBios предоставляет доступ к цифровым VPN-услуг
   {{ tg_api(sendMessage = { text = TEXT, parse_mode = 'HTML', reply_markup = { inline_keyboard = buttons } }) }}
   {{ STOP }}
 {{ END }}
+{{# ── Поддержка: выбор услуги, создание тикета и переписка ── #}}
 {{ IF cmd == '/ticket:human' }}
   {{ TRY }}
     {{ IF !callback_query.id || !args.0.match('^[1-9][0-9]*$') }}{{ THROW ticket.invalid }}{{ END }}
@@ -511,11 +602,11 @@ vBios предоставляет доступ к цифровым VPN-услуг
 {{ END }}
 {{ IF cmd == '/ticket:service' }}
   {{ TRY }}
-    {{ chosen_service = args.0 || '' }}
-    {{ IF !callback_query.id || !chosen_service.match('^[0-9]+$') }}{{ THROW ticket.invalid }}{{ END }}
+    {{ chosen_service = args.0.defined ? args.0 : '' }}
+    {{ IF !callback_query.id || !chosen_service.match('^(0|[1-9][0-9]*)$') }}{{ THROW ticket.invalid }}{{ END }}
     {{ IF chosen_service != '0' }}
-      {{ owned_ticket_service = user.services.list_for_api('usi', chosen_service) }}
-      {{ IF !owned_ticket_service.user_service_id }}{{ THROW ticket.invalid }}{{ END }}
+      {{ owned_ticket_service = ref(user.services.list_for_api('usi', chosen_service)).first }}
+      {{ IF owned_ticket_service.user_service_id != chosen_service || owned_ticket_service.user_id != user.id }}{{ THROW ticket.invalid }}{{ END }}
     {{ END }}
     {{ saved = user.set_settings({ 'state' => 'ticket_subject', 'ticketDraftSubject' => '', 'ticketDraftServiceId' => chosen_service }) }}
     {{ tg_api(sendMessage = { text = '📝 Напишите короткую тему обращения одним сообщением. Затем бот попросит описать проблему.', reply_markup = { inline_keyboard = [[{ text = '❌ Отмена', callback_data = '/ticket:cancel' }]] } }) }}
@@ -774,6 +865,7 @@ vBios предоставляет доступ к цифровым VPN-услуг
 {{ STOP }}
 {{ END }}
 
+{{# ── Команды бота. Аргументы идут после команды через пробел ── #}}
 {{ SWITCH cmd }}
 
 {{ CASE 'USER_NOT_FOUND' }}
@@ -838,6 +930,7 @@ vBios предоставляет доступ к цифровым VPN-услуг
 {{ # Конец pricelist_test с переданными переменными }}
 
 
+{{# ── Профиль, пароль кабинета и привязка телефона ── #}}
 {{ CASE '/profile' }}
 {{ tg_api( deleteMessage = { message_id = message.message_id } ) }}
 {{ my_vars = {
@@ -849,80 +942,63 @@ vBios предоставляет доступ к цифровым VPN-услуг
 {{ # Конец profile с переданными переменными }}
 
 {{ CASE '/forgot_password' }}
-{{ tg_api(deleteMessage = { message_id = message.message_id }) }}
+{{ IF message.chat.type != 'private' }}
+  {{ tg_api(sendMessage = { text = 'Откройте личный чат с ботом, чтобы получить пароль от кабинета.' }) }}
+  {{ STOP }}
+{{ END }}
 
-{{
-    # Пароль не передаётся через URL: параметры URL попадают в историю браузера, журналы и заголовок Referer.
-    new_password = user.set_new_passwd
-    webapp_url = config.cli.url _ '/profile'
-}}
+{{ verified_cabinet_email = user.email }}
+{{ IF !verified_cabinet_email }}
+  {{ PROCESS cabinet_email_verification }}
+  {{ STOP }}
+{{ END }}
 
-{{ TEXT = BLOCK }}
+{{ cabinet_login = user.login || '' }}
+{{ IF cabinet_login.match('^[1-9][0-9]*$') && user.logins.id(cabinet_login, 'telegram', 'user_id', user.id) }}
+  {{ cabinet_login = 'tg:' _ cabinet_login }}
+{{ END }}
+{{ IF !cabinet_login }}
+  {{ tg_api(sendMessage = { text = 'У аккаунта нет логина для входа в кабинет. Обратитесь в поддержку.' }) }}
+  {{ STOP }}
+{{ END }}
 
-🔐 <b>Новый пароль сформирован</b>
+{{ new_password = user.set_new_passwd }}
+{{ IF !new_password }}
+  {{ tg_api(sendMessage = { text = 'Не удалось создать пароль. Обратитесь в поддержку.' }) }}
+  {{ STOP }}
+{{ END }}
 
-Привет, <b>{{ user.full_name FILTER html }}</b>!
+{{ cabinet_url = config.cli.url || '' }}
+{{ password_text = BLOCK }}
+🔐 <b>Новый пароль для кабинета</b>
 
-Для твоего личного кабинета был сгенерирован новый пароль.
-┌ <b>Логин:</b> 
-└─ <code>{{ user.login FILTER html }}</code>
+<b>Логин</b>
+<code>{{ cabinet_login FILTER html }}</code>
 
-┌ <b>Новый пароль:</b>
-└─ <code>{{ new_password FILTER html }}</code>
+<b>Пароль</b>
+<code>{{ new_password FILTER html }}</code>
 
-⚠️ <b>Важно</b>
-• Сохрани этот пароль в надежном месте
-• Пароль можно изменить в любой момент
-• Никому не сообщай свои данные для входа
+Войдите с этими данными. Прежний пароль больше не действует. Храните новый пароль в менеджере паролей.
 
-💡 <b>Рекомендации</b>
-• Используй сложные пароли
-• Не используй один пароль на разных сервисах
-• Регулярно меняй пароль для безопасности
-
+<b>Подтверждённая почта для восстановления</b>
+<code>{{ verified_cabinet_email FILTER html }}</code>
 {{ END }}
 
 {{ buttons = [] }}
-
-{{ # Основное действие: открыть личный кабинет }}
-{{ buttons.push([
-    { 
-        text = '🌐 Открыть приложение', 
-        url = webapp_url
-    }
-]) }}
-
-{{ buttons.push([
-    { text = '🔄 Сгенерировать снова', callback_data = '/forgot_password' }
-]) }}
-
-{{ # Дополнительные опции }}
-{{ buttons.push([
-    { text = '👤 Мой профиль', callback_data = '/profile' },
-    { text = '📱 Мои подписки', callback_data = '/list' }
-]) }}
-
-{{ # Возврат в меню }}
-{{ buttons.push([
-    { text = '🏠 Главное меню', callback_data = config.bot.mainMenuCmd }
-]) }}
-
-{{ IF config.logo.url }}
-  {{ tg_api(sendPhoto = {
-      photo = config.logo.url,
-      caption = TEXT,
-      parse_mode = 'HTML',
-      reply_markup = { inline_keyboard = buttons }
-  }) }}
-{{ ELSE }}
-  {{ tg_api(sendMessage = {
-      text = TEXT,
-      parse_mode = 'HTML',
-      reply_markup = { inline_keyboard = buttons }
-  }) }}
+{{ IF cabinet_url.match('^https?://[^/\s]+') }}
+  {{ buttons.push([{ text = '🌐 Открыть кабинет', url = cabinet_url }]) }}
 {{ END }}
+{{ buttons.push([
+    { text = '👤 Профиль', callback_data = '/profile' },
+    { text = '🏠 Главное меню', callback_data = mainMenuCmd }
+]) }}
 
-
+{{ tg_api(sendMessage = {
+    text = password_text.trim,
+    parse_mode = 'HTML',
+    protect_content = 1,
+    reply_markup = { inline_keyboard = buttons }
+}) }}
 
 {{ CASE '/manage_services' }}
 {{ tg_api( deleteMessage = { message_id = message.message_id } ) }}
@@ -1004,6 +1080,7 @@ vBios предоставляет доступ к цифровым VPN-услуг
   }) }}
 {{ END }}
 
+{{# ── История платежей и проверка оплаты ── #}}
 {{ CASE '/pays' }}
 {{ tg_api( deleteMessage = { message_id = message.message_id } ) }}
 {{ my_vars = {
@@ -1122,6 +1199,7 @@ ID кошелька: {{ payMethod.account_number }}
       parse_mode = 'HTML', reply_markup = { inline_keyboard = buttons } }) }}
 {{ END }}
 
+{{# ── Подписки и настройка подключения ── #}}
 {{ CASE '/list' }}
 {{ IF callback_query.id }}{{ tg_api(deleteMessage = { message_id = message.message_id }) }}{{ END }}
 
@@ -1692,48 +1770,45 @@ ID кошелька: {{ payMethod.account_number }}
 ) }}
 
 
-{{ CASE '/change_id' }}
-
-{{ tg_api(deleteMessage = { message_id = message.message_id }) }}
-
-{{ change = us.id(args.0).change(service_id = args.1) }}
-
-{{ TEXT = BLOCK }}
-🎉 <b>Тариф успешно изменён!</b>
-
-📝 <b>Новый тариф:</b>
-{{ FOR item IN ref(service.list_for_api('service_id', args.1)) }}
-• {{ item.name }}
+{{# ── Смена тарифа и автопродление ── #}}
+{{ CASE '/change' }}
+{{ IF !args.0.match('^[1-9][0-9]*$') }}
+  {{ tg_api(sendMessage = { text = 'Выберите подписку в разделе «Мои подписки».', reply_markup = { inline_keyboard = [[{ text = 'Мои подписки', callback_data = '/list' }]] } }) }}
+  {{ STOP }}
 {{ END }}
-
-{{ IF user.pays.forecast('blocked',1).total > 0 }}
-💳 <b>Требуется доплата:</b> {{ user.pays.forecast('blocked',1).total }} ₽
-<i>Остаток предыдущего тарифа учтён.</i>
-{{ us.finish('money_back',1) }}
+{{ current = ref(user.services.list_for_api('usi', args.0)).first }}
+{{ IF current.user_service_id != args.0 || current.user_id != user.id || !current.status.match('^(ACTIVE|BLOCK|NOT PAID)$') }}
+  {{ tg_api(sendMessage = { text = 'Для этой подписки смена тарифа недоступна.' }) }}
+  {{ STOP }}
 {{ END }}
-
-👇 <b>Выберите действие:</b>
-{{ END }}
-
 {{ buttons = [] }}
+{{ FOR tariff IN ref(service.api_price_list).nsort('cost') }}
+  {{ IF tariff.service_id != current.service_id && tariff.cost > 0 }}
+    {{ buttons.push([{ text = tariff.name _ ' · ' _ tariff.cost _ ' ₽', callback_data = '/change_id ' _ current.user_service_id _ ' ' _ tariff.service_id }]) }}
+  {{ END }}
+{{ END }}
+{{ change_text = buttons.size ? 'Выберите новый тариф. Нажатие на тариф запустит смену подписки.' : 'Сейчас нет доступных тарифов для перехода.' }}
+{{ buttons.push([{ text = '↩️ К подписке', callback_data = '/service ' _ current.user_service_id }]) }}
+{{ tg_api(sendMessage = { text = change_text, reply_markup = { inline_keyboard = buttons } }) }}
 
-{{ buttons.push(
-    [{
-      text = '🏠 Главное меню',
-      callback_data = config.bot.mainMenuCmd
-    }]
-  )
-}}
-
-{{ tg_api(
-    sendPhoto = {
-        photo = config.logo.url,
-        caption = TEXT,
-        parse_mode = "HTML",
-        reply_markup = { inline_keyboard = buttons }
-    }
-) }}
-
+{{ CASE '/change_id' }}
+{{ IF !callback_query.id || !args.0.match('^[1-9][0-9]*$') || !args.1.match('^[1-9][0-9]*$') }}
+  {{ tg_api(sendMessage = { text = 'Откройте подписку и выберите новый тариф через «Сменить тариф».' }) }}
+  {{ STOP }}
+{{ END }}
+{{ current = ref(user.services.list_for_api('usi', args.0)).first }}
+{{ IF current.user_service_id != args.0 || current.user_id != user.id || !current.status.match('^(ACTIVE|BLOCK|NOT PAID)$') }}
+  {{ tg_api(sendMessage = { text = 'Для этой подписки смена тарифа недоступна.' }) }}
+  {{ STOP }}
+{{ END }}
+{{ target = ref(service.api_price_list('service_id', args.1)).first }}
+{{ IF target.service_id != args.1 || target.service_id == current.service_id || target.cost <= 0 }}
+  {{ tg_api(sendMessage = { text = 'Этот тариф больше недоступен для перехода.' }) }}
+  {{ STOP }}
+{{ END }}
+{{ changed = us(args.0).change('service_id', args.1) }}
+{{ change_text = changed ? '✅ Запрос на смену тарифа принят. Проверьте статус подписки и сумму к оплате.' : 'Не удалось сменить тариф. Проверьте статус подписки.' }}
+{{ tg_api(sendMessage = { text = change_text, reply_markup = { inline_keyboard = [[{ text = '↩️ К подписке', callback_data = '/service ' _ current.user_service_id }]] } }) }}
 
 {{ CASE '/renewal' }}
 
@@ -1859,6 +1934,7 @@ ID кошелька: {{ payMethod.account_number }}
 {{ STOP }}
 
 {{ # === ПРАЙС-ЛИСТ === }}
+{{# ── Магазин и оформление заказа ── #}}
 {{ CASE '/pricelist' }}
     {{ IF callback_query.id }}{{ tg_api(deleteMessage = { message_id = message.message_id }) }}{{ END }}
     {{ USE date }}
@@ -2176,6 +2252,7 @@ ID кошелька: {{ payMethod.account_number }}
   {{ tg_api(sendMessage = { text = 'Удаление недоступно: услуга не найдена или активна. Проверьте список услуг.' }) }}{{ STOP }}
 {{ END }}
 { "shmServiceDelete": { "usi": {{ toJson(args.0) }}, "callback_data": "/menu", "error": "Не удалось удалить услугу. Проверьте её статус или обратитесь в поддержку." } }
+{{# ── Реферальная программа и бонусы ── #}}
 {{ CASE '/referrals' }}
 {{ tg_api( deleteMessage = { message_id = message.message_id } ) }}
 
@@ -2420,6 +2497,7 @@ ID кошелька: {{ payMethod.account_number }}
 ) }}
 {{ END_CASE }}
 
+{{# ── Помощь и инструкции ── #}}
 {{ CASE '/help' }}
 {{ IF callback_query.id }}{{ tg_api(deleteMessage = { message_id = message.message_id }) }}{{ END }}
 {{ TEXT = BLOCK }}
@@ -2718,6 +2796,7 @@ https://vpn.example.com:443</code></pre>
 ] } }) }}
 
 
+{{# ── Пополнение баланса и квитанции ── #}}
 {{ CASE '/payment:webapp' }}
 {{ IF !config.api.url }}
   {{ tg_api(sendMessage = { text = '⚠️ Онлайн-оплата сейчас не настроена. Используйте перевод по реквизитам или обратитесь в поддержку.', parse_mode = 'HTML', reply_markup = { inline_keyboard = [[{ text = '🧾 Пополнить переводом', callback_data = '/topup' }], [{ text = '🏠 Главное меню', callback_data = '/menu' }]] } }) }}
@@ -2858,6 +2937,7 @@ https://vpn.example.com:443</code></pre>
 {{ # Навигация использует единые callback: admin:menu, /menu и admin:users:list.              # }}
 {{ ########################################################################################### }}
 
+{{# ── Админ-панель, статистика и рассылки ── #}}
 {{ CASE 'admin:menu' }}
 {{ IF callback_query.id }}{{ tg_api(deleteMessage = { message_id = message.message_id }) }}{{ END }}
 {{ adminAudit(action='admin:menu') }}
@@ -4030,6 +4110,7 @@ https://vpn.example.com:443</code></pre>
   [{ text = '🏠 Админ-панель', callback_data = 'admin:menu' }]
 ] } }) }}
 
+{{# ── Пользователи и управление их услугами ── #}}
 {{ CASE 'admin:users:list' }}
 {{ IF callback_query.id }}{{ tg_api(deleteMessage = { message_id = message.message_id }) }}{{ END }}
 
@@ -4724,6 +4805,7 @@ https://vpn.example.com:443</code></pre>
     END;
 }}
 
+{{# ── Платежи, начисления и вывод средств ── #}}
 {{ CASE 'admin:users:id:pays' }}
 {{ tg_api( deleteMessage = { message_id = message.message_id } ) }}
 
@@ -5787,6 +5869,7 @@ ID: <code>{{ amountTarget.user_id }}</code>
 {{# ================================ HWID MANAGEMENT =============================
    Remnawave: GET /api/hwid/devices/{userId}; mutations via POST delete/delete-all.
    ============================================================================ #}}
+{{# ── Устройства пользователя и сброс HWID ── #}}
 {{ CASE '/hwid_list' }}
 {{# Просмотр всех HWID устройств пользователя для выбранной услуги #}}
 {{ us_id = args.0 }}
@@ -6143,6 +6226,7 @@ ID: <code>{{ amountTarget.user_id }}</code>
 
 
 
+{{# ── Уведомления о событиях биллинга ── #}}
 {{ CASE 'notification:create' }}
 {{ us = user.us.filter('user_service_id' = args.0).items.0 }}
 {{ USE date }}
@@ -6679,6 +6763,7 @@ ID: <code>{{ amountTarget.user_id }}</code>
 {{ END }}
 {{ notification(TEXT=TEXT, BUTTONS=BUTTONS) }}
 
+{{# ── Промокоды и подарки ── #}}
 {{ CASE '/promoapply' }}
 {{ promo_code = start_args.prm }}
 {{ promoRecord = promo.id(promo_code) }}
@@ -7032,6 +7117,7 @@ ID: <code>{{ amountTarget.user_id }}</code>
 
 {{# ===================== БОНУСЫ И ПРИВЛЕЧЕНИЕ: CASE-блоки SHM 3.6.3 ===================== #}}
 
+{{# ── Акции и задания ── #}}
 {{ CASE '/growth' }}
 {{ growthButtons = [
   [{ text = '🤝 Пригласить друга', callback_data = '/growth:share' }],
@@ -7523,6 +7609,7 @@ ID: <code>{{ amountTarget.user_id }}</code>
     {{ notification(TEXT=TEXT, BUTTONS=buttons) }}
 {{ END }}
 
+{{# ── Ожидание ввода: поиск, промокоды, рассылка и квитанции ── #}}
 {{ CASE DEFAULT }}
 
 {{ IF user.settings.state == 'awaiting_payment_amount' }}

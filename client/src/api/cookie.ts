@@ -100,42 +100,26 @@ export function parseAndSaveSessionId(): void {
   }
 }
 
-const RESET_TOKEN_COOKIE_NAME = 'reset_token';
-const RESET_TOKEN_COOKIE_MINUTES = 60;
+const RESET_LINK_KEY = 'password_reset_link';
 
-export function setResetTokenCookie(value: string): void {
-  const expires = new Date();
-  expires.setTime(expires.getTime() + RESET_TOKEN_COOKIE_MINUTES * 60 * 1000);
-  document.cookie = `${RESET_TOKEN_COOKIE_NAME}=${value};expires=${expires.toUTCString()};path=/;SameSite=Lax`;
+export function clearResetLink(): void {
+  sessionStorage.removeItem(RESET_LINK_KEY);
 }
 
-export function getResetTokenCookie(): string | null {
-  const name = RESET_TOKEN_COOKIE_NAME + '=';
-  const decodedCookie = decodeURIComponent(document.cookie);
-  const ca = decodedCookie.split(';');
-  for (let i = 0; i < ca.length; i++) {
-    let c = ca[i].trim();
-    if (c.indexOf(name) === 0) {
-      return c.substring(name.length, c.length);
-    }
+export function readResetLink(): { login: string; token: string } | null {
+  const url = new URL(window.location.href);
+  if (url.searchParams.has('token')) {
+    const login = url.searchParams.get('login');
+    const token = url.searchParams.get('token');
+    url.searchParams.delete('login');
+    url.searchParams.delete('token');
+    window.history.replaceState(window.history.state, '', url);
+    clearResetLink();
+    if (!login || !token) return null;
+    const link = { login, token };
+    sessionStorage.setItem(RESET_LINK_KEY, JSON.stringify(link));
+    return link;
   }
-  return null;
-}
-
-export function removeResetTokenCookie(): void {
-  document.cookie = `${RESET_TOKEN_COOKIE_NAME}=;expires=Thu, 01 Jan 1970 00:00:00 UTC;path=/;SameSite=Lax`;
-}
-
-export function parseAndSaveResetToken(): string | null {
-  const urlParams = new URLSearchParams(window.location.search);
-  const token = urlParams.get('token');
-  if (token) {
-    setResetTokenCookie(token);
-    urlParams.delete('token');
-    const newSearch = urlParams.toString();
-    const newUrl = window.location.pathname + (newSearch ? '?' + newSearch : '') + window.location.hash;
-    window.history.replaceState({}, '', newUrl);
-    return token;
-  }
-  return null;
+  const saved = sessionStorage.getItem(RESET_LINK_KEY);
+  return saved ? JSON.parse(saved) : null;
 }
