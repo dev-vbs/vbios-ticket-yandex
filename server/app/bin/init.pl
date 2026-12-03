@@ -105,6 +105,9 @@ if ( $ENV{DEV} || $tables_count == 0 ) {
     $config->set_value( { version => $version . $version_prefix } );
 }
 
+# Check existing queue tables even when the release version has not changed.
+repair_queue_auto_increment($dbh, $_) for qw(spool spool_history);
+
 # Load cloud and download paysystems and templates
 get_service('Cloud::Jobs')->startup();
 
@@ -112,6 +115,27 @@ $dbh->commit();
 $dbh->disconnect();
 
 exit 0;
+
+sub repair_queue_auto_increment {
+    my ($dbh, $table) = @_;
+    my ($type, $extra, $key) = $dbh->selectrow_array(q{
+        SELECT COLUMN_TYPE, EXTRA, COLUMN_KEY
+        FROM information_schema.COLUMNS
+        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = 'id'
+    }, undef, $table);
+    die "Cannot inspect $table.id: " . ($dbh->errstr // 'column missing') . "\n"
+        unless defined $type;
+    return if ($extra // '') =~ /\bauto_increment\b/i;
+
+    die "Unexpected definition for $table.id; inspect SHOW CREATE TABLE $table\n"
+        unless ($key // '') eq 'PRI'
+            && $type =~ /\A(?:tinyint|smallint|mediumint|int|bigint)(?:\([0-9]+\))?(?: unsigned)?\z/i;
+
+    my $quoted_table = $dbh->quote_identifier($table);
+    $dbh->do("ALTER TABLE $quoted_table MODIFY COLUMN id $type NOT NULL AUTO_INCREMENT")
+        or die "Cannot restore AUTO_INCREMENT on $table.id: " . $dbh->errstr . "\n";
+    say "Restored AUTO_INCREMENT on $table.id";
+}
 
 sub import_sql_file {
     my $dbh = shift;
