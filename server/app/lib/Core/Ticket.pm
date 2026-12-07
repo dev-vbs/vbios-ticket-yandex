@@ -112,7 +112,9 @@ sub _push_reply_safe {
 sub api_options {
     my $cfg=get_service('config')->data_by_name('ticket') || {};
     my $ai=$cfg->{ai} || {};
-    return {ai_available => (defined($ai->{enabled}) && $ai->{enabled} =~ /^(?:1|true)$/i && ($ai->{reply_mode}||'draft') eq 'auto' && $ai->{api_key}) ? 1 : 0};
+    my $has_key = (defined($ai->{api_key}) && length($ai->{api_key}))
+        || (defined($ENV{TIMEWEB_AI_KEY}) && length($ENV{TIMEWEB_AI_KEY}));
+    return {ai_available => (defined($ai->{enabled}) && $ai->{enabled} =~ /^(?:1|true)$/i && ($ai->{reply_mode}||'draft') eq 'auto' && $has_key) ? 1 : 0};
 }
 sub _validate_responder {
     my ($self,$value)=@_;
