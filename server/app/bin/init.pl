@@ -110,6 +110,9 @@ if ( $ENV{DEV} || $tables_count == 0 ) {
 
 # Check existing queue tables even when the release version has not changed.
 repair_queue_auto_increment($dbh, $_) for qw(spool spool_history);
+# Some older SHM databases lost AUTO_INCREMENT on users.user_id. Restore it
+# during startup so public registration can insert users without an explicit ID.
+repair_queue_auto_increment($dbh, 'users', 'user_id');
 
 # Load cloud and download paysystems and templates
 get_service('Cloud::Jobs')->startup();
@@ -120,24 +123,26 @@ $dbh->disconnect();
 exit 0;
 
 sub repair_queue_auto_increment {
-    my ($dbh, $table) = @_;
+    my ($dbh, $table, $column) = @_;
+    $column ||= 'id';
     my ($type, $extra, $key) = $dbh->selectrow_array(q{
         SELECT COLUMN_TYPE, EXTRA, COLUMN_KEY
         FROM information_schema.COLUMNS
-        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = 'id'
-    }, undef, $table);
-    die "Cannot inspect $table.id: " . ($dbh->errstr // 'column missing') . "\n"
+        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?
+    }, undef, $table, $column);
+        die "Cannot inspect $table.$column: " . ($dbh->errstr // 'column missing') . "\n"
         unless defined $type;
     return if ($extra // '') =~ /\bauto_increment\b/i;
 
-    die "Unexpected definition for $table.id; inspect SHOW CREATE TABLE $table\n"
+        die "Unexpected definition for $table.$column; inspect SHOW CREATE TABLE $table\n"
         unless ($key // '') eq 'PRI'
             && $type =~ /\A(?:tinyint|smallint|mediumint|int|bigint)(?:\([0-9]+\))?(?: unsigned)?\z/i;
 
     my $quoted_table = $dbh->quote_identifier($table);
-    $dbh->do("ALTER TABLE $quoted_table MODIFY COLUMN id $type NOT NULL AUTO_INCREMENT")
-        or die "Cannot restore AUTO_INCREMENT on $table.id: " . $dbh->errstr . "\n";
-    say "Restored AUTO_INCREMENT on $table.id";
+    my $quoted_column = $dbh->quote_identifier($column);
+    $dbh->do("ALTER TABLE $quoted_table MODIFY COLUMN $quoted_column $type NOT NULL AUTO_INCREMENT")
+        or die "Cannot restore AUTO_INCREMENT on $table.$column: " . $dbh->errstr . "\n";
+    say "Restored AUTO_INCREMENT on $table.$column";
 }
 
 sub import_sql_file {
