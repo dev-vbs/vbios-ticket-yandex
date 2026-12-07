@@ -113,6 +113,9 @@ repair_queue_auto_increment($dbh, $_) for qw(spool spool_history);
 # Some older SHM databases lost AUTO_INCREMENT on users.user_id. Restore it
 # during startup so public registration can insert users without an explicit ID.
 repair_queue_auto_increment($dbh, 'users', 'user_id');
+# The same migration damage can affect user_services.user_service_id and
+# prevents administrators from assigning a service to an existing user.
+repair_queue_auto_increment($dbh, 'user_services', 'user_service_id');
 
 # Load cloud and download paysystems and templates
 get_service('Cloud::Jobs')->startup();
@@ -135,12 +138,16 @@ sub repair_queue_auto_increment {
     return if ($extra // '') =~ /\bauto_increment\b/i;
 
         die "Unexpected definition for $table.$column; inspect SHOW CREATE TABLE $table\n"
-        unless (($key // '') eq 'PRI' || ($table eq 'users' && $column eq 'user_id'))
+        unless (($key // '') eq 'PRI'
+            || ($table eq 'users' && $column eq 'user_id')
+            || ($table eq 'user_services' && $column eq 'user_service_id'))
             && $type =~ /\A(?:tinyint|smallint|mediumint|int|bigint)(?:\([0-9]+\))?(?: unsigned)?\z/i;
 
     my $quoted_table = $dbh->quote_identifier($table);
     my $quoted_column = $dbh->quote_identifier($column);
-    if (($key // '') ne 'PRI' && $table eq 'users' && $column eq 'user_id') {
+    if (($key // '') ne 'PRI'
+        && (($table eq 'users' && $column eq 'user_id')
+            || ($table eq 'user_services' && $column eq 'user_service_id'))) {
         $dbh->do("ALTER TABLE $quoted_table ADD PRIMARY KEY ($quoted_column)")
             or die "Cannot restore PRIMARY KEY on $table.$column: " . $dbh->errstr . "\n";
     }
