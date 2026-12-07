@@ -119,9 +119,10 @@ export const auth = {
     return response;
   },
 
-  register: async (username: string, password: string, captchaToken?: string, captchaAnswer?: string) => {
+  register: async (username: string, password: string, captchaToken?: string, captchaAnswer?: string, loginType?: 'login' | 'email') => {
     const partnerId = getPartnerCookie();
     const data: Record<string, string> = { login: username, password };
+    if (loginType) data.login_type = loginType;
     if (partnerId) {
       data.partner_id = partnerId;
     }

@@ -334,14 +334,24 @@ export default function Login() {
 
     setLoading(true);
     try {
-      await auth.register(login, password, captcha?.token, captchaAnswer || undefined);
+      await auth.register(
+        login,
+        password,
+        captcha?.token,
+        captchaAnswer || undefined,
+        requireEmailRegister ? 'email' : 'login',
+      );
       notifications.show({ title: t('common.success'), message: t('auth.registerSuccess'), color: 'green' });
       setMode('login');
       form.setValues({ confirmPassword: '' });
       setCaptchaAnswer('');
     } catch (error: unknown) {
-      const axiosError = error as { response?: { data?: { error?: string } } };
-      const errMsg = axiosError.response?.data?.error || '';
+      const axiosError = error as { response?: { data?: { error?: string; message?: string; errors?: Array<{ message?: string }> } } };
+      const responseData = axiosError.response?.data;
+      const errMsg = responseData?.error
+        || responseData?.message
+        || responseData?.errors?.map(item => item.message).filter(Boolean).join(', ')
+        || '';
       const axiosStatus = (error as { response?: { status?: number } }).response?.status;
       if (axiosStatus === 429) {
         notifications.show({ title: t('common.error'), message: t('auth.tooManyRequests'), color: 'red' });
@@ -352,7 +362,11 @@ export default function Login() {
       } else if (errMsg === 'Login already in use' || errMsg === 'Email already in use') {
         notifications.show({ title: t('common.error'), message: t('auth.loginAlreadyInUse'), color: 'red' });
       } else {
-        notifications.show({ title: t('common.error'), message: t('auth.registerError'), color: 'red' });
+        notifications.show({
+          title: t('common.error'),
+          message: errMsg || t('auth.registerError'),
+          color: 'red',
+        });
       }
       if (captchaEnabled) void fetchCaptcha();
     } finally {

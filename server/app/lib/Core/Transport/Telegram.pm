@@ -828,6 +828,16 @@ sub find_user_by_tg {
     return $self->user->logins->id( $tg_user->{id}, ['telegram'] );
 }
 
+# Reuse legacy numeric logins created by older bot versions and attach the
+# canonical Telegram alias instead of creating a second account.
+sub find_user_by_tg_or_legacy_login {
+    my $self = shift;
+    my $tg_user = shift;
+    my $login = $self->find_user_by_tg($tg_user);
+    return $login if $login;
+    return $self->user->logins->id($tg_user->{id}, ['login']);
+}
+
 sub get_shm_login {
     my $self = shift;
     my $tg_user_id = shift;
@@ -2531,6 +2541,12 @@ sub web_auth {
     my $login = $self->find_user_by_tg( \%in );
     my $user = $login;
 
+    my $legacy_login = !$user ? $self->find_user_by_tg_or_legacy_login(\%in) : undef;
+    if ( !$user && $legacy_login ) {
+        $user = $self->user->id($legacy_login->user_id);
+        $user->logins->add(login => $in{id}, type => 'telegram')
+            unless $self->find_user_by_tg(\%in);
+    }
     if ( !$user && $args{register_if_not_exists} ) {
         $user = $self->user->reg(
             login      => $self->get_shm_login( $in{id} ),
