@@ -123,7 +123,10 @@ vBios предоставляет доступ к цифровым VPN-услуг
   {{ ELSE }}
     {{ setup_text = 'Повторите запрос через минуту. Если письма недоступны, получите пароль командой /forgot_password.' }}
   {{ END }}
-  {{ tg_api(sendMessage = { text = setup_text }) }}
+    {{ setup_buttons = [] }}
+    {{ IF config.cli.url }}{{ setup_buttons.push([{ text = '🌐 Открыть личный кабинет', url = config.cli.url }]) }}{{ END }}
+    {{ setup_buttons.push([{ text = '🏠 Главное меню', callback_data = '/start' }]) }}
+    {{ tg_api(sendMessage = { text = setup_text, parse_mode = 'HTML', reply_markup = { inline_keyboard = setup_buttons } }) }}
   {{ STOP }}
 {{ END }}
 
@@ -152,7 +155,12 @@ vBios предоставляет доступ к цифровым VPN-услуг
       {{ verified_email = user.verify_email('email', pending_email, 'code', onboarding_input) }}
       {{ IF verified_email.msg == 'Email verified successfully' }}
         {{ cleared_email = cache.delete(email_key) }}
-        {{ tg_api(sendMessage = { text = '✅ Почта подтверждена. В кабинет можно войти по email или логину из бота. Если пароль ещё не задан, получите его здесь.', reply_markup = { inline_keyboard = [[{ text = '✉️ Установить пароль по письму', callback_data = '/email:cabinet' }], [{ text = '🔐 Получить пароль в боте', callback_data = '/forgot_password' }], [{ text = '🏠 Главное меню', callback_data = '/start' }]] } }) }}
+        {{ verified_buttons = [] }}
+        {{ IF config.cli.url }}{{ verified_buttons.push([{ text = '🌐 Открыть личный кабинет', url = config.cli.url }]) }}{{ END }}
+        {{ verified_buttons.push([{ text = '✉️ Получить пароль по email', callback_data = '/email:cabinet' }]) }}
+        {{ verified_buttons.push([{ text = '🔐 Получить пароль в боте', callback_data = '/forgot_password' }]) }}
+        {{ verified_buttons.push([{ text = '🏠 Главное меню', callback_data = '/start' }]) }}
+        {{ tg_api(sendMessage = { text = '✅ <b>Почта подтверждена!</b>\n\nТеперь вы можете войти в личный кабинет по email или логину из Telegram. Выберите действие ниже:', parse_mode = 'HTML', reply_markup = { inline_keyboard = verified_buttons } }) }}
         {{ STOP }}
       {{ END }}
       {{ onboarding_notice = 'Код неверный или устарел. Проверьте письмо или запросите новый код.' }}
@@ -184,6 +192,7 @@ vBios предоставляет доступ к цифровым VPN-услуг
   {{ IF pending_email }}
     {{ email_buttons.push([{ text = 'Отправить код ещё раз', callback_data = '/email:resend' }, { text = 'Изменить email', callback_data = '/email:change' }]) }}
   {{ END }}
+  {{ email_buttons.push([{ text = '🏠 Главное меню', callback_data = '/start' }]) }}
   {{ email_prompt = pending_email ? 'Введите шестизначный код из письма.' : 'У vBios есть личный кабинет: там можно управлять подпиской и оплатой. Введите email, чтобы открыть доступ и настроить восстановление пароля.' }}
   {{ email_text = BLOCK }}
 ✉️ Подтвердите почту
