@@ -40,6 +40,17 @@ docker compose up -d --no-deps --force-recreate core
 docker compose logs --tail=150 core
 ```
 
+Перед `pull`, если Packages закрыты, авторизуйте Docker в GHCR. Токену нужен доступ `read:packages`:
+
+```bash
+printf '%s' "$GITHUB_TOKEN" | docker login ghcr.io -u dev-vbs --password-stdin
+docker compose pull --policy always core spool api client admin
+docker compose up -d --force-recreate --remove-orphans core api spool client admin
+docker compose images
+```
+
+В выводе `docker compose images` должны быть `ghcr.io/dev-vbs/vbios-core:latest` и `ghcr.io/dev-vbs/vbios-api:latest`. Если digest не меняется, проверьте успешный запуск workflow `Build and publish vBios images` в GitHub Actions. `latest` появляется только после успешной сборки push в `main`.
+
 **Проверьте логи core перед продолжением.** Его init создаёт базовую схему или применяет подходящие версии миграций SHM. Отдельные SQL-файлы функций проекта применяйте по инструкции соответствующего релиза: нельзя считать, что любой SQL в репозитории выполнится автоматически. Не импортируйте full-install в рабочую базу.
 
 Когда core успешно запустился и нет ошибок миграций:
