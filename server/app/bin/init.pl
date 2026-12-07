@@ -135,11 +135,15 @@ sub repair_queue_auto_increment {
     return if ($extra // '') =~ /\bauto_increment\b/i;
 
         die "Unexpected definition for $table.$column; inspect SHOW CREATE TABLE $table\n"
-        unless ($key // '') eq 'PRI'
+        unless (($key // '') eq 'PRI' || ($table eq 'users' && $column eq 'user_id'))
             && $type =~ /\A(?:tinyint|smallint|mediumint|int|bigint)(?:\([0-9]+\))?(?: unsigned)?\z/i;
 
     my $quoted_table = $dbh->quote_identifier($table);
     my $quoted_column = $dbh->quote_identifier($column);
+    if (($key // '') ne 'PRI' && $table eq 'users' && $column eq 'user_id') {
+        $dbh->do("ALTER TABLE $quoted_table ADD PRIMARY KEY ($quoted_column)")
+            or die "Cannot restore PRIMARY KEY on $table.$column: " . $dbh->errstr . "\n";
+    }
     $dbh->do("ALTER TABLE $quoted_table MODIFY COLUMN $quoted_column $type NOT NULL AUTO_INCREMENT")
         or die "Cannot restore AUTO_INCREMENT on $table.$column: " . $dbh->errstr . "\n";
     say "Restored AUTO_INCREMENT on $table.$column";
