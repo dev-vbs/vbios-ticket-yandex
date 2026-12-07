@@ -319,7 +319,17 @@ sub _telegram_html {
 sub telegram_sync {
     my ($self, $id, $handoff) = @_;
     my $cfg = get_service('config')->data_by_name('ticket') || {};
+    # Keep compatibility with older vBios installations: older configs kept
+    # the support group in the selected Telegram profile as `group_id` (or
+    # `chat_id`) instead of ticket.id. Prefer an explicit ticket value.
     my $chat = $cfg->{id} || $cfg->{admin_chat_id};
+    my $tg = $self->_tg;
+    unless (defined $chat && length "$chat") {
+        my $profile_name = $cfg->{telegram_profile} || 'telegram_bot';
+        my $profiles = $tg->config || {};
+        my $profile = ref($profiles) eq 'HASH' ? ($profiles->{$profile_name} || {}) : {};
+        $chat = $profile->{group_id} || $profile->{admin_chat_id} || $profile->{chat_id};
+    }
     if (defined $chat) { $chat =~ s/^\s+|\s+$//g; die 'ticket.id must be a numeric Telegram chat ID' unless $chat =~ /^-?[1-9][0-9]*$/; }
     unless ($chat) {
         $self->dbh->do('UPDATE tickets SET telegram_error=? WHERE ticket_id=?', undef, 'Telegram chat is not configured', $id);
@@ -327,7 +337,6 @@ sub telegram_sync {
     }
     my $r = $self->_row($id) or die 'ticket not found';
     my $m = $self->dbh->selectrow_hashref('SELECT * FROM ticket_messages WHERE ticket_id=? AND is_admin=0 ORDER BY message_id DESC LIMIT 1', undef, $id) or return;
-    my $tg = $self->_tg;
     my $thread = $r->{telegram_thread_id};
     $chat = $r->{telegram_chat_id} if $thread && $r->{telegram_chat_id};
     my $u = $self->dbh->selectrow_hashref('SELECT login,full_name FROM users WHERE user_id=?', undef, $r->{user_id}) || {};
