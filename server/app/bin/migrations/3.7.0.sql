@@ -79,6 +79,15 @@ PREPARE vbios_stmt FROM @vbios_ddl;
 EXECUTE vbios_stmt;
 DEALLOCATE PREPARE vbios_stmt;
 
+-- Repair identity columns on installations where AUTO_INCREMENT was lost.
+-- CREATE TABLE IF NOT EXISTS does not alter an already existing table.
+ALTER TABLE `tickets`
+  MODIFY `ticket_id` int(11) NOT NULL AUTO_INCREMENT;
+ALTER TABLE `ticket_messages`
+  MODIFY `message_id` int(11) NOT NULL AUTO_INCREMENT;
+ALTER TABLE `ticket_media`
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
+
 SET @vbios_ddl = IF(EXISTS(SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='tickets' AND COLUMN_NAME='user_service_id'), 'SELECT 1', 'ALTER TABLE `tickets` ADD COLUMN `user_service_id` int(11) DEFAULT NULL');
 PREPARE vbios_stmt FROM @vbios_ddl;
 EXECUTE vbios_stmt;
