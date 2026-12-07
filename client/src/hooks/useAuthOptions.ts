@@ -5,7 +5,7 @@ import { hasTelegramOidcAuth, isTelegramWebApp } from '../constants/webapp';
 
 export interface AuthOptions {
   auth?: { enabled?: boolean };
-  register?: { enabled?: boolean };
+  register?: { enabled?: boolean; email_required?: boolean };
   captcha?: { enabled?: boolean };
   telegram?: { enabled?: boolean; profile?: string };
   oauth2?: { providers?: Record<string, { enabled?: boolean }> };
@@ -25,6 +25,7 @@ export function useAuthOptions() {
   return {
     loginEnabled: options?.auth?.enabled !== false,
     registerEnabled: options?.register?.enabled !== false,
+    emailRequired: options?.register?.email_required === true || config.EMAIL_REQUIRED === 'true',
     captchaEnabled: options?.captcha?.enabled ?? (config.CAPTCHA_ENABLED === 'true'),
     // Older SHM discovery may report false even when this cabinet explicitly
     // enables OIDC. Do not remove its configured button after discovery loads.

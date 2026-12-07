@@ -64,7 +64,7 @@ function ThemeToggle() {
 }
 
 export default function Login() {
-  const { loginEnabled, registerEnabled, captchaEnabled, telegramEnabled, telegramProfile, providers } = useAuthOptions();
+  const { loginEnabled, registerEnabled, emailRequired, captchaEnabled, telegramEnabled, telegramProfile, providers } = useAuthOptions();
   const colorScheme = useComputedColorScheme('dark');
   const [mode, setMode] = useState<'login' | 'register'>('login');
   useEffect(() => { if (!registerEnabled) setMode('login'); }, [registerEnabled]);
@@ -100,7 +100,7 @@ export default function Login() {
   const [loading, setLoading] = useState(false);
   const [passkeyLoading, setPasskeyLoading] = useState(false);
   const [loginOrEmail, setLoginOrEmail] = useState('');
-  const requireEmailRegister = config.EMAIL_REQUIRED === 'true';
+  const requireEmailRegister = emailRequired;
   const [captcha, setCaptcha] = useState<{ image?: string; question?: string; token: string } | null>(null);
   const [captchaAnswer, setCaptchaAnswer] = useState('');
   const [showOtp, setShowOtp] = useState(false);
