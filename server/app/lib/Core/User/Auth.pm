@@ -490,6 +490,9 @@ sub reg_api_safe {
         $args{login} ? ( login => $args{login} ) : (),
         $args{login_type} ? ( login_type => $args{login_type} ) : (),
         $args{password} ? ( password => $args{password} ) : (),
+        balance => 0,
+        credit  => 0,
+        bonus   => 0,
         $args{partner_id} ? ( partner_id => $args{partner_id} ) : (),
     );
     return $user unless $user && $email_required;
