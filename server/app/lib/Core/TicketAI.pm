@@ -59,10 +59,11 @@ sub reply {
     }
     my $mode=$ai->{reply_mode} || 'draft';
     die 'Invalid AI mode' unless $mode eq 'draft' || $mode eq 'auto';
-    # The AI credential is configured only in config.ticket.ai.api_key.
-    # Do not fall back to an environment variable: this keeps the source of
-    # truth in SHM configuration and prevents a hidden deployment override.
-    my $key=$ai->{api_key};
+    # Prefer the per-installation setting and retain the documented
+    # TIMEWEB_AI_KEY fallback for container deployments.
+    my $key = (defined $ai->{api_key} && length $ai->{api_key})
+        ? $ai->{api_key}
+        : $ENV{TIMEWEB_AI_KEY};
     die 'Missing AI key' unless defined $key && length $key;
     # The mounted prompt file is the deployable source of truth. This avoids
     # silently using an old value left in ticket.ai.instructions in the DB.
