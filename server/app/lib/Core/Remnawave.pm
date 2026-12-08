@@ -223,9 +223,18 @@ sub api_hwid_list {
     my $ok = eval {
         my $row=$self->_owned_or_error($a{user_service_id});
         my $r=$self->_request(path=>'/api/hwid/devices/'.$self->_remna_id($row));
-        my $payload=$r->{response} || $r->{data} || $r;
-        $payload=$payload->{response} if ref($payload) eq 'HASH' && ref($payload->{response}) eq 'HASH';
-        my $devices=ref($payload) eq 'ARRAY' ? $payload : ($payload->{devices});
+        # Remnawave versions wrap this response differently (`response`,
+        # `data`, or both). Unwrap all known envelopes before validating it.
+        my $payload=$r;
+        for (1..5) {
+            last if ref($payload) eq 'ARRAY';
+            last unless ref($payload) eq 'HASH';
+            last if exists $payload->{devices};
+            my $next = $payload->{response} // $payload->{data};
+            last unless ref($next);
+            $payload = $next;
+        }
+        my $devices=ref($payload) eq 'ARRAY' ? $payload : (ref($payload) eq 'HASH' ? $payload->{devices} : undef);
         die 'unexpected Remnawave devices response' unless ref($devices) eq 'ARRAY';
         my $user=eval { $self->_cabinet_user($self->_remna_id($row)) } || {};
         my $limit=defined($user->{hwidDeviceLimit}) ? $user->{hwidDeviceLimit} : $self->_limit($row);

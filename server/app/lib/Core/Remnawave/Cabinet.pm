@@ -135,7 +135,15 @@ sub _cabinet_read {
         push @notices,{kind=>'expiry',text=>'Срок услуги заканчивается в ближайшие три дня'} if $expiry && $expiry le $soon;
         my $device_error;
         eval {
-            my $devices=$self->_request(path=>"/api/hwid/devices/$id")->{response};
+            my $devices=$self->_request(path=>"/api/hwid/devices/$id");
+            for (1..5) {
+                last if ref($devices) eq 'ARRAY';
+                last unless ref($devices) eq 'HASH';
+                last if exists $devices->{devices};
+                my $next=$devices->{response} // $devices->{data};
+                last unless ref($next);
+                $devices=$next;
+            }
             $devices=$devices->{devices} if ref($devices) eq 'HASH';
             die 'Invalid devices' unless ref($devices) eq 'ARRAY';
             my $device_key='remna-device-notices-v1-'.sha256_hex($key);
