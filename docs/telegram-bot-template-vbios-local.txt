@@ -2259,7 +2259,7 @@ ID кошелька: {{ payMethod.account_number }}
 {{ END }}
 { "shmServiceDelete": { "usi": {{ toJson(args.0) }}, "callback_data": "/menu", "error": "Не удалось удалить услугу. Проверьте её статус или обратитесь в поддержку." } }
 {{# ── Реферальная программа и бонусы ── #}}
-{{ CASE '/referrals' }}
+{{ CASE [ '/referrals', '/invite' ] }}
 {{ tg_api( deleteMessage = { message_id = message.message_id } ) }}
 
 {{ ref_link = config.tg_bot.url _ '?start=' _ toBase64Url(toQueryString(pid = user.id)) }}
@@ -2281,6 +2281,25 @@ ID кошелька: {{ payMethod.account_number }}
 
 👇 <b>Выберите действие:</b>
 {{ END }}
+
+{{# ── Модуль привлечения: готовая ссылка и нативное «Поделиться» ── #}}
+{{ CASE '/share' }}
+{{ ref_link = config.tg_bot.url _ '?start=' _ toBase64Url(toQueryString(pid = user.id, campaign = 'share')) }}
+{{ share_text = BLOCK }}
+🚀 <b>Пригласите друга в {{ config.company.name || 'наш сервис' }}</b>
+
+Ваш друг получит доступ к боту и сможет оформить подписку.
+А вы получите бонус после его регистрации и первого оплаченного заказа.
+
+🔗 Ваша персональная ссылка:
+<code>{{ ref_link FILTER html }}</code>
+{{ END }}
+{{ tg_api(sendMessage = { text = share_text.trim, parse_mode = 'HTML', reply_markup = { inline_keyboard = [
+  [{ text = '📤 Поделиться с другом', switch_inline_query = 'Попробуй VPN в ' _ (config.company.name || 'нашем сервисе') _ '! ' _ ref_link }],
+  [{ text = '🎁 Мои бонусы', callback_data = '/bonus_history' }],
+  [{ text = '🏠 Главное меню', callback_data = '/menu' }]
+] } }) }}
+{{ STOP }}
 
 {{ buttons = [] }}
 
