@@ -182,6 +182,9 @@ export default function Login() {
   }, [mode]);
 
   useEffect(() => {
+    // An explicit logout must not be undone by Telegram WebApp auto-login on
+    // the next reload. The user can still choose the Telegram button manually.
+    if (sessionStorage.getItem('tg_webapp_logout') === '1') return;
     if (!hasTelegramWebAppAutoAuth || autoAuthTriggeredRef.current || !telegramWebApp?.initData) {
       return;
     }
@@ -415,6 +418,7 @@ export default function Login() {
     }
 
     setLoading(true);
+    sessionStorage.removeItem('tg_webapp_logout');
     try {
       const profile = config.TELEGRAM_WEBAPP_PROFILE || '';
       const authResponse = await auth.telegramWebAppAuth(telegramWebApp.initData, profile);

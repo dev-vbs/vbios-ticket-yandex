@@ -110,6 +110,9 @@ export const useStore = create<AppState>((set) => ({
       removeCookie();
       localStorage.removeItem('shm_telegram_photo');
       localStorage.removeItem('shm_avatar_url');
+      // Prevent Telegram WebApp auto-auth from immediately restoring the
+      // session after a deliberate logout and page reload.
+      try { sessionStorage.setItem('tg_webapp_logout', '1'); } catch { /* optional */ }
       clearOfflineCabinet();
       set({ user: null, isAuthenticated: false, telegramPhoto: null, avatarUrl: null, hasNewTicketMessages: false, userEmail: null, userEmailVerified: null, isEmailLoaded: false });
     }
