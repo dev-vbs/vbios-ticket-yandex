@@ -7289,7 +7289,19 @@ ID: <code>{{ amountTarget.user_id }}</code>
 
 {{ CASE '/growth:quest' }}
 {{ growthHasService = user.us.items.size > 0 }}
-{{ growthHasReferral = user.referrals_count > 0 }}
+{{ growthDepositMinimum = config.growth.referral_deposit_min || 100 }}
+{{ growthQualifiedReferral = 0 }}
+{{ growthReferrals = ref(user.list_for_api('limit', 100, 'filter', {'partner_id' => user.id})) }}
+{{ FOR growthReferral IN growthReferrals }}
+  {{ growthReferralPayments = ref(user.id(growthReferral.user_id).pays.list_for_api('limit', 100)) }}
+  {{ growthReferralDeposits = 0 }}
+  {{ FOR growthPayment IN growthReferralPayments }}
+    {{ growthPaymentAmount = growthPayment.money || growthPayment.amount || growthPayment.total || 0 }}
+    {{ IF growthPaymentAmount > 0 }}{{ growthReferralDeposits = growthReferralDeposits + growthPaymentAmount }}{{ END }}
+  {{ END }}
+  {{ IF growthReferralDeposits >= growthDepositMinimum }}{{ growthQualifiedReferral = growthQualifiedReferral + 1 }}{{ END }}
+{{ END }}
+{{ growthHasReferral = growthQualifiedReferral > 0 }}
 {{ growthQuestDone = user.settings.growthQuestClaimed }}
 {{ IF growthQuestDone }}
   {{ TEXT = BLOCK }}
@@ -7298,22 +7310,23 @@ ID: <code>{{ amountTarget.user_id }}</code>
 💙 Спасибо, что пользуетесь нашим VPN-сервисом!
   {{ END }}
 {{ ELSIF growthHasService && growthHasReferral }}
-  {{ growthQuestBonus = config.growth.quest_bonus || 20 }}
+  {{ growthQuestBonus = config.growth.referral_reward_bonus || config.growth.quest_bonus || 20 }}
   {{ user.set_bonus('bonus', growthQuestBonus, 'comment', {'msg' => 'Квест новичка: подключение и приглашение друга'}) }}
   {{ user.set_settings({'growthQuestClaimed' => 1}) }}
   {{ TEXT = BLOCK }}
-🏆 <b>Квест завершён!</b> 🎉
+🏆 <b>Квест «Приведи друга» завершён!</b> 🎉
 
 💰 На баланс начислено: <b>{{ growthQuestBonus }} ₽</b> бонусами.
+✅ Условие подтверждено: пополнение приглашённого пользователя от <b>{{ growthDepositMinimum }} ₽</b>.
   {{ END }}
 {{ ELSE }}
   {{ TEXT = BLOCK }}
 ✅ <b>Квест новичка</b> 🚀
 
 {{ growthHasService ? '✅' : '⬜️' }} Подключите первую VPN-услугу
-{{ growthHasReferral ? '✅' : '⬜️' }} Пригласите хотя бы одного друга
+{{ growthHasReferral ? '✅' : '⬜️' }} Друг пополнил баланс минимум на <b>{{ growthDepositMinimum }} ₽</b>
 
-🎁 После выполнения обоих условий нажмите «🔄 Проверить» и получите бонус!
+🎁 После выполнения обоих условий нажмите «🔄 Проверить» и получите награду.
   {{ END }}
 {{ END }}
 {
