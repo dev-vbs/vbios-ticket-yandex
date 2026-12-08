@@ -7145,6 +7145,7 @@ ID: <code>{{ amountTarget.user_id }}</code>
 {{# ── Акции и задания ── #}}
 {{ CASE '/growth' }}
 {{ growthButtons = [
+  [{ text = '🎄 Новогодний подарок', callback_data = '/newyear' }],
   [{ text = '🤝 Пригласить друга', callback_data = '/growth:share' }],
   [{ text = '🎡 Ежедневный бонус', callback_data = '/growth:roulette' }],
   [{ text = '✅ Квест новичка', callback_data = '/growth:quest' }],
@@ -7170,6 +7171,42 @@ ID: <code>{{ amountTarget.user_id }}</code>
   parse_mode = 'HTML',
   reply_markup = { inline_keyboard = growthButtons }
 }) }}
+
+{{# ── Новогодний подарок новым пользователям ── #}}
+{{ CASE '/newyear' }}
+{{ USE date }}
+{{ newYear = config.growth.new_year || {} }}
+{{ today = date.format(date.now, '%Y%m%d') }}
+{{ start = newYear.start || '20261201' }}
+{{ finish = newYear.finish || '20270115' }}
+{{ eligibleDays = newYear.new_user_days || 30 }}
+{{ createdTs = user.created ? date.timestamp(user.created) : 0 }}
+{{ ageDays = createdTs ? ((date.timestamp(date.now) - createdTs) / 86400) : 9999 }}
+{{ giftKey = 'vbios:newyear:gift:' _ user.id }}
+{{ IF today < start || today > finish }}
+  {{ giftText = '🎄 <b>Новогодняя акция завершена</b>\n\nСледите за новостями — скоро появятся новые подарки.' }}
+{{ ELSIF ageDays > eligibleDays }}
+  {{ giftText = '🎁 Подарок доступен только новым пользователям в первые ' _ eligibleDays _ ' дней после регистрации.' }}
+{{ ELSIF user.settings.newYearGiftClaimed || cache.get(giftKey) }}
+  {{ giftText = '✅ <b>Подарок уже получен</b>\n\nОн уже начислен на ваш бонусный баланс. Загляните в историю бонусов.' }}
+{{ ELSE }}
+  {{ claim = cache.increment(giftKey, 31536000) }}
+  {{ IF claim == 1 }}
+    {{ giftIndex = date.timestamp(date.now) % 3 }}
+    {{ giftBonus = giftIndex == 0 ? (newYear.bonus_small || 10) : giftIndex == 1 ? (newYear.bonus_medium || 25) : (newYear.bonus_large || 50) }}
+    {{ user.set_bonus('bonus', giftBonus, 'comment', {'msg' => 'Новогодний подарок новым пользователем'}) }}
+    {{ user.set_settings({'newYearGiftClaimed' => 1}) }}
+    {{ giftText = '🎉 <b>Подарок получен!</b>\n\n🎁 Вам начислено <b>' _ giftBonus _ ' ₽ бонусами</b>.\n\nИспользуйте их при покупке подписки до окончания акции.' }}
+  {{ ELSE }}
+    {{ giftText = '✅ <b>Подарок уже получен</b>\n\nПроверьте историю бонусов.' }}
+  {{ END }}
+{{ END }}
+{{ tg_api(sendMessage = { text = giftText, parse_mode = 'HTML', reply_markup = { inline_keyboard = [
+  [{ text = '🎁 История бонусов', callback_data = '/bonus_history' }],
+  [{ text = '🛍 Выбрать подписку', callback_data = '/pricelist' }],
+  [{ text = '🏠 Главное меню', callback_data = '/menu' }]
+] } }) }}
+{{ STOP }}
 
 {{ CASE '/growth:share' }}
 {{ growthBotUsername = config.bot.botUsername || tpl.settings.telegram.username || tpl.settings.username || '' }}
