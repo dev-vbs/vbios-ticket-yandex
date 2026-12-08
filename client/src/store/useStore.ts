@@ -1,7 +1,6 @@
 import { create } from 'zustand';
 import { removeCookie } from '../api/cookie';
 import { api } from '../api/client';
-import { notifications } from '@mantine/notifications';
 import { clearOfflineCabinet } from '../lib/offlineConnection';
 
 export const DEFAULT_AVATAR_URL = 'https://img.icons8.com/fluency/96/user-male-circle.png';
@@ -103,16 +102,16 @@ export const useStore = create<AppState>((set) => ({
   logout: async () => {
     try {
       await api.delete('/user/auth');
-    } catch (error) {
-      if (!(error && typeof error === 'object' && 'response' in error && (error.response as { status?: number })?.status === 401)) {
-        notifications.show({ color: 'red', message: 'Не удалось завершить сессию. Проверьте соединение и повторите выход.' });
-        return;
-      }
+    } catch {
+      // Logout is idempotent from the cabinet's perspective. If the session
+      // has already expired or the API is temporarily unavailable, still
+      // clear local credentials and leave the user on the login screen.
+    } finally {
+      removeCookie();
+      localStorage.removeItem('shm_telegram_photo');
+      localStorage.removeItem('shm_avatar_url');
+      clearOfflineCabinet();
+      set({ user: null, isAuthenticated: false, telegramPhoto: null, avatarUrl: null, hasNewTicketMessages: false, userEmail: null, userEmailVerified: null, isEmailLoaded: false });
     }
-    removeCookie();
-    localStorage.removeItem('shm_telegram_photo');
-    localStorage.removeItem('shm_avatar_url');
-    clearOfflineCabinet();
-    set({ user: null, isAuthenticated: false, telegramPhoto: null, avatarUrl: null, hasNewTicketMessages: false, userEmail: null, userEmailVerified: null, isEmailLoaded: false });
   },
 }));
