@@ -907,7 +907,7 @@ vBios предоставляет доступ к цифровым VPN-услуг
 {{ END }}
 
 {{ # Вызываем шаблон start с переданными переменными }}
-{{ CASE ['/start', '/menu', '🌍 Главное Меню', '🔄 Обновить'] }}
+{{ CASE ['/start', '/menu', '/cabinet', '/home', '🌍 Главное Меню', '🔄 Обновить'] }}
 
 {{ my_vars = {
      args0 = args.0
@@ -916,6 +916,20 @@ vBios предоставляет доступ к цифровым VPN-услуг
 }}
         {{ tpl.id('start').parse('vars', my_vars) }}
 {{ # Конец start с переданными переменными }}
+
+{{# Универсальные команды навигации и отмены. #}}
+{{ CASE ['/cancel', '/back'] }}
+{{ ret = user.set_settings({'state' => '', 'ticketDraftSubject' => '', 'ticketDraftId' => '', 'ticketDraftServiceId' => ''}) }}
+{{ tg_api(sendMessage = { text = '↩️ Действие отменено. Выберите раздел в меню.', reply_markup = { inline_keyboard = [[{ text = '🏠 Главное меню', callback_data = '/start' }], [{ text = '🌐 Мои VPN', callback_data = '/list' }, { text = '👤 Профиль', callback_data = '/profile' }]] } }) }}
+{{ STOP }}
+
+{{ CASE '/news' }}
+{{ tg_api(sendMessage = { text = '📰 <b>Новости сервиса</b>\n\nОткройте личный кабинет, чтобы посмотреть все объявления и новости.', parse_mode = 'HTML', reply_markup = { inline_keyboard = [[{ text = '🌐 Открыть личный кабинет', url = config.cli.url }], [{ text = '🏠 Главное меню', callback_data = '/start' }]] } }) }}
+{{ STOP }}
+
+{{ CASE '/status' }}
+{{ tg_api(sendMessage = { text = '📡 <b>Статус сервисов</b>\n\nПроверить доступность серверов можно в личном кабинете.', parse_mode = 'HTML', reply_markup = { inline_keyboard = [[{ text = '📡 Открыть статус', url = config.cli.url _ '/status' }], [{ text = '🏠 Главное меню', callback_data = '/start' }]] } }) }}
+{{ STOP }}
 
 {{ # Вызываем шаблон ref_bonus с переданными переменными }}
 {{ CASE '/ref_bonus' }}
@@ -940,7 +954,7 @@ vBios предоставляет доступ к цифровым VPN-услуг
 
 
 {{# ── Профиль, пароль кабинета и привязка телефона ── #}}
-{{ CASE '/profile' }}
+{{ CASE ['/profile', '/account'] }}
 {{ tg_api( deleteMessage = { message_id = message.message_id } ) }}
 {{ my_vars = {
      args0 = args.0
@@ -1206,7 +1220,7 @@ ID кошелька: {{ payMethod.account_number }}
 {{ END }}
 
 {{# ── Подписки и настройка подключения ── #}}
-{{ CASE '/list' }}
+{{ CASE ['/list', '/subscriptions', '/my_vpn'] }}
 {{ IF callback_query.id }}{{ tg_api(deleteMessage = { message_id = message.message_id }) }}{{ END }}
 
 {{
@@ -1941,7 +1955,7 @@ ID кошелька: {{ payMethod.account_number }}
 
 {{ # === ПРАЙС-ЛИСТ === }}
 {{# ── Магазин и оформление заказа ── #}}
-{{ CASE '/pricelist' }}
+{{ CASE ['/pricelist', '/shop', '/buy'] }}
     {{ IF callback_query.id }}{{ tg_api(deleteMessage = { message_id = message.message_id }) }}{{ END }}
     {{ USE date }}
     {{ funnelDay = date.format(date.now, '%Y%m%d') }}
@@ -2523,7 +2537,7 @@ ID кошелька: {{ payMethod.account_number }}
 {{ END_CASE }}
 
 {{# ── Помощь и инструкции ── #}}
-{{ CASE '/help' }}
+{{ CASE ['/help', '/support'] }}
 {{ IF callback_query.id }}{{ tg_api(deleteMessage = { message_id = message.message_id }) }}{{ END }}
 {{ TEXT = BLOCK }}
 📚 <b>Помощь по VPN-боту</b>
