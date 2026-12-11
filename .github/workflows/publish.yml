@@ -106,6 +106,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           release_file="$(mktemp)"
+          # vBios is currently based on SHM 3.10.0. Do not inherit an older
+          # GitHub "latest release" tag (for example 3.9.0) as backend version.
+          base_version="3.10.0"
           status="$(curl --silent --show-error --retry 2 --max-time 15 \
             -H "Authorization: Bearer $GH_TOKEN" \
             -H 'Accept: application/vnd.github+json' \
@@ -114,11 +117,12 @@ jobs:
           case "$status" in
             200)
               tag="$(jq -er '.tag_name | strings | select(length > 0)' "$release_file")"
-              version="${tag#v}"
+              release_version="${tag#v}"
+              version="$base_version"
               release_url="$(jq -er '.html_url | strings | select(length > 0)' "$release_file")"
               ;;
             404)
-              version="0.0.0"
+              version="$base_version"
               release_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases"
               ;;
             *)

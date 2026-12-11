@@ -34,11 +34,14 @@ echo "TAGS: ${LABELS[@]}"
 
 read -p "Press enter to continue..."
 
-# Create version.json
+# Create version.json. Keep the backend schema version explicit so a stale
+# release tag cannot make the admin panel report an older SHM version.
+SCHEMA_VERSION="3.10.0"
 COMMIT_SHA=$(git rev-parse HEAD)
 cat > app/version.json << EOF
 {
-    "version": "${GIT_TAG}-${REV}",
+    "version": "${SCHEMA_VERSION}-${REV}",
+    "schemaVersion": "${SCHEMA_VERSION}",
     "commitSha": "${COMMIT_SHA}",
     "releaseUrl": "https://github.com/danuk/shm/releases/tag/${GIT_TAG}"
 }
