@@ -1,6 +1,6 @@
 #!/bin/bash
 
-REPO="danuk"
+REPO="dev-vbs"
 
 function build_and_push {
     TAGS=()
@@ -34,16 +34,13 @@ echo "TAGS: ${LABELS[@]}"
 
 read -p "Press enter to continue..."
 
-# Create version.json. Keep the backend schema version explicit so a stale
-# release tag cannot make the admin panel report an older SHM version.
-SCHEMA_VERSION="3.10.0"
+# Create version.json
 COMMIT_SHA=$(git rev-parse HEAD)
 cat > app/version.json << EOF
 {
-    "version": "${SCHEMA_VERSION}-${REV}",
-    "schemaVersion": "${SCHEMA_VERSION}",
+    "version": "${GIT_TAG}-${REV}",
     "commitSha": "${COMMIT_SHA}",
-    "releaseUrl": "https://github.com/danuk/shm/releases/tag/${GIT_TAG}"
+    "releaseUrl": "https://github.com/dev-vbs/vbios-ticket-yandex/releases/tag/${GIT_TAG}"
 }
 EOF
 echo "Created app/version.json:"
