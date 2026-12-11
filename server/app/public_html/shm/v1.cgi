@@ -1642,6 +1642,23 @@ state $routes //= {
         swagger => { tags => 'Облачные шаблоны', summary => 'Список общедоступных шаблонов' },
     },
 },
+'/admin/cloud/template/own-list' => {
+    GET => {
+        controller => 'Cloud',
+        method => 'template_own_list',
+        params => {},
+        args => { format => 'json' },
+        swagger => { tags => 'Облачные шаблоны', summary => 'Список собственных облачных шаблонов' },
+    },
+},
+'/admin/cloud/template/share/list' => {
+    GET => {
+        controller => 'Cloud',
+        method => 'template_share_list',
+        params => {},
+        args => { format => 'json' },
+    },
+},
 '/admin/template' => {
     swagger => { tags => 'Шаблоны' },
     GET => {
