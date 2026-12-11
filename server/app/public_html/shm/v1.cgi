@@ -1659,6 +1659,40 @@ state $routes //= {
         args => { format => 'json' },
     },
 },
+'/admin/cloud/template/share' => {
+    POST => { controller => 'Cloud', method => 'template_share', params => {
+        template_id => { type => 'string', required => 1, min_length => 36, max_length => 36 }, new_path => { type => 'string', min_length => 1 }, emails => { type => 'array', required => 1 }, recipients => { type => 'array' }, access_revision => { type => 'string', min_length => 64, max_length => 64 }, visibility => { type => 'string' }, meta => { type => 'object', required => 1 },
+    }, args => { format => 'json' } },
+},
+'/admin/cloud/template/identity' => {
+    GET => { controller => 'Cloud', method => 'template_identity', params => {}, args => { format => 'json' } },
+    POST => { controller => 'Cloud', method => 'template_identity', params => { login => { type => 'string', required => 1, min_length => 3, max_length => 32 } }, args => { format => 'json' } },
+},
+'/admin/cloud/template/public/vote' => {
+    POST => { controller => 'Cloud', method => 'template_public_vote', params => { template_id => { type => 'string', required => 1, min_length => 36, max_length => 36 }, owner_id => { type => 'integer', required => 1, min => 1 }, rating => { type => 'integer', required => 1, min => 1, max => 5 } }, args => { format => 'json' } },
+},
+'/admin/cloud/template/public/unpublish' => {
+    POST => { controller => 'Cloud', method => 'template_public_unpublish', params => { template_id => { type => 'string', required => 1, min_length => 36, max_length => 36 } }, args => { format => 'json' } },
+},
+'/admin/cloud/template/save' => {
+    PUT => { controller => 'Cloud', method => 'template_save', params => { path => { type => 'string', min_length => 1 }, version => { type => 'string', required => 1, min_length => 5 }, template_id => { type => 'string', min_length => 36, max_length => 36 }, create_new => { type => 'boolean' }, template => { type => 'string' }, settings => { type => 'object', required => 1 }, meta => { type => 'object', required => 1 } }, args => { format => 'json' } },
+},
+'/admin/cloud/template/info' => {
+    GET => { controller => 'Cloud', method => 'template_info', params => { template_id => { type => 'string', required => 1, min_length => 36, max_length => 36 }, owner_id => { type => 'integer', min => 1 } }, args => { format => 'json' } },
+},
+'/admin/cloud/template/import' => {
+    GET => { controller => 'Cloud', method => 'template_import', params => { template_id => { type => 'string', required => 1, min_length => 36, max_length => 36 }, version => { type => 'string', required => 1, min_length => 5 }, owner_id => { type => 'integer', min => 1 } }, args => { format => 'json' } },
+},
+'/admin/cloud/template/tracking' => {
+    GET => { controller => 'Cloud', method => 'template_tracking', params => { template_id => { type => 'string', required => 1, min_length => 36, max_length => 36 }, owner_id => { type => 'integer', required => 1, min => 1 } }, args => { format => 'json' } },
+    POST => { controller => 'Cloud', method => 'template_tracking', params => { template_id => { type => 'string', required => 1, min_length => 36, max_length => 36 }, owner_id => { type => 'integer', required => 1, min => 1 }, mode => { type => 'string', required => 1 }, enabled => { type => 'boolean' } }, args => { format => 'json' } },
+},
+'/admin/cloud/template/delete' => {
+    POST => { controller => 'Cloud', method => 'template_delete', params => { template_id => { type => 'string', required => 1, min_length => 36, max_length => 36 }, version => { type => 'string', required => 1, min_length => 5 } }, args => { format => 'json' } },
+},
+'/admin/cloud/template/delete-all' => {
+    POST => { controller => 'Cloud', method => 'template_delete_all', params => { template_id => { type => 'string', required => 1, min_length => 36, max_length => 36 }, confirmed => { type => 'boolean', required => 1 } }, args => { format => 'json' } },
+},
 '/admin/template' => {
     swagger => { tags => 'Шаблоны' },
     GET => {
