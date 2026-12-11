@@ -1,5 +1,63 @@
 # vBios — личный кабинет и сервис управления подписками
 
+> Актуальная серверная база: **SHM 3.10.0**. Клиент vBios, Telegram-бот, тикеты, Remnawave и новости кабинета сохраняются поверх обновлённого ядра.
+
+## Быстрый запуск
+
+```bash
+git clone https://github.com/dev-vbs/vbios-ticket-yandex.git
+cd vbios-ticket-yandex
+cp .env.example .env
+nano .env
+docker compose pull
+docker compose up -d
+docker compose ps
+```
+
+Минимально замените в `.env` значения `MYSQL_PASS`, `MYSQL_ROOT_PASS`, домены и секреты. Не публикуйте `.env` и SQL-дампы.
+
+## Обновление существующей установки
+
+```bash
+cd /opt/shm
+cp .env .env.backup.$(date +%F-%H%M)
+docker compose pull
+docker compose up -d --force-recreate
+docker compose ps
+docker compose logs --since=10m core api spool-1 spool-2
+```
+
+Миграция SHM 3.10.0 применяется контейнером автоматически. Перед обновлением сделайте резервную копию MySQL.
+
+## Основные адреса
+
+- Клиент: `http://SERVER:9082`
+- Админ-панель: `http://SERVER:9081`
+- phpMyAdmin: `http://SERVER:9083`
+- API: `/shm/v1`
+
+## Что настроить после запуска
+
+1. Домен и HTTPS через nginx.
+2. Telegram-профиль и группу поддержки.
+3. SMTP для подтверждения почты и восстановления пароля.
+4. Remnawave: URL, API-токен и `name_prefix`.
+5. Тарифы, способы оплаты и бесплатные услуги.
+6. S3-хранилище для изображений тикетов (по необходимости).
+7. Web Push и ИИ-помощник (по необходимости).
+
+## Проверка работоспособности
+
+```bash
+docker compose ps
+curl -fsS https://YOUR_DOMAIN/shm/v1/test
+docker compose logs --since=15m | grep -Ei 'error|failed|ticket|telegram|remnawave'
+```
+
+Проверьте вручную: регистрацию, вход по email/Telegram, выход, создание тикета, отправку тикета в Telegram, оплату, создание услуги, устройства Remnawave и отображение новости.
+
+Подробные инструкции находятся в каталоге [`docs/`](docs/).
+
 vBios объединяет витрину услуг, личный кабинет, оплату, поддержку и интеграцию с Remnawave. Пользователь может выбрать тариф, оплатить услугу, получить параметры подключения и обратиться в поддержку с компьютера или телефона.
 
 ## С чего начать
