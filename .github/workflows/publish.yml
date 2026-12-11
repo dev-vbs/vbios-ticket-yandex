@@ -7,6 +7,12 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      push_latest:
+        description: 'Опубликовать тег latest при ручном запуске'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -21,6 +27,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Install Perl test dependencies
         run: sudo apt-get update && sudo apt-get install -y libjson-perl libwww-perl liburi-perl
       - uses: actions/setup-node@v4
@@ -67,6 +75,30 @@ jobs:
             target: admin
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Определить версию сборки
+        id: version
+        shell: bash
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          if [[ "$tag" == v* ]]; then tag="${tag#v}"; fi
+          if [[ ! "$tag" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-].*)?$ ]]; then tag="0.0.0"; fi
+          rev="${GITHUB_SHA:0:12}"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "full=$tag-$rev" >> "$GITHUB_OUTPUT"
+          echo "rev=$rev" >> "$GITHUB_OUTPUT"
+      - name: Определить публикацию latest
+        id: latest
+        shell: bash
+        env:
+          MANUAL_LATEST: ${{ inputs.push_latest || false }}
+        run: |
+          if [[ "$GITHUB_REF" == "refs/heads/main" && "$GITHUB_EVENT_NAME" != "pull_request" ]] || [[ "$MANUAL_LATEST" == "true" ]]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: Prepare backend version metadata
         if: matrix.context == './server'
         shell: bash
@@ -105,6 +137,9 @@ jobs:
         env:
           OWNER: ${{ github.repository_owner }}
         run: echo "name=${OWNER,,}" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-qemu-action@v3
+        with:
+          platforms: all
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
         if: github.event_name != 'pull_request'
@@ -117,7 +152,9 @@ jobs:
         with:
           images: ghcr.io/${{ steps.owner.outputs.name }}/${{ matrix.image }}
           tags: |
-            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
+            type=raw,value=${{ steps.version.outputs.full }}
+            type=raw,value=${{ steps.version.outputs.tag }}
+            type=raw,value=latest,enable=${{ steps.latest.outputs.enabled == 'true' }}
             type=sha,prefix=sha-
             type=ref,event=tag
       - name: Build and publish
@@ -125,7 +162,7 @@ jobs:
         with:
           context: ${{ matrix.context }}
           target: ${{ matrix.target }}
-          platforms: linux/amd64
+          platforms: linux/amd64,linux/arm64
           push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
