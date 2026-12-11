@@ -1614,6 +1614,20 @@ state $routes //= {
         swagger => { tags => 'Шаблоны', summary => 'Добавление или удаление шаблона из избранного' },
     },
 },
+'/admin/template-execute' => {
+    POST => {
+        controller => 'Template',
+        method => 'parse_for_api',
+        params => {
+            id => { type => 'string', required => 1, min_length => 1 },
+            vars => { type => 'object', required => 1 },
+            dry_run => { type => 'boolean' },
+            user_id => { type => 'integer', min => 1 },
+        },
+        args => { format => 'json' },
+        swagger => { tags => 'Шаблоны', summary => 'Выполнение шаблона с параметрами' },
+    },
+},
 '/admin/template' => {
     swagger => { tags => 'Шаблоны' },
     GET => {
