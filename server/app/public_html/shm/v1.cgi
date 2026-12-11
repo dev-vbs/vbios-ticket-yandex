@@ -1628,6 +1628,20 @@ state $routes //= {
         swagger => { tags => 'Шаблоны', summary => 'Выполнение шаблона с параметрами' },
     },
 },
+'/admin/cloud/template/public/list' => {
+    GET => {
+        controller => 'Cloud',
+        method => 'template_public_list',
+        params => {
+            path => { type => 'string', max_length => 1024 },
+            cursor => { type => 'string', max_length => 2048 },
+            folder_cursor => { type => 'string', max_length => 2048 },
+            limit => { type => 'integer', min => 1, max => 100 },
+        },
+        args => { format => 'json' },
+        swagger => { tags => 'Облачные шаблоны', summary => 'Список общедоступных шаблонов' },
+    },
+},
 '/admin/template' => {
     swagger => { tags => 'Шаблоны' },
     GET => {
