@@ -1596,6 +1596,24 @@ state $routes //= {
         swagger => { summary => 'Изменение статуса задачи вручную' },
     },
 },
+'/admin/template-favorites' => {
+    GET => {
+        controller => 'Template',
+        method => 'api_favorites',
+        params => {},
+        swagger => { tags => 'Шаблоны', summary => 'Получение избранных шаблонов пользователя' },
+    },
+    POST => {
+        controller => 'Template',
+        method => 'api_set_favorite',
+        params => {
+            id => { type => 'string', required => 1, min_length => 1 },
+            favorite => { type => 'boolean', required => 1 },
+        },
+        args => { format => 'json' },
+        swagger => { tags => 'Шаблоны', summary => 'Добавление или удаление шаблона из избранного' },
+    },
+},
 '/admin/template' => {
     swagger => { tags => 'Шаблоны' },
     GET => {

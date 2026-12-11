@@ -25,6 +25,31 @@ use Core::Utils qw(
     write_file
 );
 
+sub api_favorites {
+    my $user = get_service('user')->authenticated;
+    my $settings = $user->get_settings;
+    unless (ref $settings eq 'HASH') { report->status(500); report->add_error('Invalid user settings'); return undef; }
+    my $favorites = $settings->{template_favorites};
+    $favorites = [] unless defined $favorites;
+    unless (ref $favorites eq 'ARRAY' && !grep { !defined $_ || ref $_ || !length $_ } @$favorites) {
+        report->status(500); report->add_error('Invalid template favorites'); return undef;
+    }
+    return { favorites => $favorites };
+}
+
+sub api_set_favorite {
+    my ($self,%args)=@_;
+    unless (defined $args{id} && !ref $args{id} && length $args{id} && defined $args{favorite} && !ref $args{favorite} && $args{favorite} =~ /\A[01]\z/) {
+        report->status(400); report->add_error('Invalid template favorite'); return undef;
+    }
+    my $current=$self->api_favorites or return undef;
+    my @favorites=grep { $_ ne $args{id} } @{$current->{favorites}};
+    push @favorites,$args{id} if $args{favorite};
+    my $user=get_service('user')->authenticated;
+    unless ($user->set_settings({template_favorites=>\@favorites})) { report->status(500); report->add_error('Cannot save template favorites'); return undef; }
+    return {favorites=>\@favorites};
+}
+
 my $dir = 'data/templates';
 
 # Automatically create constants hash from Core::Const exports
