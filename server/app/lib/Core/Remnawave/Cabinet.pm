@@ -222,6 +222,12 @@ sub _addon_signature {
     die 'Addon signing key required (32+ characters)' unless length($cfg->{addon_signing_key} || '')>=32 && $cfg->{addon_signing_key} !~ /REPLACE|YOUR_|CHANGE_/i;
     return hmac_sha256_hex(join('|',$uid,$target,$service,$definition),$cfg->{addon_signing_key});
 }
+sub _remna_response {
+    my ($self,$body)=@_;
+    return $body->{response} if ref($body) eq 'HASH' && ref($body->{response}) eq 'HASH';
+    return $body->{data} if ref($body) eq 'HASH' && ref($body->{data}) eq 'HASH';
+    return $body;
+}
 sub _addon_units {
     my ($self,$def,$quantity)=@_;
     my $variable=exists $def->{amount_per_unit};
@@ -406,9 +412,24 @@ sub fulfill_addon {
             if ($ledger) {
                 # A previous attempt may have committed Remnawave before the
                 # local settings write failed. Reconcile without reapplying.
-                $updated=$self->_request(path=>"/api/users/$id")->{response};
+                $updated=$self->_remna_response($self->_request(path=>"/api/users/$id"));
             } else {
-                $updated=$self->_request(path=>'/api/users',method=>'patch',content=>$desired)->{response};
+                # Remnawave UsersController.updateUser accepts this exact
+                # PATCH body (UpdateUserBodyDto): numeric id plus the
+                # entitlement field. Do not send SHM-only metadata upstream.
+                my %patch=(id=>0+$desired->{id});
+                $patch{hwidDeviceLimit}=0+$desired->{hwidDeviceLimit}
+                    if exists $desired->{hwidDeviceLimit};
+                $patch{trafficLimitBytes}=0+$desired->{trafficLimitBytes}
+                    if exists $desired->{trafficLimitBytes};
+                $patch{activeInternalSquads}=$desired->{activeInternalSquads}
+                    if exists $desired->{activeInternalSquads};
+                $self->_request(path=>'/api/users',method=>'patch',content=>{ %patch });
+                # Confirm the persisted entitlement with the same
+                # GET /api/users/{id} operation described by the OpenAPI
+                # contract. A successful PATCH response alone is not proof
+                # that the limit is visible/enforced yet.
+                $updated=$self->_remna_response($self->_request(path=>"/api/users/$id"));
             }
             die 'Update not confirmed' unless ref($updated) eq 'HASH';
             for my $field (qw(hwidDeviceLimit trafficLimitBytes)) {

@@ -3,7 +3,7 @@ use warnings;
 use Test::More;
 use JSON::PP;
 use lib 'server/app/lib';
-our (%services,$paid,%rows,@requests,$fail_patch,$fail_settings_save,$lock_available,$configured_addons,$server_choices,%ledger);
+our (%services,$paid,%rows,@requests,$fail_patch,$fail_settings_save,$lock_available,$configured_addons,$server_choices,%ledger,$last_patch);
 BEGIN {
     package Core::System::ServiceManager;
     use Exporter 'import';
@@ -111,6 +111,7 @@ use Core::Remnawave::Cabinet;
         return {response=>{records=>[{userId=>123,requestAt=>'2026-11-18T12:00:00Z',userAgent=>'Example',requestIp=>'private-ip',srrRuleName=>'private-rule'}]}} if $p =~ /subscription-request-history/;
         return {response=>{devices=>$self->{devices} || [{hwid=>'phone'}]}} if $p =~ /hwid/;
         if ($p eq '/api/users' && $a{method} eq 'patch') {
+            $main::last_patch=$a{content};
             die 'patch failed' if $main::fail_patch;
             $self->{user}={%{$self->{user} || {}},%{$a{content}}};
             return {response=>$self->{user}};
@@ -179,6 +180,9 @@ $fail_patch=0;
 $r=$client->fulfill_addon(order_id=>11);
 ok($r->{ok},'retry completes paid fulfillment');
 is($client->{user}{trafficLimitBytes},1500,'retry does not grant duplicate traffic');
+is($last_patch->{id},123,'Remnawave user update uses the API numeric id');
+is($last_patch->{trafficLimitBytes},1500,'Remnawave PATCH uses OpenAPI trafficLimitBytes field');
+ok(!exists($last_patch->{settings}),'SHM settings are not sent as unsupported Remnawave fields');
 $count=scalar grep { ($_->{method} || '') eq 'patch' } @requests;
 $r=$client->fulfill_addon(order_id=>11);
 ok($r->{already_applied},'completed order recognized');
