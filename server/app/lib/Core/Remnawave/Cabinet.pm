@@ -243,6 +243,7 @@ sub api_addons {
         my $defs=$self->_cfg->{addons} || [];
         die 'Invalid addon configuration' unless ref($defs) eq 'ARRAY';
         my @list;
+        my %unavailable;
         my @setup_issues;
         if (@$defs) {
             eval { $self->_addon_signature($self->user_id,$row->{user_service_id},0,'check'); 1 }
@@ -252,27 +253,48 @@ sub api_addons {
         }
         my $u=@$defs ? $self->_cabinet_user($self->_remna_id($row)) : {};
         for my $def (@$defs) {
-            next unless ref($def) eq 'HASH' && ($def->{service_id} || '') =~ /^[1-9][0-9]*$/;
-            next if ref($def->{tariff_ids}) eq 'ARRAY' && !grep { $_ == $row->{service_id} } @{$def->{tariff_ids}};
+            next unless ref($def) eq 'HASH';
+            my $key=$def->{key} || 'unknown';
+            unless (($def->{service_id} || '') =~ /^[1-9][0-9]*$/) {
+                $unavailable{$key}='Не задан корректный ID услуги расширения.'; next;
+            }
+            if (ref($def->{tariff_ids}) ne 'ARRAY' || !@{$def->{tariff_ids}}) {
+                $unavailable{$key}='В tariff_ids не указаны ID основных тарифов.'; next;
+            }
+            unless (grep { /^[1-9][0-9]*$/ && $_ == $row->{service_id} } @{$def->{tariff_ids}}) {
+                $unavailable{$key}='Это расширение не включено для текущего тарифа.'; next;
+            }
             # Paid locations are intentionally not offered in the customer
             # cabinet. Keep fulfillment support for already-created orders.
             next if ($def->{type} || '') eq 'locations';
             # A main tariff must never be mistaken for a separately priced addon.
-            next if $def->{service_id} == $row->{service_id};
+            if ($def->{service_id} == $row->{service_id}) {
+                $unavailable{$key}='ID услуги расширения совпадает с основным тарифом.'; next;
+            }
             my $service=get_service('service',_id=>$def->{service_id});
-            next unless $service;
+            unless ($service) { $unavailable{$key}='Услуга SHM с указанным ID не найдена.'; next; }
             my $service_data=$service->get || {};
-            next unless ($service_data->{category} || '') eq 'remna_addon';
-            next unless ($def->{type} || '') =~ /^(devices|traffic)$/;
+            unless (($service_data->{category} || '') eq 'remna_addon') {
+                $unavailable{$key}='Для услуги SHM задайте категорию remna_addon.'; next;
+            }
+            unless (($def->{type} || '') =~ /^(devices|traffic)$/) {
+                $unavailable{$key}='Поддерживаются типы устройств и трафика.'; next;
+            }
             my $units=eval { $self->_addon_units($def) };
-            next unless $units;
-            next if $service->get_period || $service->get_cost<=0 || !$service->price_list_check_allow_to_order;
-            next if @setup_issues;
-            next if $def->{type} eq 'devices' && !$u->{hwidDeviceLimit};
-            next if $def->{type} eq 'traffic' && !$u->{trafficLimitBytes};
+            unless ($units) { $unavailable{$key}='Проверьте amount_per_unit, min_quantity и max_quantity в настройках.'; next; }
+            if ($service->get_period || $service->get_cost<=0 || !$service->price_list_check_allow_to_order) {
+                $unavailable{$key}='Услуга должна быть разовой, платной и разрешённой к заказу.'; next;
+            }
+            if (@setup_issues) { $unavailable{$key}='Не завершена системная настройка расширений.'; next; }
+            if ($def->{type} eq 'devices' && !$u->{hwidDeviceLimit}) {
+                $unavailable{$key}='В профиле Remnawave лимит устройств равен 0 (безлимит). Задайте конечный hwidDeviceLimit в основном тарифе и примените его к профилю.'; next;
+            }
+            if ($def->{type} eq 'traffic' && !$u->{trafficLimitBytes}) {
+                $unavailable{$key}='В профиле Remnawave лимит трафика равен 0 (безлимит). Задайте конечный data_limit в основном тарифе и примените его к профилю.'; next;
+            }
             push @list,{%$units,key=>$def->{key},title=>$def->{title},type=>$def->{type},unit_label=>$def->{unit_label},service_id=>$def->{service_id},cost=>$service->get_cost,current_limit=>$def->{type} eq 'devices' ? $u->{hwidDeviceLimit} : $u->{trafficLimitBytes}};
         }
-        {addons=>\@list,setup_issues=>\@setup_issues};
+        {addons=>\@list,setup_issues=>\@setup_issues,unavailable=>\%unavailable};
     };
     return $result if $result;
     return $self->_api_error('Дополнительные возможности сейчас недоступны');

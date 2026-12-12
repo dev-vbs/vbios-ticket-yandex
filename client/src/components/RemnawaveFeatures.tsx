@@ -40,6 +40,7 @@ type Data = Diagnostics & {
   records?: RecordItem[];
   addons?: Addon[];
   setup_issues?: string[];
+  unavailable?: Record<string, string>;
 };
 export function remnaPayload(
   body: unknown,
@@ -228,11 +229,15 @@ function SectionBody({
         {purchaseError && <Alert color="orange">{purchaseError}</Alert>}
         {data.setup_issues?.map(issue => <Alert color="orange" key={issue}>{issue}</Alert>)}
         {!data.addons?.length && (
-          <Alert color="gray">
-            Сейчас нет доступных расширений для этой услуги. Для покупки допустройства или трафика нужен конечный лимит в Remnawave и отдельный платный тариф SHM с корректным ID.
+          <Alert color="gray" title="Расширения пока недоступны">
+            Для устройства требуется конечный лимит HWID, для трафика — конечный лимит трафика в профиле Remnawave. В Remnawave значение 0 означает безлимит и не может быть увеличено покупкой.
+            {data.unavailable && Object.values(data.unavailable).map((reason, index) => (
+              <Text size="sm" mt="xs" key={index}>{reason}</Text>
+            ))}
+            <Text size="sm" mt="xs">Если вы уже купили услугу или тариф, обновите страницу после завершения настройки/синхронизации.</Text>
           </Alert>
         )}
-        <div className="remna-node-grid">
+        {!!data.addons?.length && <div className="remna-node-grid">
           {data.addons?.map((a) => (
             <Paper withBorder p="md" radius="md" key={a.key}>
               <Stack>
@@ -263,7 +268,7 @@ function SectionBody({
               </Stack>
             </Paper>
           ))}
-        </div>
+        </div>}
         <ConfirmModal
           opened={!!buy}
           onClose={() => !busy && setBuy(null)}

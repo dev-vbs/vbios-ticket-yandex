@@ -332,6 +332,7 @@ $client->{user}={id=>123,hwidDeviceLimit=>0,trafficLimitBytes=>1000};
 $client->_cabinet_invalidate($rows{10},123);
 $r=$client->api_addons(user_service_id=>10);
 is(scalar @{$r->{addons}},0,'unlimited device expansion is hidden instead of shown as unavailable');
+like($r->{unavailable}{devices},qr/hwidDeviceLimit/,'unlimited profile reason is returned');
 $services{service}{period}=1;
 $client->{user}{hwidDeviceLimit}=3;
 $client->_cabinet_invalidate($rows{10},123);
@@ -340,6 +341,7 @@ is(scalar @{$r->{addons}},0,'recurring SHM product is hidden instead of shown as
 $services{service}{period}=0;
 $r=$client->api_addons(user_service_id=>10);
 is(scalar @{$r->{addons}},1,'valid one-time product is available');
+ok(!exists $r->{unavailable}{devices},'valid addon has no unavailable reason');
 ok(!exists $r->{addons}[0]{unavailable_reason},'available product has no disabled-state message');
 $client->{db}{missing}=1;
 $r=$client->api_addons(user_service_id=>10);
@@ -354,6 +356,7 @@ is($r->{paid},1,'SHM paid state returned separately from application state');
 $configured_addons=[{key=>'main_as_addon',title=>'Wrong tariff',service_id=>2,type=>'devices',amount=>1,tariff_ids=>[2]}];
 $r=$client->api_addons(user_service_id=>10);
 is(scalar @{$r->{addons}},0,'main tariff ID is not shown as an addon');
+like($r->{unavailable}{main_as_addon},qr/ID/,'tariff exclusion reason is returned');
 ok(!defined $client->api_purchase_addon(user_service_id=>10,addon=>'main_as_addon'),'main tariff cannot be purchased as an addon');
 
 $configured_addons=[{key=>'bad_location',title=>'Free server',service_id=>20,type=>'locations',squad_uuid=>'33333333-3333-4333-8333-333333333333',tariff_ids=>[2]}];
