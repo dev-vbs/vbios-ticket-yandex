@@ -32,6 +32,18 @@ use Core::Remnawave::Cabinet;
     sub is_paid { $main::paid }
     sub id { 88 }
     sub create { my ($self,%args)=@_; $self->{created}=\%args; $self }
+    sub withdraw { bless {},'FakeWithdraw' }
+    sub user { bless {},'FakeBillingUser' }
+    sub service { bless {},'FakeAddonService' }
+    package FakeWithdraw;
+    sub get_total { 105 }
+    package FakeBillingUser;
+    sub get_balance { 20 }
+    sub get_bonus { 0 }
+    sub get_credit { 0 }
+    package Core::Billing;
+    sub calc_available_bonuses { $_[1] }
+    package FakeAddonService;
     package FakeTargetUS;
     sub api_set {
         my ($self, %args) = @_;
@@ -366,9 +378,13 @@ $count=scalar @requests;
 ok(!defined $client->api_purchase_addon(user_service_id=>10,addon=>'bad_location'),'location cannot create a paid order from the cabinet');
 is(scalar @requests,$count,'location purchase is denied before upstream mutation');
 $configured_addons=[{key=>'devices',title=>'Devices',service_id=>20,type=>'devices',amount_per_unit=>1,min_quantity=>1,max_quantity=>10,tariff_ids=>[2]}];
+$paid=0;
 $r=$client->api_purchase_addon(user_service_id=>10,addon=>'devices',quantity=>3);
 is($r->{order_id},88,'constructor creates SHM order');
 is($services{USObject}{created}{qnt},3,'billing receives selected quantity');
+is($services{USObject}{created}{auto_bill},1,'SHM attempts to charge the account balance automatically');
+is($r->{total},105,'server returns SHM-calculated withdrawal total');
+is($r->{topup_amount},85,'server reports amount needed to cover insufficient balance');
 my $snapshot=JSON::PP::decode_json($services{USObject}{created}{settings}{remna_addon}{definition});
 is($snapshot->{amount},3,'signed entitlement matches selected device count');
 is($snapshot->{quantity},3,'quantity is preserved in signed snapshot');

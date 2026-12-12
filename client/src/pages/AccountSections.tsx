@@ -1,7 +1,7 @@
 import DataLoadStatus from '../components/DataLoadStatus';
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Badge, Button, Group, Loader, Stack, Text, Title } from '@mantine/core';
+import { Link, useSearchParams } from 'react-router-dom';
+import { Alert, Badge, Button, Group, Loader, Stack, Text, Title } from '@mantine/core';
 import { userApi } from '../api/client';
 import { IconArrowRight, IconCreditCard } from '@tabler/icons-react';
 const PayModal = lazy(() => import('../components/PayModal'));
@@ -13,7 +13,12 @@ export function BalancePage() {
   const user = useStore(s => s.user);
   const [pay, setPay] = useState(false);
   const [promo, setPromo] = useState(false);
-  return <Stack gap="xl" className="vpn-finance"><header><Title order={1}>Баланс и оплата</Title><Text c="dimmed" mt="sm">Пополните баланс, выберите тариф и подключите услугу за несколько шагов.</Text></header><section className="vpn-finance-panel"><Text c="dimmed" size="sm">Доступно на балансе</Text><Text size="36px" fw={750} mt={6}>{new Intl.NumberFormat('ru-RU').format(Number(user?.balance || 0))} ₽</Text><Text c="dimmed" size="sm" mt={6}>Бонусы: {Number(user?.bonus || 0)} ₽</Text><Group mt="xl"><Button leftSection={<IconCreditCard size={18} />} size="md" onClick={() => setPay(true)}>Пополнить баланс</Button><Button variant="default" size="md" onClick={() => setPromo(true)}>Есть промокод</Button></Group><div className="vpn-guidance" style={{ marginTop: 24 }}>После пополнения откройте «Мой VPN», выберите нужную услугу и проверьте её статус. В активной услуге нажмите «Показать» — там будут ссылка и инструкция для подключения.</div></section><Button component={Link} to="/services?order=1" variant="light" rightSection={<IconArrowRight size={18} />} style={{ alignSelf: 'flex-start' }}>Выбрать тариф</Button>{(pay || promo) && <Suspense fallback={<Loader size="sm" />}><PayModal opened={pay} onClose={() => setPay(false)} /><PromoModal opened={promo} onClose={() => setPromo(false)} /></Suspense>}</Stack>;
+  const [search, setSearch] = useSearchParams();
+  const requiredTopup = Number(search.get('topup'));
+  const pendingOrder = Number(search.get('order'));
+  useEffect(() => { if (Number.isFinite(requiredTopup) && requiredTopup > 0) setPay(true); }, [requiredTopup]);
+  const closePay = () => { setPay(false); if (search.has('topup')) { const next = new URLSearchParams(search); next.delete('topup'); setSearch(next, { replace: true }); } };
+  return <Stack gap="xl" className="vpn-finance"><header><Title order={1}>Баланс и оплата</Title><Text c="dimmed" mt="sm">Пополните баланс, выберите тариф и подключите услугу за несколько шагов.</Text></header>{pendingOrder > 0 && <Alert color="yellow" title="После пополнения завершите оплату заказа">Внесённые средства поступят на баланс аккаунта. Затем откройте созданный заказ и оплатите его с баланса SHM.<Button component={Link} to={`/services/${pendingOrder}`} mt="sm" variant="light">Открыть заказ #{pendingOrder}</Button></Alert>}<section className="vpn-finance-panel"><Text c="dimmed" size="sm">Доступно на балансе</Text><Text size="36px" fw={750} mt={6}>{new Intl.NumberFormat('ru-RU').format(Number(user?.balance || 0))} ₽</Text><Text c="dimmed" size="sm" mt={6}>Бонусы: {Number(user?.bonus || 0)} ₽</Text><Group mt="xl"><Button leftSection={<IconCreditCard size={18} />} size="md" onClick={() => setPay(true)}>Пополнить баланс</Button><Button variant="default" size="md" onClick={() => setPromo(true)}>Есть промокод</Button></Group><div className="vpn-guidance" style={{ marginTop: 24 }}>SHM сначала использует доступные бонусы и баланс аккаунта согласно настройкам тарифа. Если средств недостаточно, пополните счёт и оплатите ожидающий заказ.</div></section><Button component={Link} to="/services?order=1" variant="light" rightSection={<IconArrowRight size={18} />} style={{ alignSelf: 'flex-start' }}>Выбрать тариф</Button>{(pay || promo) && <Suspense fallback={<Loader size="sm" />}><PayModal opened={pay} onClose={closePay} initialAmount={Number.isFinite(requiredTopup) && requiredTopup > 0 ? requiredTopup : undefined} /><PromoModal opened={promo} onClose={() => setPromo(false)} /></Suspense>}</Stack>;
 }
 export function OperationsPage() {
   const [payments, setPayments] = useState(false);

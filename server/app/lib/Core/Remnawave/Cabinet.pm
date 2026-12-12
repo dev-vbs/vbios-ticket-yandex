@@ -325,10 +325,18 @@ sub api_purchase_addon {
         die 'Install addon ledger schema first' unless defined $schema_ready;
         my $definition=encode_json({%$def,%$units});
         my $signature=$self->_addon_signature($self->user_id,$row->{user_service_id},$def->{service_id},$definition);
-        my $us=get_service('USObject')->create(service_id=>$def->{service_id},qnt=>$units->{quantity},check_allow_to_order=>1,
+        my $us=get_service('USObject')->create(service_id=>$def->{service_id},qnt=>$units->{quantity},auto_bill=>1,check_allow_to_order=>1,
             settings=>{remna_addon=>{target=>$row->{user_service_id},definition=>$definition,signature=>$signature}});
         die 'Order failed' unless $us;
-        {ok=>1,order_id=>$us->id,paid=>$us->is_paid ? 1 : 0};
+        my $paid=$us->is_paid ? 1 : 0;
+        my $total=$us->withdraw ? 0+($us->withdraw->get_total || 0) : 0;
+        my $account=$us->user;
+        my $balance=0+($account->get_balance || 0);
+        my $credit=0+($account->get_credit || 0);
+        my $available_bonus=Core::Billing::calc_available_bonuses($us->service,$account->get_bonus || 0,$total);
+        my $topup=$total-$balance-$credit-$available_bonus;
+        $topup=0 if $topup<0 || $paid;
+        {ok=>1,order_id=>$us->id,paid=>$paid,total=>$total,balance=>$balance,topup_amount=>$topup};
     };
     return $result if $result;
     my $error=$@ || '';
