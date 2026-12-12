@@ -2,6 +2,10 @@ package Core::System::Logger;
 use v5.14;
 use utf8;
 
+# Logging calls may be evaluated directly by Template Toolkit. Keep chaining
+# available without rendering the logger object into a customer message.
+use overload '""' => sub { '' }, bool => sub { 1 }, fallback => 1;
+
 use base qw( Core::System::Service );
 
 use Data::Dumper;
