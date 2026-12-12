@@ -653,7 +653,9 @@ sub http {
     );
 
     unless ( $self->token && ( $args{chat_id} || $args{data}{chat_id} ) ) {
-        logger->error('token or chat_id not defined');
+        # A missing destination is a configuration/recipient issue, not a
+        # Telegram API transport failure. Keep it visible without ERROR noise.
+        logger->warning('Telegram API call skipped: token or chat_id not defined');
         return {};
     }
 
