@@ -323,6 +323,7 @@ $fail_patch=0;
  package AddonPlan;
  sub get_period { $_[0]{period} || 0 }
  sub get_cost { 100 }
+ sub get { {category=>'remna_addon'} }
  sub price_list_check_allow_to_order { 1 }
 }
 $services{service}=bless {},'AddonPlan';
@@ -330,30 +331,35 @@ $configured_addons=[{key=>'devices',title=>'Devices',service_id=>20,type=>'devic
 $client->{user}={id=>123,hwidDeviceLimit=>0,trafficLimitBytes=>1000};
 $client->_cabinet_invalidate($rows{10},123);
 $r=$client->api_addons(user_service_id=>10);
-is(scalar @{$r->{addons}},1,'unlimited device expansion remains visible with explanation');
-ok($r->{addons}[0]{unavailable_reason},'unlimited device expansion has disabled reason');
+is(scalar @{$r->{addons}},0,'unlimited device expansion is hidden instead of shown as unavailable');
 $services{service}{period}=1;
 $client->{user}{hwidDeviceLimit}=3;
 $client->_cabinet_invalidate($rows{10},123);
 $r=$client->api_addons(user_service_id=>10);
-ok($r->{addons}[0]{unavailable_reason},'recurring SHM product has disabled reason');
+is(scalar @{$r->{addons}},0,'recurring SHM product is hidden instead of shown as unavailable');
 $services{service}{period}=0;
 $r=$client->api_addons(user_service_id=>10);
-is($r->{addons}[0]{unavailable_reason},'','valid one-time product available');
+is(scalar @{$r->{addons}},1,'valid one-time product is available');
+ok(!exists $r->{addons}[0]{unavailable_reason},'available product has no disabled-state message');
 $client->{db}{missing}=1;
 $r=$client->api_addons(user_service_id=>10);
 ok(@{$r->{setup_issues}},'missing ledger reported before purchase');
-ok($r->{addons}[0]{unavailable_reason},'purchase disabled without durable ledger');
+is(scalar @{$r->{addons}},0,'addons are hidden until the durable ledger exists');
 ok(!defined $client->api_purchase_addon(user_service_id=>10,addon=>'devices'),'missing ledger prevents creation of charged order');
 $client->{db}{missing}=0;
 $r=$client->api_purchase_addon(user_service_id=>10,addon=>'devices');
 is($r->{order_id},88,'valid expansion creates SHM order');
 is($r->{paid},1,'SHM paid state returned separately from application state');
 
+$configured_addons=[{key=>'main_as_addon',title=>'Wrong tariff',service_id=>2,type=>'devices',amount=>1,tariff_ids=>[2]}];
+$r=$client->api_addons(user_service_id=>10);
+is(scalar @{$r->{addons}},0,'main tariff ID is not shown as an addon');
+ok(!defined $client->api_purchase_addon(user_service_id=>10,addon=>'main_as_addon'),'main tariff cannot be purchased as an addon');
+
 $configured_addons=[{key=>'bad_location',title=>'Free server',service_id=>20,type=>'locations',squad_uuid=>'33333333-3333-4333-8333-333333333333',tariff_ids=>[2]}];
 $r=$client->api_addons(user_service_id=>10);
-ok($r->{addons}[0]{unavailable_reason},'free server location is not sellable as addon');
+is(scalar @{$r->{addons}},0,'paid location is removed from the customer cabinet');
 $count=scalar @requests;
-ok(!defined $client->api_purchase_addon(user_service_id=>10,addon=>'bad_location'),'free server location cannot create a paid order');
-is(scalar @requests,$count,'free location purchase denied before upstream mutation');
+ok(!defined $client->api_purchase_addon(user_service_id=>10,addon=>'bad_location'),'location cannot create a paid order from the cabinet');
+is(scalar @requests,$count,'location purchase is denied before upstream mutation');
 done_testing;

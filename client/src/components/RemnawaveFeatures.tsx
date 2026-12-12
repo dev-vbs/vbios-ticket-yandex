@@ -223,7 +223,9 @@ function SectionBody({
         {purchaseError && <Alert color="orange">{purchaseError}</Alert>}
         {data.setup_issues?.map(issue => <Alert color="orange" key={issue}>{issue}</Alert>)}
         {!data.addons?.length && (
-          <Text c="dimmed">Для этого тарифа расширения пока не настроены.</Text>
+          <Alert color="gray">
+            Сейчас нет доступных расширений для этой услуги. Для покупки допустройства или трафика нужен конечный лимит в Remnawave и отдельный платный тариф SHM с корректным ID.
+          </Alert>
         )}
         <div className="remna-node-grid">
           {data.addons?.map((a) => (

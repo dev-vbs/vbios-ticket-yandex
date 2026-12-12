@@ -240,25 +240,22 @@ sub api_addons {
         for my $def (@$defs) {
             next unless ref($def) eq 'HASH' && ($def->{service_id} || '') =~ /^[1-9][0-9]*$/;
             next if ref($def->{tariff_ids}) eq 'ARRAY' && !grep { $_ == $row->{service_id} } @{$def->{tariff_ids}};
+            # Paid locations are intentionally not offered in the customer
+            # cabinet. Keep fulfillment support for already-created orders.
+            next if ($def->{type} || '') eq 'locations';
+            # A main tariff must never be mistaken for a separately priced addon.
+            next if $def->{service_id} == $row->{service_id};
             my $service=get_service('service',_id=>$def->{service_id});
-            unless ($service) {
-                push @list,{key=>$def->{key},title=>$def->{title},service_id=>$def->{service_id},cost=>0,unavailable_reason=>'Услуга расширения не найдена в SHM. Проверьте service_id.'};
-                next;
-            }
-            my $reason=$service->get_period ? 'В SHM нужен разовый тариф: период 0.' : $service->get_cost<=0 ? 'В SHM укажите цену больше нуля.' : '';
-            $reason='Заказ этой услуги запрещён в SHM.' unless $service->price_list_check_allow_to_order;
-            $reason='Неизвестный тип расширения.' unless ($def->{type} || '') =~ /^(devices|traffic|locations)$/;
-            $reason='Некорректный объём расширения.' if ($def->{type} || '') =~ /^(devices|traffic)$/ && ($def->{amount} || '') !~ /^[1-9][0-9]{0,15}$/;
-            $reason='Укажите настоящий UUID internal squad.' if ($def->{type} || '') eq 'locations' && ($def->{squad_uuid} || '') !~ /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
-            $reason='У вас уже безлимитное количество устройств.' if ($def->{type} || '') eq 'devices' && !$u->{hwidDeviceLimit};
-            $reason='У вас уже безлимитный трафик.' if ($def->{type} || '') eq 'traffic' && !$u->{trafficLimitBytes};
-            $reason='Эта локация уже входит в подписку.' if ($def->{type} || '') eq 'locations' && grep { (ref($_) ? $_->{uuid} : $_) eq ($def->{squad_uuid} || '') } @{$u->{activeInternalSquads} || []};
-            if (($def->{type} || '') eq 'locations') {
-                my %free=map { map { $_=>1 } @{$_->{squad_uuids}} } @{$self->_server_choices($row)};
-                $reason='Эта группа уже входит в бесплатный выбор серверов. Исправьте настройки расширения.' if $free{$def->{squad_uuid} || ''};
-            }
-            $reason=$setup_issues[0] if @setup_issues;
-            push @list,{key=>$def->{key},title=>$def->{title},service_id=>$def->{service_id},cost=>$service->get_cost,unavailable_reason=>$reason};
+            next unless $service;
+            my $service_data=$service->get || {};
+            next unless ($service_data->{category} || '') eq 'remna_addon';
+            next unless ($def->{type} || '') =~ /^(devices|traffic)$/;
+            next unless ($def->{amount} || '') =~ /^[1-9][0-9]{0,15}$/;
+            next if $service->get_period || $service->get_cost<=0 || !$service->price_list_check_allow_to_order;
+            next if @setup_issues;
+            next if $def->{type} eq 'devices' && !$u->{hwidDeviceLimit};
+            next if $def->{type} eq 'traffic' && !$u->{trafficLimitBytes};
+            push @list,{key=>$def->{key},title=>$def->{title},service_id=>$def->{service_id},cost=>$service->get_cost};
         }
         {addons=>\@list,setup_issues=>\@setup_issues};
     };
@@ -273,22 +270,18 @@ sub api_purchase_addon {
         my ($def)=grep { ref($_) eq 'HASH' && ($_->{key} || '') eq ($a{addon} || '') } @{$self->_cfg->{addons} || []};
         die 'Unknown addon' unless $def;
         die 'Tariff not allowed' if ref($def->{tariff_ids}) eq 'ARRAY' && !grep { $_ == $row->{service_id} } @{$def->{tariff_ids}};
+        die 'Addon service cannot be the active tariff' if ($def->{service_id} || 0) == $row->{service_id};
         my $service=get_service('service',_id=>$def->{service_id});
+        my $service_data=$service ? ($service->get || {}) : {};
         die 'Addon must be a paid one-time service' unless $service && !$service->get_period && $service->get_cost>0 && $service->price_list_check_allow_to_order;
-        die 'Invalid addon type' unless ($def->{type} || '') =~ /^(devices|traffic|locations)$/;
-        if ($def->{type} ne 'locations') {
-            die 'Invalid addon amount' unless ($def->{amount} || '') =~ /^[1-9][0-9]{0,15}$/;
-            my $u=$self->_request(path=>'/api/users/'.$self->_remna_id($row))->{response};
-            my $field=$def->{type} eq 'devices' ? 'hwidDeviceLimit' : 'trafficLimitBytes';
-            die 'Already unlimited' unless ref($u) eq 'HASH' && $u->{$field};
-            die 'Addon limit too large' if $u->{$field}+$def->{amount}>9007199254740991;
-        } else {
-            die 'Invalid squad UUID' unless ($def->{squad_uuid} || '') =~ /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
-            my %free=map { map { $_=>1 } @{$_->{squad_uuids}} } @{$self->_server_choices($row)};
-            die 'Paid location overlaps server choices' if $free{$def->{squad_uuid}};
-            my $u=$self->_request(path=>'/api/users/'.$self->_remna_id($row))->{response};
-            die 'Already accessible' if grep { (ref($_) ? $_->{uuid} : $_) eq $def->{squad_uuid} } @{$u->{activeInternalSquads} || []};
-        }
+        die 'Addon must use remna_addon category' unless ($service_data->{category} || '') eq 'remna_addon';
+        # Location purchases are no longer exposed/supported from the cabinet.
+        die 'Invalid addon type' unless ($def->{type} || '') =~ /^(devices|traffic)$/;
+        die 'Invalid addon amount' unless ($def->{amount} || '') =~ /^[1-9][0-9]{0,15}$/;
+        my $u=$self->_request(path=>'/api/users/'.$self->_remna_id($row))->{response};
+        my $field=$def->{type} eq 'devices' ? 'hwidDeviceLimit' : 'trafficLimitBytes';
+        die 'Already unlimited' unless ref($u) eq 'HASH' && $u->{$field};
+        die 'Addon limit too large' if $u->{$field}+$def->{amount}>9007199254740991;
         my $count=$self->cache->increment('remna-addon-orders-'.$self->user_id,600);
         die 'Too many orders' unless defined($count) && $count<=5;
         my ($schema_ready)=$self->dbh->selectrow_array('SELECT COUNT(*) FROM remnawave_addon_ledger WHERE order_id=0');

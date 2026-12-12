@@ -6,7 +6,7 @@
 {{ IF !remna.addon_signing_key || remna.addon_signing_key.match('^REPLACE|^YOUR_|^CHANGE_') }}
 {{ remna.addon_signing_key = misc.random_base64url(32) }}
 {{ END }}
-{{# Замените 201–203 на ID разовых услуг, а 10 и 11 — на ID основных тарифов. Весь список addons будет заменён. #}}
+{{# Укажите реальные ID разовых услуг и основных тарифов. Весь список addons будет заменён; доступны устройства и трафик. #}}
 {{ remna.addons = [
     {
         key = 'devices_2'
@@ -23,14 +23,6 @@
         tariff_ids = [10, 11]
         type = 'traffic'
         amount = 53687091200
-    }
-    {
-        key = 'location_de'
-        title = 'Дополнительная локация до окончания текущей услуги'
-        service_id = 203
-        tariff_ids = [10, 11]
-        type = 'locations'
-        squad_uuid = 'REPLACE_WITH_INTERNAL_SQUAD_UUID'
     }
 ] }}
 {{ r = user.srv('config').id('remna').set_json('value', remna) }}

@@ -7,12 +7,10 @@
     tariff_ids = [10, 11]
     addon_devices_id = 201
     addon_traffic_id = 202
-    addon_location_id = 203
     node_moscow = 'REPLACE_WITH_MOSCOW_NODE_UUID'
     node_frankfurt = 'REPLACE_WITH_FRANKFURT_NODE_UUID'
     squad_moscow = 'REPLACE_WITH_MOSCOW_INTERNAL_SQUAD_UUID'
     squad_frankfurt = 'REPLACE_WITH_FRANKFURT_INTERNAL_SQUAD_UUID'
-    squad_paid = 'REPLACE_WITH_PAID_INTERNAL_SQUAD_UUID'
     monitor_enabled = 1
     server_choice_enabled = 0
     addons_enabled = 1
@@ -27,9 +25,6 @@
 {{ END }}
 {{ IF settings.server_choice_enabled && (settings.squad_moscow == 'REPLACE_WITH_MOSCOW_INTERNAL_SQUAD_UUID' || settings.squad_frankfurt == 'REPLACE_WITH_FRANKFURT_INTERNAL_SQUAD_UUID') }}
 {{ THROW configuration 'Укажите UUID отдельных internal squads для выбора серверов' }}
-{{ END }}
-{{ IF settings.addons_enabled && settings.squad_paid == 'REPLACE_WITH_PAID_INTERNAL_SQUAD_UUID' }}
-{{ THROW configuration 'Укажите UUID отдельной платной группы либо addons_enabled = 0' }}
 {{ END }}
 
 {{ main = config.main || {} }}
@@ -144,7 +139,6 @@
 {{ remna.addons = [
     { key = 'devices_2' title = 'Ещё 2 устройства до окончания услуги' service_id = settings.addon_devices_id tariff_ids = settings.tariff_ids type = 'devices' amount = 2 }
     { key = 'traffic_50' title = 'Ещё 50 ГБ к текущему лимиту' service_id = settings.addon_traffic_id tariff_ids = settings.tariff_ids type = 'traffic' amount = 53687091200 }
-    { key = 'location_extra' title = 'Дополнительная локация до окончания услуги' service_id = settings.addon_location_id tariff_ids = settings.tariff_ids type = 'locations' squad_uuid = settings.squad_paid }
 ] }}
 {{ END }}
 
