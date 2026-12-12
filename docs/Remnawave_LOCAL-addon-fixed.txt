@@ -1,0 +1,38 @@
+{{# Remnawave 3.x.x LOCAL: исправленная синхронизация купленных лимитов. #}}
+{{# Вставьте эти изменения в действующий Remnawave_LOCAL вместо соответствующих блоков. #}}
+
+{{# 1. DATA_LIMIT: первым проверяем точный лимит трафика в байтах, выданный платным addon. #}}
+{{ IF us.settings.trafficLimitBytes.defined }}
+  {{ DATA_LIMIT = ( us.settings.trafficLimitBytes * 1 ) }}
+{{ ELSIF us.settings.data_limit }}
+  {{ DATA_LIMIT = ( us.settings.data_limit * 1073741824 ) }}
+{{ ELSIF us.service.settings.data_limit }}
+  {{ DATA_LIMIT = ( us.service.settings.data_limit * 1073741824 ) }}
+{{ ELSE }}
+  {{ DATA_LIMIT = 0 }}
+{{ END }}
+
+{{# 2. В BLOCK user_changes_collect замените вычисление HWID: купленное значение в user_services.settings первично. #}}
+{{ IF us.settings.hwidDeviceLimit.defined }}
+  {{ HWID_LIMIT = us.settings.hwidDeviceLimit }}
+{{ ELSIF server.settings.hwidDeviceLimit.defined }}
+  {{ HWID_LIMIT = server.settings.hwidDeviceLimit }}
+{{ ELSIF us.service.settings.hwidDeviceLimit.defined }}
+  {{ HWID_LIMIT = us.service.settings.hwidDeviceLimit }}
+{{ ELSIF config.remna.hwidDeviceLimit.defined }}
+  {{ HWID_LIMIT = config.remna.hwidDeviceLimit }}
+{{ ELSE }}
+  {{ HWID_LIMIT = 0 }}
+{{ END }}
+
+{{# 3. В BLOCK user_changes_collect формируйте поля лимитов так: #}}
+{{ content.hwidDeviceLimit = ( HWID_LIMIT * 1 ) }}
+{{ IF ( result.response.username && result.response.trafficLimitBytes != DATA_LIMIT ) || ( event_name == 'UPDATE' && ! us.settings.trafficLimitBytes.defined ) }}
+  {{ content.trafficLimitBytes = ( DATA_LIMIT * 1 ) }}
+  {{ TEXT_trafficLimit = BLOCK }}
+Update traffic limit to {{ DATA_LIMIT / 1073741824 FILTER format("%.2f") }} GB;
+  {{ END #TEXT }}
+{{ END }}
+
+{{# IMPORTANT: событие UPDATE обновляет трафик из тарифа только если для услуги не сохранён addon trafficLimitBytes. #}}
+{{# Поле trafficLimitBytes хранится в байтах. amount_per_unit=1073741824 означает 1 ГиБ. #}}
