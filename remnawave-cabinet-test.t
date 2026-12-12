@@ -98,13 +98,12 @@ use Core::Remnawave::Cabinet;
         return {response=>{categories=>['2026-11-17'],sparklineData=>[1048576],topNodes=>[{uuid=>'private'}]}} if $p =~ /bandwidth-stats/;
         return {response=>{records=>[{userId=>123,requestAt=>'2026-11-18T12:00:00Z',userAgent=>'Example',requestIp=>'private-ip',srrRuleName=>'private-rule'}]}} if $p =~ /subscription-request-history/;
         return {response=>{devices=>$self->{devices} || [{hwid=>'phone'}]}} if $p =~ /hwid/;
-        return {response=>$self->{user} || {id=>123}} if $p eq '/api/users/123';
         if ($p eq '/api/users' && $a{method} eq 'patch') {
             die 'patch failed' if $main::fail_patch;
             $self->{user}={%{$self->{user} || {}},%{$a{content}}};
             return {response=>$self->{user}};
         }
-        return {response=>$self->{user} || {id=>123,status=>'ACTIVE',trafficLimitBytes=>1000,userTraffic=>{usedTrafficBytes=>850},subscriptionUrl=>'private-url'}} if $p eq '/api/users/123';
+        return {response=>$self->{user} || {id=>123,status=>'ACTIVE',hwidDeviceLimit=>3,trafficLimitBytes=>1000,userTraffic=>{usedTrafficBytes=>850},subscriptionUrl=>'private-url'}} if $p eq '/api/users/123';
         die "Unexpected request $p";
     }
 }
