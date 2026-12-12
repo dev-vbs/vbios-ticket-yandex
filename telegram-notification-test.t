@@ -44,4 +44,14 @@ is_deeply $transport->bot('telegram_bot', 'notification:activate', $args),
     'duplicate Unicode notification is suppressed';
 is $transport->bot('telegram_bot', 'notification:activate', ['Услуга продлена']), 2,
     'different Unicode notification reaches the template';
+
+open my $telegram_fh, '<:encoding(UTF-8)', 'server/app/lib/Core/Transport/Telegram.pm' or die $!;
+my $telegram_source = do { local $/; <$telegram_fh> };
+my ($task_send) = $telegram_source =~ /^(sub task_send [{].*?^[}])/ms;
+die 'Missing Telegram task_send method' unless $task_send;
+my $profile_load = index($task_send, '$self->profile( $tpl_settings_tg->{profile} )');
+my $template_render = index($task_send, 'my $message = $template->parse');
+ok($profile_load >= 0 && $template_render > $profile_load,
+    'template profile is loaded before render-time tg_api calls');
+
 done_testing;
