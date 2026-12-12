@@ -9,20 +9,26 @@
 {{# Укажите реальные ID разовых услуг и основных тарифов. Весь список addons будет заменён; доступны устройства и трафик. #}}
 {{ remna.addons = [
     {
-        key = 'devices_2'
-        title = 'Ещё 2 устройства до окончания текущей услуги'
+        key = 'devices'
+        title = 'Дополнительные устройства'
         service_id = 201
         tariff_ids = [10, 11]
         type = 'devices'
-        amount = 2
+        amount_per_unit = 1
+        min_quantity = 1
+        max_quantity = 10
+        unit_label = 'устройство'
     }
     {
-        key = 'traffic_50'
-        title = 'Ещё 50 ГБ к текущему лимиту'
+        key = 'traffic'
+        title = 'Дополнительный трафик'
         service_id = 202
         tariff_ids = [10, 11]
         type = 'traffic'
-        amount = 53687091200
+        amount_per_unit = 1073741824
+        min_quantity = 1
+        max_quantity = 100
+        unit_label = 'ГиБ'
     }
 ] }}
 {{ r = user.srv('config').id('remna').set_json('value', remna) }}

@@ -137,8 +137,8 @@
 {{ remna.addon_signing_key = misc.random_base64url(32) }}
 {{ END }}
 {{ remna.addons = [
-    { key = 'devices_2' title = 'Ещё 2 устройства до окончания услуги' service_id = settings.addon_devices_id tariff_ids = settings.tariff_ids type = 'devices' amount = 2 }
-    { key = 'traffic_50' title = 'Ещё 50 ГБ к текущему лимиту' service_id = settings.addon_traffic_id tariff_ids = settings.tariff_ids type = 'traffic' amount = 53687091200 }
+    { key = 'devices' title = 'Дополнительные устройства' service_id = settings.addon_devices_id tariff_ids = settings.tariff_ids type = 'devices' amount_per_unit = 1 min_quantity = 1 max_quantity = 10 unit_label = 'устройство' }
+    { key = 'traffic' title = 'Дополнительный трафик' service_id = settings.addon_traffic_id tariff_ids = settings.tariff_ids type = 'traffic' amount_per_unit = 1073741824 min_quantity = 1 max_quantity = 100 unit_label = 'ГиБ' }
 ] }}
 {{ END }}
 

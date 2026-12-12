@@ -6,6 +6,7 @@ import {
   Button,
   Group,
   Loader,
+  NumberInput,
   Paper,
   Progress,
   Stack,
@@ -31,7 +32,7 @@ type Diagnostics = {
   notices?: { kind: string; text: string }[];
   devices_unavailable?: boolean;
 };
-type Addon = { key: string; title: string; cost: number; service_id: number; unavailable_reason?: string };
+type Addon = { key: string; title: string; cost: number; service_id: number; unavailable_reason?: string; min_quantity: number; max_quantity: number; amount_per_unit: number; current_limit: number; type: string; unit_label?: string };
 type Section = "diagnostics" | "traffic" | "history" | "addons";
 type Data = Diagnostics & {
   days?: string[];
@@ -98,6 +99,8 @@ function SectionBody({
   const [error, setError] = useState(false);
   const [loading, setLoading] = useState(true);
   const [buy, setBuy] = useState<Addon | null>(null);
+  const [quantities, setQuantities] = useState<Record<string, number>>({});
+  const [buyQuantity, setBuyQuantity] = useState(1);
   const [busy, setBusy] = useState(false);
   const [order, setOrder] = useState<number>();
   const [purchaseError, setPurchaseError] = useState("");
@@ -139,6 +142,7 @@ function SectionBody({
           await api.put("/user/service/remnawave/addons", {
             user_service_id: serviceId,
             addon: buy.key,
+            quantity: buyQuantity,
           })
         ).data,
       );
@@ -232,14 +236,28 @@ function SectionBody({
             <Paper withBorder p="md" radius="md" key={a.key}>
               <Stack>
                 <Text fw={650}>{a.title}</Text>
-                <Text>{Number(a.cost).toLocaleString("ru-RU")} ₽</Text>
+                <Text c="dimmed" size="sm">{Number(a.cost).toLocaleString("ru-RU")} ₽ за {a.unit_label || "единицу"}</Text>
+                <NumberInput
+                  label="Количество"
+                  description={"От " + a.min_quantity + " до " + a.max_quantity}
+                  min={a.min_quantity}
+                  max={a.max_quantity}
+                  step={1}
+                  allowDecimal={false}
+                  allowNegative={false}
+                  value={quantities[a.key] ?? a.min_quantity}
+                  disabled={busy}
+                  onChange={(value) => setQuantities(previous => ({ ...previous, [a.key]: typeof value === "number" ? value : 0 }))}
+                />
+                <Text size="sm">Лимит после применения — {a.type === "devices" ? a.current_limit + a.amount_per_unit * (quantities[a.key] ?? a.min_quantity) : gb(a.current_limit + a.amount_per_unit * (quantities[a.key] ?? a.min_quantity))}</Text>
+                <Text fw={700} size="xl">{(Number(a.cost) * (quantities[a.key] ?? a.min_quantity)).toLocaleString("ru-RU")} ₽</Text>
                 {a.unavailable_reason && <Text size="sm" c="dimmed">{a.unavailable_reason}</Text>}
                 <Button
                   variant="light"
-                  onClick={() => setBuy(a)}
-                  disabled={busy || !!a.unavailable_reason}
+                  onClick={() => { setBuyQuantity(quantities[a.key] ?? a.min_quantity); setBuy(a); }}
+                  disabled={busy || !!a.unavailable_reason || !Number.isInteger(quantities[a.key] ?? a.min_quantity) || (quantities[a.key] ?? a.min_quantity) < a.min_quantity || (quantities[a.key] ?? a.min_quantity) > a.max_quantity}
                 >
-                  Добавить
+                  Оформить расширение
                 </Button>
               </Stack>
             </Paper>
@@ -253,7 +271,7 @@ function SectionBody({
           title="Оформить расширение?"
           confirmLabel="Создать заказ"
           confirmColor="blue"
-          message={`${buy?.title || ""} · ${buy?.cost || 0} ₽. При достаточном балансе SHM может списать оплату сразу. Повторный заказ оплачивается отдельно.`}
+          message={`${buy?.title || ""} × ${buyQuantity} · ${(Number(buy?.cost || 0) * buyQuantity).toLocaleString("ru-RU")} ₽ до скидок SHM. При достаточном балансе SHM может списать оплату сразу. Повторный заказ оплачивается отдельно.`}
         />
       </Stack>
     );

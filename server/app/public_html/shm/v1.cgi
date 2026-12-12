@@ -639,7 +639,7 @@ state $routes //= {
 },
 '/user/service/remnawave/addons' => {
     GET => { controller => 'Remnawave', method => 'api_addons', params => { user_service_id => { type => 'integer', required => 1, min => 1 } } },
-    PUT => { controller => 'Remnawave', method => 'api_purchase_addon', params => { user_service_id => { type => 'integer', required => 1, min => 1 }, addon => { type => 'string', required => 1, max_length => 64 } } },
+    PUT => { controller => 'Remnawave', method => 'api_purchase_addon', params => { user_service_id => { type => 'integer', required => 1, min => 1 }, addon => { type => 'string', required => 1, max_length => 64 }, quantity => { type => 'integer', min => 1, max => 1000 } } },
 },
 '/user/withdraw' => {
     swagger => { tags => 'Пользователи' },

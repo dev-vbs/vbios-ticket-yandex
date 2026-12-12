@@ -222,6 +222,20 @@ sub _addon_signature {
     die 'Addon signing key required (32+ characters)' unless length($cfg->{addon_signing_key} || '')>=32 && $cfg->{addon_signing_key} !~ /REPLACE|YOUR_|CHANGE_/i;
     return hmac_sha256_hex(join('|',$uid,$target,$service,$definition),$cfg->{addon_signing_key});
 }
+sub _addon_units {
+    my ($self,$def,$quantity)=@_;
+    my $variable=exists $def->{amount_per_unit};
+    my $unit=$variable ? $def->{amount_per_unit} : $def->{amount};
+    my $min=$variable ? ($def->{min_quantity} // 1) : 1;
+    my $max=$variable ? ($def->{max_quantity} // 10) : 1;
+    die 'Invalid quantity configuration' unless defined($unit) && !ref($unit) && $unit =~ /^[1-9][0-9]{0,15}$/
+        && !ref($min) && $min =~ /^[1-9][0-9]{0,3}$/
+        && !ref($max) && $max =~ /^[1-9][0-9]{0,3}$/ && $min <= $max && $max <= 1000;
+    $quantity=$min unless defined $quantity;
+    die 'Invalid quantity' unless !ref($quantity) && $quantity =~ /^[1-9][0-9]{0,3}$/ && $quantity >= $min && $quantity <= $max;
+    die 'Addon limit too large' if $unit > 9007199254740991 / $max;
+    return {quantity=>0+$quantity,min_quantity=>0+$min,max_quantity=>0+$max,amount_per_unit=>0+$unit,amount=>$unit*$quantity};
+}
 sub api_addons {
     my ($self,%a)=@_;
     my $result=eval {
@@ -250,12 +264,13 @@ sub api_addons {
             my $service_data=$service->get || {};
             next unless ($service_data->{category} || '') eq 'remna_addon';
             next unless ($def->{type} || '') =~ /^(devices|traffic)$/;
-            next unless ($def->{amount} || '') =~ /^[1-9][0-9]{0,15}$/;
+            my $units=eval { $self->_addon_units($def) };
+            next unless $units;
             next if $service->get_period || $service->get_cost<=0 || !$service->price_list_check_allow_to_order;
             next if @setup_issues;
             next if $def->{type} eq 'devices' && !$u->{hwidDeviceLimit};
             next if $def->{type} eq 'traffic' && !$u->{trafficLimitBytes};
-            push @list,{key=>$def->{key},title=>$def->{title},service_id=>$def->{service_id},cost=>$service->get_cost};
+            push @list,{%$units,key=>$def->{key},title=>$def->{title},type=>$def->{type},unit_label=>$def->{unit_label},service_id=>$def->{service_id},cost=>$service->get_cost,current_limit=>$def->{type} eq 'devices' ? $u->{hwidDeviceLimit} : $u->{trafficLimitBytes}};
         }
         {addons=>\@list,setup_issues=>\@setup_issues};
     };
@@ -277,18 +292,18 @@ sub api_purchase_addon {
         die 'Addon must use remna_addon category' unless ($service_data->{category} || '') eq 'remna_addon';
         # Location purchases are no longer exposed/supported from the cabinet.
         die 'Invalid addon type' unless ($def->{type} || '') =~ /^(devices|traffic)$/;
-        die 'Invalid addon amount' unless ($def->{amount} || '') =~ /^[1-9][0-9]{0,15}$/;
+        my $units=$self->_addon_units($def,$a{quantity});
         my $u=$self->_request(path=>'/api/users/'.$self->_remna_id($row))->{response};
         my $field=$def->{type} eq 'devices' ? 'hwidDeviceLimit' : 'trafficLimitBytes';
         die 'Already unlimited' unless ref($u) eq 'HASH' && $u->{$field};
-        die 'Addon limit too large' if $u->{$field}+$def->{amount}>9007199254740991;
+        die 'Addon limit too large' if $u->{$field}+$units->{amount}>9007199254740991;
         my $count=$self->cache->increment('remna-addon-orders-'.$self->user_id,600);
         die 'Too many orders' unless defined($count) && $count<=5;
         my ($schema_ready)=$self->dbh->selectrow_array('SELECT COUNT(*) FROM remnawave_addon_ledger WHERE order_id=0');
         die 'Install addon ledger schema first' unless defined $schema_ready;
-        my $definition=encode_json($def);
+        my $definition=encode_json({%$def,%$units});
         my $signature=$self->_addon_signature($self->user_id,$row->{user_service_id},$def->{service_id},$definition);
-        my $us=get_service('USObject')->create(service_id=>$def->{service_id},check_allow_to_order=>1,
+        my $us=get_service('USObject')->create(service_id=>$def->{service_id},qnt=>$units->{quantity},check_allow_to_order=>1,
             settings=>{remna_addon=>{target=>$row->{user_service_id},definition=>$definition,signature=>$signature}});
         die 'Order failed' unless $us;
         {ok=>1,order_id=>$us->id,paid=>$us->is_paid ? 1 : 0};
@@ -302,6 +317,7 @@ sub api_purchase_addon {
         : $error =~ /Already accessible/ ? 'Эта локация уже входит в подписку.'
         : $error =~ /Tariff not allowed/ ? 'Расширение недоступно для вашего тарифа: проверьте tariff_ids.'
         : $error =~ /one-time service/ ? 'Проверьте услугу SHM: период 0, цена больше нуля, заказ разрешён.'
+        : $error =~ /Invalid quantity/ ? 'Укажите целое количество в разрешённом диапазоне. Обновите список расширений.'
         : $error =~ /Invalid squad/ ? 'Администратору: укажите настоящий UUID internal squad в расширении.'
         : 'Не удалось подтвердить заказ. Проверьте список услуг перед повторной покупкой.';
     get_service('report')->status(400);

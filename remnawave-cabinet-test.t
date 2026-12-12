@@ -31,7 +31,7 @@ use Core::Remnawave::Cabinet;
     package FakeOrder;
     sub is_paid { $main::paid }
     sub id { 88 }
-    sub create { $_[0] }
+    sub create { my ($self,%args)=@_; $self->{created}=\%args; $self }
     package FakeTargetUS;
     sub api_set {
         my ($self, %args) = @_;
@@ -362,4 +362,17 @@ is(scalar @{$r->{addons}},0,'paid location is removed from the customer cabinet'
 $count=scalar @requests;
 ok(!defined $client->api_purchase_addon(user_service_id=>10,addon=>'bad_location'),'location cannot create a paid order from the cabinet');
 is(scalar @requests,$count,'location purchase is denied before upstream mutation');
+$configured_addons=[{key=>'devices',title=>'Devices',service_id=>20,type=>'devices',amount_per_unit=>1,min_quantity=>1,max_quantity=>10,tariff_ids=>[2]}];
+$r=$client->api_purchase_addon(user_service_id=>10,addon=>'devices',quantity=>3);
+is($r->{order_id},88,'constructor creates SHM order');
+is($services{USObject}{created}{qnt},3,'billing receives selected quantity');
+my $snapshot=JSON::PP::decode_json($services{USObject}{created}{settings}{remna_addon}{definition});
+is($snapshot->{amount},3,'signed entitlement matches selected device count');
+is($snapshot->{quantity},3,'quantity is preserved in signed snapshot');
+for my $invalid (0,-1,1.5,11,'abc') {
+    ok(!defined $client->api_purchase_addon(user_service_id=>10,addon=>'devices',quantity=>$invalid),'invalid constructor quantity rejected');
+}
+is($client->_addon_units({amount=>2})->{max_quantity},1,'legacy fixed bundles remain one unit');
+is($client->_addon_units({amount_per_unit=>1073741824,max_quantity=>100},5)->{amount},5368709120,'traffic units converted to exact byte entitlement');
+
 done_testing;
