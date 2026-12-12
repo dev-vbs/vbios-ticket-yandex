@@ -152,4 +152,4 @@
 {{ IF !config.remna }}{{ r = user.srv('config').add(key = 'remna') }}{{ END }}
 {{ r = user.srv('config').id('main').set_json('value', main) }}
 {{ r = user.srv('config').id('remna').set_json('value', remna) }}
-{{ toJson({ ok => 1, message => 'Настройки сайта, Remnawave, выбора локаций и расширений сохранены. Секреты не выводятся.' }) }}
+{"ok":true,"message":"Настройки сайта, Remnawave, выбора локаций и расширений сохранены. Секреты не выводятся."}
