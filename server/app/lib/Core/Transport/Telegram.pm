@@ -423,12 +423,13 @@ sub send {
             next;
         }
 
-        if ( $self->user_tg_settings->{status} eq 'kicked' || $self->user_tg_settings->{status} eq 'left' ) {
+        my $tg_status = $self->user_tg_settings->{status} // '';
+        if ( $tg_status eq 'kicked' || $tg_status eq 'left' ) {
             push @ret, { msg => "Пользователь заблокировал Telegram bot", profile => $profile };
             next;
         }
 
-        if ( $self->user_tg_settings->{status} eq 'chat_not_found' ) {
+        if ( $tg_status eq 'chat_not_found' ) {
             push @ret, { msg => "Чат с ботом не найден: пользователь ещё не запустил бота", profile => $profile };
             next;
         }
@@ -472,6 +473,11 @@ sub send {
             );
         }
 
+        unless ( $response && blessed($response) && $response->can('decoded_content') ) {
+            push @ret, { error => 'empty Telegram response', profile => $profile };
+            next;
+        }
+
         my $message = decode_json( $response->decoded_content );
         if ( $response->is_success ) {
             $sent_to{$destination} = 1;
@@ -488,7 +494,7 @@ sub send {
                 message => 'error',
                 profile => $profile,
                 response => $message,
-                request => decode_json( $response->request->content ),
+                request => eval { decode_json( $response->request->content ) },
                 error => $message,
                 error_info => {
                     code => $response->code,
@@ -935,7 +941,7 @@ sub verify_telegram_secret {
     }
 
     my $secret_token = parse_headers->{'x_telegram_bot_api_secret_token'};
-    return $secret_token eq $expected_token;
+    return defined($secret_token) && $secret_token eq $expected_token;
 }
 
 # Validates that a return_url is safe to redirect to.
@@ -1522,8 +1528,6 @@ sub process_message {
     }
 
     return {};
-    # Reply directly for only first response
-    return get_last_object( $response );
 }
 
 # Ordinary text in the private bot chat uses a persistent ticket conversation.
@@ -1567,7 +1571,7 @@ sub ticket_main_chat {
             my ($sent)=$self->dbh->selectrow_array('SELECT 1 FROM ticket_telegram_links WHERE profile=? AND chat_id=? AND ticket_id=? AND telegram_message_id=?',undef,$self->profile_name,$chat,$id,-$answer->{message_id});
             unless ($sent) {
                 my $response=$self->http('sendMessage',data=>{chat_id=>$chat,text=>$answer->{message}});
-                my $body=JSON::decode_json($response->decoded_content);
+                my $body=decode_json($response->decoded_content);
                 die 'AI private delivery failed' unless $body->{ok};
                 $self->dbh->do('INSERT IGNORE INTO ticket_telegram_links(profile,chat_id,telegram_message_id,ticket_id,user_id) VALUES(?,?,?,?,?)',undef,$self->profile_name,$chat,-$answer->{message_id},$id,$user->id);
                 $self->dbh->commit;
@@ -1613,7 +1617,10 @@ sub ticket_group_update {
         my $member_response = eval { $self->http('getChatMember', data => {
             chat_id => $admin_chat, user_id => $actor,
         }) };
-        my $member = eval { JSON::decode_json($member_response->decoded_content) } || {};
+        my $member = {};
+        if ( $member_response && blessed($member_response) && $member_response->can('decoded_content') ) {
+            $member = eval { decode_json($member_response->decoded_content) } || {};
+        }
         unless ($member->{ok} && ($member->{result}{status} || '') =~ /^(?:creator|administrator)$/) {
             $self->http('answerCallbackQuery', data => { callback_query_id => $cb->{id}, text => 'Только для администратора группы.' }) if $close_id;
             $self->http('sendMessage', data => { chat_id => $admin_chat, message_thread_id => $thread,
@@ -1638,7 +1645,7 @@ sub ticket_group_update {
                 chat_id => $destination,
                 text => '✅ Обращение #'.$row->{ticket_id}." закрыто поддержкой.\n\nЕсли вопрос остался, создайте новое обращение в личном кабинете.",
             });
-            my $result = JSON::decode_json($response->decoded_content);
+            my $result = decode_json($response->decoded_content);
             die 'Telegram closure notification failed' unless $result->{ok};
             1;
         };
