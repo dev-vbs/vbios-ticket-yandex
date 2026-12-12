@@ -2,8 +2,9 @@
 {{ THROW remna_config 'Сначала настройте config.remna: URL, API-токен и name_prefix' }}
 {{ END }}
 {{ remna = config.remna }}
-{{ IF !remna.addon_signing_key || remna.addon_signing_key == 'REPLACE_WITH_OUTPUT_OF_OPENSSL_RAND_HEX_32' }}
-{{ THROW remna_config 'Сначала сохраните действующий ключ addon_signing_key в config.remna.' }}
+{{# Создать секрет только один раз. Повторное применение шаблона сохраняет прежнее значение. #}}
+{{ IF !remna.addon_signing_key || remna.addon_signing_key.match('^REPLACE|^YOUR_|^CHANGE_') }}
+{{ remna.addon_signing_key = misc.random_base64url(32) }}
 {{ END }}
 {{# Замените 201–203 на ID разовых услуг, а 10 и 11 — на ID основных тарифов. Весь список addons будет заменён. #}}
 {{ remna.addons = [

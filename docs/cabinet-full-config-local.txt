@@ -4,7 +4,6 @@
     api_token = 'REPLACE_WITH_API_TOKEN'
     name_prefix = 'vBios_us_'
     storage_prefix = 'vpn_mrzb_'
-    signing_key = 'REPLACE_WITH_OUTPUT_OF_OPENSSL_RAND_HEX_32'
     tariff_ids = [10, 11]
     addon_devices_id = 201
     addon_traffic_id = 202
@@ -29,8 +28,8 @@
 {{ IF settings.server_choice_enabled && (settings.squad_moscow == 'REPLACE_WITH_MOSCOW_INTERNAL_SQUAD_UUID' || settings.squad_frankfurt == 'REPLACE_WITH_FRANKFURT_INTERNAL_SQUAD_UUID') }}
 {{ THROW configuration 'Укажите UUID отдельных internal squads для выбора серверов' }}
 {{ END }}
-{{ IF settings.addons_enabled && (settings.signing_key == 'REPLACE_WITH_OUTPUT_OF_OPENSSL_RAND_HEX_32' || settings.squad_paid == 'REPLACE_WITH_PAID_INTERNAL_SQUAD_UUID') }}
-{{ THROW configuration 'Укажите signing_key и UUID отдельной платной группы либо addons_enabled = 0' }}
+{{ IF settings.addons_enabled && settings.squad_paid == 'REPLACE_WITH_PAID_INTERNAL_SQUAD_UUID' }}
+{{ THROW configuration 'Укажите UUID отдельной платной группы либо addons_enabled = 0' }}
 {{ END }}
 
 {{ main = config.main || {} }}
@@ -138,7 +137,10 @@
 {{ END }}
 {{ remna.addons = [] }}
 {{ IF settings.addons_enabled }}
-{{ remna.addon_signing_key = settings.signing_key }}
+{{# Генерируется один раз. Существующий ключ не заменяем, чтобы не сломать подписи заказов. #}}
+{{ IF !remna.addon_signing_key || remna.addon_signing_key.match('^REPLACE|^YOUR_|^CHANGE_') }}
+{{ remna.addon_signing_key = misc.random_base64url(32) }}
+{{ END }}
 {{ remna.addons = [
     { key = 'devices_2' title = 'Ещё 2 устройства до окончания услуги' service_id = settings.addon_devices_id tariff_ids = settings.tariff_ids type = 'devices' amount = 2 }
     { key = 'traffic_50' title = 'Ещё 50 ГБ к текущему лимиту' service_id = settings.addon_traffic_id tariff_ids = settings.tariff_ids type = 'traffic' amount = 53687091200 }
