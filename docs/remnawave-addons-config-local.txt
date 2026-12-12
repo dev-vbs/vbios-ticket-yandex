@@ -34,4 +34,4 @@
     }
 ] }}
 {{ r = user.srv('config').id('remna').set_json('value', remna) }}
-Настройки расширений сохранены. Проверьте service_id, tariff_ids, ключ подписи и UUID перед включением продаж.
+{{ toJson({ ok => 1, message => 'Настройки расширений сохранены. Проверьте service_id, tariff_ids и UUID перед включением продаж.' }) }}

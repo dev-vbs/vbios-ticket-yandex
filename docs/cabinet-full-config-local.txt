@@ -152,4 +152,4 @@
 {{ IF !config.remna }}{{ r = user.srv('config').add(key = 'remna') }}{{ END }}
 {{ r = user.srv('config').id('main').set_json('value', main) }}
 {{ r = user.srv('config').id('remna').set_json('value', remna) }}
-Настройки сайта, Remnawave, выбора локаций и расширений сохранены. API-токен и ключ подписи в результат не выводятся. Проверьте SHM-услуги, SQL-журнал и локальное событие выдачи по инструкции.
+{{ toJson({ ok => 1, message => 'Настройки сайта, Remnawave, выбора локаций и расширений сохранены. Секреты не выводятся.' }) }}
