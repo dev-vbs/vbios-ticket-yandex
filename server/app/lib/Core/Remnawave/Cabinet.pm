@@ -363,7 +363,14 @@ sub fulfill_addon {
                 die 'Unable to persist addon ledger' unless $saved;
             }
             die 'Binding changed' unless ref($desired) eq 'HASH' && $desired->{id} == $id;
-            my $updated=$self->_request(path=>'/api/users',method=>'patch',content=>$desired)->{response};
+            my $updated;
+            if ($ledger) {
+                # A previous attempt may have committed Remnawave before the
+                # local settings write failed. Reconcile without reapplying.
+                $updated=$self->_request(path=>"/api/users/$id")->{response};
+            } else {
+                $updated=$self->_request(path=>'/api/users',method=>'patch',content=>$desired)->{response};
+            }
             die 'Update not confirmed' unless ref($updated) eq 'HASH';
             for my $field (qw(hwidDeviceLimit trafficLimitBytes)) {
                 die 'Limit not confirmed' if exists($desired->{$field}) && ($updated->{$field} // -1)!=$desired->{$field};
@@ -372,6 +379,20 @@ sub fulfill_addon {
                 my %got=map { (ref($_) ? $_->{uuid} : $_)=>1 } @{$updated->{activeInternalSquads} || []};
                 die 'Locations not confirmed' if grep { !$got{$_} } @{$desired->{activeInternalSquads}};
             }
+            # Keep the confirmed upstream values in the SHM service settings.
+            # The cabinet can render the effective limit immediately, while
+            # Remnawave remains the authoritative source for enforcement.
+            my $target_object = get_service('USObject', _id => $target->{user_service_id});
+            die 'Target service unavailable' unless $target_object;
+            my $target_settings = decode_json($target->{settings} || '{}') || {};
+            $target_settings->{hwidDeviceLimit} = $desired->{hwidDeviceLimit}
+                if exists $desired->{hwidDeviceLimit};
+            $target_settings->{trafficLimitBytes} = $desired->{trafficLimitBytes}
+                if exists $desired->{trafficLimitBytes};
+            $target_settings->{activeInternalSquads} = $desired->{activeInternalSquads}
+                if exists $desired->{activeInternalSquads};
+            die 'Unable to save service settings'
+                unless $target_object->api_set(settings => $target_settings);
             my $saved=$self->dbh->do('UPDATE remnawave_addon_ledger SET applied=1,applied_at=CURRENT_TIMESTAMP WHERE order_id=? AND user_id=?',undef,$order->{user_service_id},$self->user_id);
             die 'Unable to confirm addon ledger' unless $saved;
             $self->_cabinet_invalidate($target,$id);

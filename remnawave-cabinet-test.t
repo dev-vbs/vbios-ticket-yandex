@@ -3,12 +3,16 @@ use warnings;
 use Test::More;
 use JSON::PP;
 use lib 'server/app/lib';
-our (%services,$paid,%rows,@requests,$fail_patch,$lock_available,$configured_addons,$server_choices,%ledger);
+our (%services,$paid,%rows,@requests,$fail_patch,$fail_settings_save,$lock_available,$configured_addons,$server_choices,%ledger);
 BEGIN {
     package Core::System::ServiceManager;
     use Exporter 'import';
     our @EXPORT_OK=qw(get_service);
-    sub get_service { $main::services{$_[0]} }
+    sub get_service {
+        return bless({ row => $main::rows{$_[2]} }, 'FakeTargetUS')
+            if $_[0] eq 'USObject' && defined $_[2] && $_[1] eq '_id' && $_[2] == 10;
+        return $main::services{$_[0]};
+    }
     $INC{'Core/System/ServiceManager.pm'}=1;
     package Core::Utils;
     use Exporter 'import';
@@ -28,6 +32,14 @@ use Core::Remnawave::Cabinet;
     sub is_paid { $main::paid }
     sub id { 88 }
     sub create { $_[0] }
+    package FakeTargetUS;
+    sub api_set {
+        my ($self, %args) = @_;
+        die 'settings save failed' if $main::fail_settings_save;
+        return undef unless exists $args{settings};
+        $self->{row}{settings} = JSON::PP::encode_json($args{settings});
+        return 1;
+    }
     package FakeStorage;
     sub save { $_[0]{$_[1]}=$_[2] }
     sub read { $_[0]{$_[2]} }
@@ -86,6 +98,7 @@ use Core::Remnawave::Cabinet;
         return {response=>{categories=>['2026-11-17'],sparklineData=>[1048576],topNodes=>[{uuid=>'private'}]}} if $p =~ /bandwidth-stats/;
         return {response=>{records=>[{userId=>123,requestAt=>'2026-11-18T12:00:00Z',userAgent=>'Example',requestIp=>'private-ip',srrRuleName=>'private-rule'}]}} if $p =~ /subscription-request-history/;
         return {response=>{devices=>$self->{devices} || [{hwid=>'phone'}]}} if $p =~ /hwid/;
+        return {response=>$self->{user} || {id=>123}} if $p eq '/api/users/123';
         if ($p eq '/api/users' && $a{method} eq 'patch') {
             die 'patch failed' if $main::fail_patch;
             $self->{user}={%{$self->{user} || {}},%{$a{content}}};
@@ -160,7 +173,8 @@ $r=$client->fulfill_addon(order_id=>11);
 ok($r->{already_applied},'completed order recognized');
 is(scalar(grep { ($_->{method} || '') eq 'patch' } @requests),$count,'completed order sends no further mutation');
 ok($ledger{11}{applied},'independent ledger confirms applied order');
-is($rows{10}{settings},'{}','fulfillment never writes the locked user_services rows');
+my $saved_settings=JSON::PP::decode_json($rows{10}{settings});
+is($saved_settings->{trafficLimitBytes},1500,'traffic limit is mirrored to the SHM service settings');
 
 $ledger{99}={order_id=>99,user_id=>7,target_id=>10,applied=>0};
 $rows{12}={user_service_id=>12,user_id=>7,service_id=>20,settings=>order_settings()};
@@ -218,13 +232,28 @@ $client->{user}={id=>123,hwidDeviceLimit=>3,trafficLimitBytes=>1500,activeIntern
 $definition=JSON::PP::encode_json({type=>'devices',amount=>2});
 $signature=$client->_addon_signature(7,10,20,$definition);
 $rows{13}={user_service_id=>13,user_id=>7,service_id=>20,settings=>order_settings()};
+$fail_settings_save=1;
+eval { $client->fulfill_addon(order_id=>13) };
+like($@,qr/settings save failed/,'failed SHM settings mirror keeps the addon pending');
+is($client->{user}{hwidDeviceLimit},5,'upstream limit was applied before local mirror failed');
+ok(!$ledger{13}{applied},'addon stays retryable until SHM settings are saved');
+$fail_settings_save=0;
+my $patches_before_retry=scalar grep {($_->{method} || '') eq 'patch'} @requests;
+ok($client->fulfill_addon(order_id=>13)->{ok},'retry reconciles the upstream target and completes local mirror');
+is(scalar(grep {($_->{method} || '') eq 'patch'} @requests),$patches_before_retry,'recovery does not apply the device increment twice');
+is(JSON::PP::decode_json($rows{10}{settings})->{hwidDeviceLimit},5,'recovery stores confirmed device limit in SHM settings');
+delete $ledger{13};
+$rows{10}{settings}='{}';
+$client->{user}{hwidDeviceLimit}=3;
 ok($client->fulfill_addon(order_id=>13)->{ok},'paid device expansion applied');
 is($client->{user}{hwidDeviceLimit},5,'device count increased by purchased amount');
+is(JSON::PP::decode_json($rows{10}{settings})->{hwidDeviceLimit},5,'device limit is mirrored to the SHM service settings');
 $definition=JSON::PP::encode_json({type=>'locations',squad_uuid=>'22222222-2222-4222-8222-222222222222'});
 $signature=$client->_addon_signature(7,10,20,$definition);
 $rows{14}={user_service_id=>14,user_id=>7,service_id=>20,settings=>order_settings()};
 ok($client->fulfill_addon(order_id=>14)->{ok},'paid location expansion applied');
 is_deeply($client->{user}{activeInternalSquads},['11111111-1111-4111-8111-111111111111','22222222-2222-4222-8222-222222222222'],'adding a location preserves previous squads');
+is_deeply(JSON::PP::decode_json($rows{10}{settings})->{activeInternalSquads},['11111111-1111-4111-8111-111111111111','22222222-2222-4222-8222-222222222222'],'locations are mirrored to the SHM service settings');
 
 open $fh,'<','server/app/lib/Core/Service.pm' or die $!;
 my $service_source=do {local $/; <$fh>};
