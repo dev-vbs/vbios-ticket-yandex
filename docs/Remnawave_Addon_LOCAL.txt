@@ -1,8 +1,10 @@
-{{ result = user.srv('Remnawave').fulfill_addon(order_id = us.id) }}
-{{ IF result.ok }}
-{{ r = task.answer(status = SUCCESS) }}
-Расширение применено.
-{{ ELSE }}
-{{ r = task.answer(status = FAIL) }}
-Расширение не подтверждено. Проверьте журнал задания перед повторной покупкой.
+{{ TRY }}
+  {{ result = user.srv('Remnawave').fulfill_addon(order_id = us.id) }}
+  {{ IF result && result.ok }}
+    {{ r = task.answer(status = SUCCESS, result = result.already_applied ? 'Уже применено и подтверждено Remnawave' : 'Лимиты записаны и подтверждены Remnawave') }}
+  {{ ELSE }}
+    {{ r = task.answer(status = FAIL, error = 'fulfill_addon вернул пустой или неподтверждённый результат') }}
+  {{ END }}
+{{ CATCH }}
+  {{ r = task.answer(status = FAIL, error = error) }}
 {{ END }}
