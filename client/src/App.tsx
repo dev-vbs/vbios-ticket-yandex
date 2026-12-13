@@ -204,7 +204,7 @@ function AppContent() {
       <Box style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
         <Box style={{ flex: 1 }}>
           <Login />
-          <LegalLinks />
+          <div className="login-legal"><LegalLinks /></div>
         </Box>
       </Box>
     );

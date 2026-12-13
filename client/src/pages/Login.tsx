@@ -599,7 +599,6 @@ export default function Login() {
         <LandingPlans main={main} onStart={() => { setMode(registerEnabled ? 'register' : 'login'); setAuthOpen(true); }} />
         <LandingSections main={main} nodes={monitor.nodes || []} onStart={() => { setMode(registerEnabled ? 'register' : 'login'); setAuthOpen(true); }} />
         </main>
-      <footer className="welcome-footer welcome-wrap"><strong>{main.name || config.APP_NAME}</strong><div>{config.SUPPORT_LINK && <button type="button" onClick={handleSupportLink}>{main.support_label || 'Поддержка'}</button>}{legalLinks.map(link => <a key={link.href} href={link.href} target="_blank" rel="noopener noreferrer">{link.label}</a>)}</div></footer>
       <Modal opened={authOpen} onClose={() => setAuthOpen(false)} centered size={460} padding={0} withCloseButton title={mode === 'login' ? 'Личный кабинет' : 'Создать аккаунт'} className="welcome-auth-modal welcome-auth-modal-dark">
       <Card className="auth-card" withBorder radius="md" p="xl" w={400}>
         <Stack gap="lg">

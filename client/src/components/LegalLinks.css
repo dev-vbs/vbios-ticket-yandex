@@ -14,3 +14,30 @@
 .legal-document__arrow { flex:none; color:var(--ui-muted); }
 @media(max-width:600px) { .legal-center__panel { padding:14px; } .legal-center__grid { grid-template-columns:1fr; } }
 @media(prefers-reduced-motion:reduce) { .legal-document { transition:none; } }
+
+.login-legal {
+  padding: 0 24px 32px;
+  background: #080f1d;
+}
+.login-legal .legal-center {
+  max-width: 1180px;
+  margin: 0 auto;
+}
+.login-legal .legal-center__panel {
+  padding: 24px;
+  border: 1px solid rgba(150, 170, 207, .2);
+  border-radius: 20px;
+  background: linear-gradient(135deg, rgba(30, 42, 62, .92), rgba(18, 27, 43, .94));
+  box-shadow: 0 18px 48px rgba(0, 0, 0, .18);
+}
+.login-legal .legal-center__heading .mantine-Text-root:first-child { color: #f4f7ff; font-size: 16px; }
+.login-legal .legal-center__heading .mantine-Text-root:last-child { color: #b0bfd4; font-size: 13px; }
+.login-legal .legal-document { min-height: 76px; border-color: rgba(150, 170, 207, .2); background: rgba(10, 19, 33, .45); }
+.login-legal .legal-document:hover { border-color: #9b8aff; background: rgba(119, 95, 225, .12); }
+.login-legal .legal-document__copy b { color: #f4f7ff; font-size: 13px; }
+.login-legal .legal-document__copy small { color: #b0bfd4; font-size: 12px; }
+.login-legal .legal-document__arrow { color: #b0bfd4; }
+@media(max-width:600px) {
+  .login-legal { padding: 0 18px 24px; }
+  .login-legal .legal-center__panel { padding: 18px; }
+}
