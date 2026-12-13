@@ -52,6 +52,7 @@ sub _configure_service {
         die 'Service server not found' unless $server;
         $server_settings = decode_json($server->{settings} || '{}') || {};
     }
+    $self->{remna_service_server_settings} = ref($server_settings) eq 'HASH' ? $server_settings : {};
     $self->{hwid_config} = { %$cfg };
     # Match Remnawave_LOCAL: server settings override config.remna.
     for my $key (qw(url api_token name_prefix)) {

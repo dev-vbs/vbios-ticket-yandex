@@ -65,7 +65,7 @@ sub _cabinet_user {
     my $key='remna-user-v1-'.sha256_hex(join(':',$self->_cfg->{url},$self->_cfg->{api_token},$self->user_id,$id));
     my $u=eval { $self->cache->get_json($key) };
     return $u if ref($u) eq 'HASH';
-    $u=$self->_request(path=>"/api/users/$id")->{response};
+    $u=$self->_remna_response($self->_request(path=>"/api/users/$id"));
     die 'Invalid user response' unless ref($u) eq 'HASH';
     eval { $self->cache->set_json($key,$u,30) };
     return $u;
@@ -285,9 +285,48 @@ sub _addon_signature {
 }
 sub _remna_response {
     my ($self,$body)=@_;
-    return $body->{response} if ref($body) eq 'HASH' && ref($body->{response}) eq 'HASH';
-    return $body->{data} if ref($body) eq 'HASH' && ref($body->{data}) eq 'HASH';
+    for (1..5) {
+        last unless ref($body) eq 'HASH';
+        my $next=$body->{response} // $body->{data};
+        last unless ref($next);
+        $body=$next;
+    }
     return $body;
+}
+# Resolve a finite base entitlement for upgrades. Remnawave remains the source
+# of truth when it already has a positive limit; tariff values are a fallback
+# for profiles that have not yet received their initial template sync.
+sub _base_entitlement_limit {
+    my ($self,$row,$user,$type)=@_;
+    my $field=$type eq 'devices' ? 'hwidDeviceLimit' : 'trafficLimitBytes';
+    if (ref($user) eq 'HASH' && defined($user->{$field})
+        && !ref($user->{$field}) && $user->{$field} =~ /^\d+$/
+        && $user->{$field} > 0 && $user->{$field} <= 9007199254740991) {
+        return 0+$user->{$field};
+    }
+
+    my @sources;
+    for my $raw ($row->{settings},$row->{config},$self->{remna_service_server_settings},$self->_cfg) {
+        my $source=ref($raw) eq 'HASH' ? $raw : eval { decode_json($raw || '{}') };
+        push @sources,$source if ref($source) eq 'HASH';
+    }
+    for my $source (@sources) {
+        my @values=$type eq 'devices'
+            ? @{$source}{qw(hwidDeviceLimit hwid_device_limit)}
+            : @{$source}{qw(trafficLimitBytes traffic_limit_bytes)};
+        for my $value (@values) {
+            next unless defined($value) && !ref($value) && $value =~ /^\d+$/
+                && $value > 0 && $value <= 9007199254740991;
+            return 0+$value;
+        }
+        if ($type eq 'traffic' && defined($source->{data_limit})
+            && !ref($source->{data_limit}) && $source->{data_limit} =~ /^(?:\d+(?:\.\d*)?|\.\d+)$/
+            && $source->{data_limit} > 0 && $source->{data_limit} <= 9007199254740991/1073741824) {
+            my $bytes=int($source->{data_limit}*1073741824);
+            return $bytes if $bytes > 0 && $bytes <= 9007199254740991;
+        }
+    }
+    return undef;
 }
 sub _addon_units {
     my ($self,$def,$quantity)=@_;
@@ -353,13 +392,14 @@ sub api_addons {
                 $unavailable{$key}='Услуга должна быть разовой, платной и разрешённой к заказу.'; next;
             }
             if (@setup_issues) { $unavailable{$key}='Не завершена системная настройка расширений.'; next; }
-            if ($def->{type} eq 'devices' && !$u->{hwidDeviceLimit}) {
-                $unavailable{$key}='В профиле Remnawave лимит устройств равен 0 (безлимит). Задайте конечный hwidDeviceLimit в основном тарифе и примените его к профилю.'; next;
+            my $current_limit=$self->_base_entitlement_limit($row,$u,$def->{type});
+            if (!$current_limit) {
+                if ($def->{type} eq 'devices') {
+                    $unavailable{$key}='Не удалось определить конечный лимит устройств. Задайте hwidDeviceLimit в настройках тарифа или профиля Remnawave.'; next;
+                }
+                $unavailable{$key}='Не удалось определить конечный лимит трафика. Задайте data_limit (ГиБ) или trafficLimitBytes в настройках тарифа.'; next;
             }
-            if ($def->{type} eq 'traffic' && !$u->{trafficLimitBytes}) {
-                $unavailable{$key}='В профиле Remnawave лимит трафика равен 0 (безлимит). Задайте конечный data_limit в основном тарифе и примените его к профилю.'; next;
-            }
-            push @list,{%$units,key=>$def->{key},title=>$def->{title},type=>$def->{type},unit_label=>$def->{unit_label},service_id=>$def->{service_id},cost=>$service->get_cost,current_limit=>$def->{type} eq 'devices' ? $u->{hwidDeviceLimit} : $u->{trafficLimitBytes}};
+            push @list,{%$units,key=>$def->{key},title=>$def->{title},type=>$def->{type},unit_label=>$def->{unit_label},service_id=>$def->{service_id},cost=>$service->get_cost,current_limit=>$current_limit};
         }
         {addons=>\@list,setup_issues=>\@setup_issues,unavailable=>\%unavailable};
     };
@@ -382,10 +422,11 @@ sub api_purchase_addon {
         # Location purchases are no longer exposed/supported from the cabinet.
         die 'Invalid addon type' unless ($def->{type} || '') =~ /^(devices|traffic)$/;
         my $units=$self->_addon_units($def,$a{quantity});
-        my $u=$self->_request(path=>'/api/users/'.$self->_remna_id($row))->{response};
-        my $field=$def->{type} eq 'devices' ? 'hwidDeviceLimit' : 'trafficLimitBytes';
-        die 'Already unlimited' unless ref($u) eq 'HASH' && $u->{$field};
-        die 'Addon limit too large' if $u->{$field}+$units->{amount}>9007199254740991;
+        my $u=$self->_remna_response($self->_request(path=>'/api/users/'.$self->_remna_id($row)));
+        die 'Invalid user' unless ref($u) eq 'HASH';
+        my $current_limit=$self->_base_entitlement_limit($row,$u,$def->{type});
+        die 'Already unlimited' unless $current_limit;
+        die 'Addon limit too large' if $current_limit+$units->{amount}>9007199254740991;
         my $count=$self->cache->increment('remna-addon-orders-'.$self->user_id,600);
         die 'Too many orders' unless defined($count) && $count<=5;
         my ($schema_ready)=$self->dbh->selectrow_array('SELECT COUNT(*) FROM remnawave_addon_ledger WHERE order_id=0');
@@ -453,14 +494,15 @@ sub fulfill_addon {
                 my $desired;
                 if ($ledger) { $desired=decode_json($ledger->{desired}); }
                 else {
-                    my $u=$self->_request(path=>"/api/users/$id")->{response};
+                    my $u=$self->_remna_response($self->_request(path=>"/api/users/$id"));
                     die 'Invalid user' unless ref($u) eq 'HASH';
                     $desired={id=>$id};
                     if (($def->{type} || '') eq 'devices' || ($def->{type} || '') eq 'traffic') {
                         die 'Invalid quantity' unless ($def->{amount} || '') =~ /^[1-9][0-9]{0,15}$/;
                         my $field=$def->{type} eq 'devices' ? 'hwidDeviceLimit' : 'trafficLimitBytes';
-                        die 'Already unlimited' unless $u->{$field};
-                        $desired->{$field}=$u->{$field}+$def->{amount};
+                        my $current_limit=$self->_base_entitlement_limit($target,$u,$def->{type});
+                        die 'Already unlimited' unless $current_limit;
+                        $desired->{$field}=$current_limit+$def->{amount};
                         die 'Addon limit too large' if $desired->{$field}>9007199254740991;
                     } elsif (($def->{type} || '') eq 'locations') {
                         die 'Invalid squad UUID' unless ($def->{squad_uuid} || '') =~ /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
