@@ -7,24 +7,23 @@
 {{ bonus = user.get_bonus || 0 }}
 
 {{ TEXT = BLOCK }}
-🛡️ vBios · ваш личный центр управления
-Подписки, платежи и настройки подключения — в одном месте.
+🛡️ vBios · ваш сервис удалённого доступа
+Управляйте услугами, подключением и оплатой в одном месте. Если понадобится помощь — она рядом.
 
-👋 Здравствуйте, {{ displayName }}!
+👋 {{ displayName }}, добро пожаловать!
 💳 Баланс: {{ user.balance || 0 }} ₽{{ IF bonus > 0 }}  ·  🎁 Бонусы: {{ bonus }} ₽{{ END }}
 
 {{ IF totalCount == 0 }}
-✨ Здесь вы можете выбрать тариф, управлять услугами, проверять платежи и настраивать подключение.
-
-Пока у вас нет оформленных подписок. Откройте каталог тарифов и выберите подходящий вариант, чтобы начать.
+✨ Пока у вас нет подписок.
+Выберите тариф — после оформления сможете следить за услугой и управлять подключением прямо здесь.
 {{ ELSE }}
-📊 Статус ваших подписок
+📊 Ваши услуги
 🟢 Активны: {{ activeCount }}
-🕓 Ожидают оплаты: {{ unpaidCount }}
-⛔ Приостановлены: {{ blockedCount }}
-📦 Всего услуг: {{ totalCount }}
+🕓 Ждут оплаты: {{ unpaidCount }}
+⛔ Заблокированы: {{ blockedCount }}
+📦 Всего: {{ totalCount }}
 
-Откройте нужный раздел ниже: проверьте услуги, настройте подключение, пополните баланс или обратитесь за помощью.
+Выберите действие ниже: открыть услугу, настроить подключение, проверить платежи или пополнить баланс.
 {{ END }}
 {{ END }}
 
@@ -33,14 +32,14 @@
 {{# Основные действия #}}
 {{ buttons.push([
   { text = '🌐 Мои услуги', callback_data = '/list' },
-  { text = '➕ Купить тариф', callback_data = '/pricelist' }
+  { text = '🛍 Выбрать тариф', callback_data = '/pricelist', style = 'primary' }
 ]) }}
 
 {{ IF config.cli.url }}
   {{ session = user.gen_session }}
   {{ IF session.id }}
     {{ cabinetUrl = config.cli.url _ '?session_id=' _ session.id }}
-    {{ buttons.push([{ text = '📱 Открыть личный кабинет', web_app = { url = cabinetUrl }, style = 'success' }]) }}
+    {{ buttons.push([{ text = '📱 Личный кабинет', web_app = { url = cabinetUrl }, style = 'success' }]) }}
   {{ END }}
 {{ END }}
 
@@ -65,7 +64,7 @@
   { text = '📺 Android TV / IPTV', callback_data = '/android_tv' },
   { text = '💬 Помощь', callback_data = '/help' }
 ]) }}
-{{ buttons.push([{ text = '🔄 Обновить меню', callback_data = '/menu' }]) }}
+{{ buttons.push([{ text = '🔄 Обновить баланс и услуги', callback_data = '/menu' }]) }}
 
 {{ IF user.settings.role == 'admin' || user.settings.role == 'moderator' }}
   {{ buttons.push([{ text = '⚙️ Панель управления', callback_data = 'admin:menu' }]) }}
