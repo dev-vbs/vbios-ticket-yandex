@@ -252,8 +252,8 @@ vBios предоставляет доступ к цифровым VPN-услуг
 {{ END }}
 
 {{# Ввод номера обрабатывается до анкеты и диспетчера команд. #}}
-{{ IF user.id && message.chat.type == 'private' && !callback_query.id && message.from.id && (user.settings.state == 'awaiting_phone' || user.settings.state == 'awaiting_phone_code') && !(message.text || '').match('^/') }}
-  {{ phone_input = (message.text || '').trim }}
+{{ IF user.id && message.chat.type == 'private' && !callback_query.id && message.from.id && (user.settings.state == 'awaiting_phone' || user.settings.state == 'awaiting_phone_code') && !message.text.match('^/') }}
+  {{ phone_input = message.text.trim || '' }}
   {{ phone_result = user.save_contact_phone(phone_input) }}
   {{ IF phone_result.ok }}
     {{ saved = user.set_settings({ 'state' => '' }) }}
