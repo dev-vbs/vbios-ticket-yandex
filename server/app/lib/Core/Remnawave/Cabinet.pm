@@ -270,7 +270,14 @@ sub _addon_signature {
     my ($self,$uid,$target,$service,$definition)=@_;
     my $cfg=get_service('config')->data_by_name('remna') || {};
     die 'Addon signing key required (32+ characters)' unless length($cfg->{addon_signing_key} || '')>=32 && $cfg->{addon_signing_key} !~ /REPLACE|YOUR_|CHANGE_/i;
-    return hmac_sha256_hex(join('|',$uid,$target,$service,$definition),$cfg->{addon_signing_key});
+    my $message=join('|',$uid,$target,$service,$definition);
+    my $key=$cfg->{addon_signing_key};
+    # Digest::SHA accepts octets, not Perl's internal Unicode strings. Add-on
+    # definitions can contain localized titles; normalize both inputs to UTF-8
+    # bytes so signing and verification work identically after a DB JSON roundtrip.
+    utf8::encode($message) if utf8::is_utf8($message);
+    utf8::encode($key) if utf8::is_utf8($key);
+    return hmac_sha256_hex($message,$key);
 }
 sub _remna_response {
     my ($self,$body)=@_;

@@ -161,6 +161,17 @@ is(scalar @requests,$count,'unknown section never reaches upstream');
 # Paid fulfillment uses the real implementation with DB/transport fixtures.
 my $definition=JSON::PP::encode_json({type=>'traffic',amount=>500});
 my $signature=$client->_addon_signature(7,10,20,$definition);
+my $wide_definition=JSON::PP->new->canonical->encode({title=>"\x{0414}\x{043E}\x{043F}\x{043E}\x{043B}\x{043D}\x{0438}\x{0442}\x{0435}\x{043B}\x{044C}\x{043D}\x{044B}\x{0439} \x{0442}\x{0440}\x{0430}\x{0444}\x{0438}\x{043A}"});
+my $byte_definition=$wide_definition;
+utf8::encode($byte_definition);
+my (@signature_warnings,$wide_signature);
+{
+    local $SIG{__WARN__}=sub { push @signature_warnings,@_ };
+    $wide_signature=$client->_addon_signature(7,10,20,$wide_definition);
+}
+is(scalar @signature_warnings,0,'localized addon definitions do not trigger Digest wide-character warnings');
+is($wide_signature,$client->_addon_signature(7,10,20,$byte_definition),'UTF-8 and decoded JSON representations produce the same addon signature');
+like($wide_signature,qr/\A[0-9a-f]{64}\z/,'localized addon signature remains a SHA-256 HMAC');
 sub order_settings { JSON::PP::encode_json({remna_addon=>{target=>10,definition=>$definition,signature=>$signature}}) }
 $rows{11}={user_service_id=>11,user_id=>7,service_id=>20,settings=>order_settings()};
 $lock_available=1;
