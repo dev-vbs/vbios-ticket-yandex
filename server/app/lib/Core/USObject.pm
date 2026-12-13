@@ -551,6 +551,24 @@ sub event {
         $self->set_status_by_event( $e );
     }
 
+    # Cabinet add-ons are ordinary paid SHM services, but their fulfillment is
+    # an external Remnawave API mutation. Queue it from the billing lifecycle,
+    # not only from the initial purchase request: this also runs when a user
+    # pays later after topping up an insufficient balance.
+    if ( $e =~ /\A(?:CREATE|ACTIVATE)\z/i && $self->is_paid ) {
+        my $settings = $self->settings || {};
+        if ( ref($settings) eq 'HASH' && ref($settings->{remna_addon}) eq 'HASH' ) {
+            my $remna = get_service('Remnawave');
+            if ( $remna && $remna->can('queue_addon_fulfillment') ) {
+                my $queued = eval { $remna->queue_addon_fulfillment( order_id => $self->id ) };
+                logger->error('Failed to queue paid Remnawave add-on: ' . ($@ || 'spool rejected task'))
+                    unless $queued;
+            } else {
+                logger->error('Remnawave add-on handler is unavailable for paid order ' . $self->id);
+            }
+        }
+    }
+
     return SUCCESS;
 }
 

@@ -3,12 +3,14 @@ use warnings;
 use Test::More;
 use JSON::PP;
 use lib 'server/app/lib';
-our (%services,$paid,%rows,@requests,$fail_patch,$fail_settings_save,$lock_available,$configured_addons,$server_choices,%ledger,$last_patch,$addon_task_queued);
+our (%services,$paid,%rows,@requests,$fail_patch,$fail_settings_save,$lock_available,$configured_addons,$server_choices,%ledger,$last_patch,$addon_task_queued,$queued_task);
 BEGIN {
     package Core::System::ServiceManager;
     use Exporter 'import';
     our @EXPORT_OK=qw(get_service);
     sub get_service {
+        return $main::services{USObject}
+            if $_[0] eq 'USObject' && defined $_[2] && $_[1] eq '_id' && $_[2] == 88;
         return bless({ row => $main::rows{$_[2]} }, 'FakeTargetUS')
             if $_[0] eq 'USObject' && defined $_[2] && $_[1] eq '_id' && $_[2] == 10;
         return $main::services{$_[0]};
@@ -31,7 +33,8 @@ use Core::Remnawave::Cabinet;
     package FakeOrder;
     sub is_paid { $main::paid }
     sub id { 88 }
-    sub make_custom_event { $main::addon_task_queued = 1; return { id => 9001 } }
+    sub srv { return $main::services{$_[1]} }
+    sub settings { {remna_addon=>{target=>10,definition=>'{}',signature=>'test'}} }
     sub create { my ($self,%args)=@_; $self->{created}=\%args; $self }
     sub withdraw { bless {},'FakeWithdraw' }
     sub user { bless {},'FakeBillingUser' }
@@ -45,6 +48,10 @@ use Core::Remnawave::Cabinet;
     package Core::Billing;
     sub calc_available_bonuses { $_[1] }
     package FakeAddonService;
+    package FakeTask;
+    sub settings { $_[0]{settings} }
+    package FakeSpool;
+    sub create { my ($self,%args)=@_; $main::queued_task=\%args; $main::addon_task_queued=1; return {id=>9001} }
     package FakeTargetUS;
     sub api_set {
         my ($self, %args) = @_;
@@ -124,6 +131,7 @@ use Core::Remnawave::Cabinet;
 $services{report}=bless {},'FakeReport';
 $services{config}=bless {},'FakeConfig';
 $services{USObject}=bless {},'FakeOrder';
+$services{spool}=bless {},'FakeSpool';
 my $client=bless {cache=>bless({},'FakeCache')},'CabinetClient';
 $rows{10}={user_service_id=>10,user_id=>7,service_id=>2,status=>'ACTIVE',settings=>'{}'};
 my $r=$client->api_cabinet(user_service_id=>10,section=>'nodes');
@@ -172,6 +180,9 @@ $lock_available=1;
 $fail_patch=1;
 eval { $client->fulfill_addon(order_id=>11) };
 like($@,qr/patch failed/,'upstream failure propagates to local task');
+my ($failed_task_status,$failed_task_answer)=$client->task_fulfill_addon(bless({settings=>{user_service_id=>11}},'FakeTask'));
+is($failed_task_status,0,'native spool handler keeps unconfirmed fulfillment in retryable failure state');
+like($failed_task_answer->{error},qr/confirmed|limit/i,'failed task reports confirmation error for spool history');
 my $ledger=$ledger{11};
 is(JSON::PP::decode_json($ledger->{desired})->{trafficLimitBytes},1500,'absolute desired limit stored before external write');
 ok(!$ledger->{applied},'failed write not marked applied');
@@ -180,6 +191,9 @@ $client->{user}={id=>123,trafficLimitBytes=>1500};
 $fail_patch=0;
 $r=$client->fulfill_addon(order_id=>11);
 ok($r->{ok},'retry completes paid fulfillment');
+my ($task_status,$task_answer)=$client->task_fulfill_addon(bless({settings=>{user_service_id=>11}},'FakeTask'));
+is($task_status,1,'native spool handler maps confirmed fulfillment to task success');
+like($task_answer->{result},qr/confirmed/i,'native task returns an actionable success result');
 is($client->{user}{trafficLimitBytes},1500,'retry does not grant duplicate traffic');
 is($last_patch->{id},123,'Remnawave user update uses the API numeric id');
 is($last_patch->{trafficLimitBytes},1500,'Remnawave PATCH uses OpenAPI trafficLimitBytes field');
@@ -370,7 +384,15 @@ $addon_task_queued=0;
 $r=$client->api_purchase_addon(user_service_id=>10,addon=>'devices');
 is($r->{order_id},88,'valid expansion creates SHM order');
 is($r->{paid},1,'SHM paid state returned separately from application state');
-ok($addon_task_queued,'paid expansion queues local fulfillment task');
+ok(!$addon_task_queued,'cabinet request leaves fulfillment to the SHM billing lifecycle');
+my $queued=$client->queue_addon_fulfillment(order_id=>88);
+ok($queued->{queued},'paid billing lifecycle queues native fulfillment task');
+is($queued_task->{event}{method},'task_fulfill_addon','paid expansion queues native server handler');
+is($queued_task->{event}{kind},'Remnawave','native task dispatches to Remnawave module');
+ok(!exists $queued_task->{settings}{template_id},'fulfillment does not depend on a manually installed template');
+$paid=0;
+ok(!$client->queue_addon_fulfillment(order_id=>88),'unpaid addon order is not queued');
+$paid=1;
 
 $configured_addons=[{key=>'main_as_addon',title=>'Wrong tariff',service_id=>2,type=>'devices',amount=>1,tariff_ids=>[2]}];
 $r=$client->api_addons(user_service_id=>10);

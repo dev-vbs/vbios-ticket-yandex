@@ -3,6 +3,7 @@ import ServerMonitor from '../components/ServerMonitor';
 import './Login.css';
 import './LoginShowcase.css';
 import './LoginInfrastructure.css';
+import './LoginFintech.css';
 import WelcomeInfrastructure from '../components/WelcomeInfrastructure';
 import { useAuthOptions } from '../hooks/useAuthOptions';
 import { useEffect, useRef, useState } from 'react';
@@ -120,9 +121,9 @@ export default function Login() {
   const securityBadges = Array.isArray(main.security_badges) && main.security_badges.length
     ? main.security_badges
     : [
-      { label: 'Passkey-ready', icon: 'fingerprint' },
-      { label: 'TLS 1.3', icon: 'lock' },
-      { label: 'Без хранения ключей', icon: 'shield' },
+      { label: 'Единый личный кабинет', icon: 'fingerprint' },
+      { label: 'Платежи через SHM', icon: 'lock' },
+      { label: 'Поддержка рядом', icon: 'shield' },
     ];
   const securityIcons = { fingerprint: IconFingerprint, lock: IconLock, shield: IconShieldLock };
 
@@ -582,8 +583,8 @@ export default function Login() {
             </div>
           </div>
           <div className="crypto-wallet-card" aria-label={main.security_card_aria || 'Предпросмотр защищённого удалённого доступа'}>
-            <div className="crypto-wallet-card__top"><span className="crypto-wallet-card__brand"><span className="crypto-orb" /> {main.security_card_title || 'vBios Access'}</span><span className="crypto-live"><i /> {main.security_card_status || 'ACTIVE'}</span></div>
-            <div className="crypto-wallet-card__balance"><small>{main.security_card_label || 'Состояние доступа'}</small><strong>{main.security_card_value || 'Защищён'}</strong><span>{main.security_card_change || 'Синхронизация выполнена'}</span></div>
+            <div className="crypto-wallet-card__top"><span className="crypto-wallet-card__brand"><span className="crypto-orb" /> {main.security_card_title || 'vBios Access'}</span><span className="crypto-live"><i /> {main.security_card_status || 'КАБИНЕТ'}</span></div>
+            <div className="crypto-wallet-card__balance"><small>{main.security_card_label || 'Управление доступом'}</small><strong>{main.security_card_value || 'Под контролем'}</strong><span>{main.security_card_change || 'Настройки доступны в кабинете'}</span></div>
             <div className="crypto-chart" aria-hidden="true"><span /><span /><span /><span /><span /><span /><span /><span /></div>
             <div className="crypto-wallet-card__chain"><span className="crypto-chain-dots"><i /><i /><i /></span><div><strong>{main.security_network_title || 'Удалённый доступ'}</strong><small>{main.security_network_subtitle || 'Сервисы · Устройства · Поддержка'}</small></div><IconArrowRight size={17} /></div>
           </div>

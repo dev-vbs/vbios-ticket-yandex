@@ -3,8 +3,58 @@ use v5.14;
 use utf8;
 use Core::System::ServiceManager qw(get_service);
 use Core::Utils qw(encode_json decode_json);
+use Core::Const;
 use Digest::SHA qw(sha256_hex hmac_sha256_hex);
 use POSIX qw(strftime);
+
+# Native SHM spool handler for paid cabinet expansions. This avoids relying on
+# a manually imported LOCAL template while preserving the normal retry path.
+sub task_fulfill_addon {
+    my ($self,$task)=@_;
+    my $order_id=eval { $task->settings->{user_service_id} };
+    return (FAIL,{error=>'Addon order ID is missing from the task'})
+        unless defined($order_id) && $order_id =~ /^[1-9][0-9]*$/;
+    my $result=eval { $self->fulfill_addon(order_id=>$order_id) };
+    if ($@ || ref($result) ne 'HASH' || !$result->{ok}) {
+        my $error=$@ || 'Addon fulfillment returned no success confirmation';
+        $error =~ s/[\r\n]+/ /g;
+        return (FAIL,{error=>substr($error,0,300)});
+    }
+    return (SUCCESS,{result=>$result->{already_applied}
+        ? 'Expansion was already confirmed; no duplicate entitlement was applied'
+        : 'Remnawave confirmed the expansion and SHM settings were synchronized'});
+}
+
+# Queue fulfillment from the SHM service lifecycle after billing confirms a
+# CREATE/ACTIVATE event. This covers both immediate payment and a later retry
+# after the user tops up their balance.
+sub queue_addon_fulfillment {
+    my ($self,%args)=@_;
+    my $order_id=$args{order_id};
+    return undef unless defined($order_id) && $order_id =~ /^[1-9][0-9]*$/;
+    my $us=get_service('USObject',_id=>$order_id) or return undef;
+    return undef unless $us->is_paid;
+    my $settings=eval { $us->settings } || {};
+    return undef unless ref($settings) eq 'HASH' && ref($settings->{remna_addon}) eq 'HASH';
+
+    my $ledger=eval { $self->dbh->selectrow_hashref(
+        'SELECT applied FROM remnawave_addon_ledger WHERE order_id=? AND user_id=?',
+        undef,$order_id,$self->user_id) };
+    return { already_applied=>1 } if $ledger && $ledger->{applied};
+
+    my $task=$us->srv('spool')->create(
+        prio=>10,
+        event=>{
+            name=>'CREATE',
+            title=>'Выдача расширения Remnawave',
+            kind=>'Remnawave',
+            method=>'task_fulfill_addon',
+        },
+        settings=>{category=>'remna_addon',user_service_id=>$order_id},
+    );
+    return undef unless $task;
+    return { queued=>1, task_id=>$task->{id} };
+}
 
 sub _cabinet_user {
     my ($self,$id)=@_;
@@ -335,31 +385,6 @@ sub api_purchase_addon {
             settings=>{remna_addon=>{target=>$row->{user_service_id},definition=>$definition,signature=>$signature}});
         die 'Order failed' unless $us;
         my $paid=$us->is_paid ? 1 : 0;
-        # A paid addon must always have a local fulfillment task. Normally
-        # UserService events create it, but installations often miss the
-        # CREATE/ACTIVATE rule or use a wrong category filter. In that case
-        # the order is paid yet Remnawave is never updated. Queue the same
-        # idempotent handler as a fallback when no task is already pending.
-        my $task_queued=0;
-        if ($paid) {
-            my $ledger=eval { $self->dbh->selectrow_hashref(
-                'SELECT applied FROM remnawave_addon_ledger WHERE order_id=? AND user_id=?',
-                undef,$us->id,$self->user_id) };
-            unless ($ledger && $ledger->{applied}) {
-                # Queue even when the normal event rule already created a
-                # task. The ledger makes duplicate delivery harmless and
-                # guarantees that a missing/misconfigured event cannot leave
-                # a paid order without an API update.
-                my $task=$us->make_custom_event(
-                    event=>'CREATE', name=>'CREATE',
-                    title=>'Выдача расширения Remnawave', prio=>10,
-                    transport=>'local', template_id=>'Remnawave_Addon_LOCAL',
-                    settings=>{category=>'remna_addon'},
-                );
-                die 'Unable to queue addon fulfillment' unless $task;
-                $task_queued=1;
-            }
-        }
         my $total=$us->withdraw ? 0+($us->withdraw->get_total || 0) : 0;
         my $account=$us->user;
         my $balance=0+($account->get_balance || 0);
@@ -367,7 +392,7 @@ sub api_purchase_addon {
         my $available_bonus=Core::Billing::calc_available_bonuses($us->service,$account->get_bonus || 0,$total);
         my $topup=$total-$balance-$credit-$available_bonus;
         $topup=0 if $topup<0 || $paid;
-        {ok=>1,order_id=>$us->id,paid=>$paid,total=>$total,balance=>$balance,topup_amount=>$topup,task_queued=>$task_queued};
+        {ok=>1,order_id=>$us->id,paid=>$paid,total=>$total,balance=>$balance,topup_amount=>$topup};
     };
     return $result if $result;
     my $error=$@ || '';

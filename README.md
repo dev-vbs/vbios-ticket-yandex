@@ -327,7 +327,7 @@ docker compose logs --tail=100 push
 - [Список нод для мониторинга](docs/remnawave-monitor-nodes-local.txt)
 - [Настройка выбора серверов](docs/remnawave-servers-config-local.txt)
 - [Конфигурация расширений](docs/remnawave-addons-config-local.txt)
-- [Применение расширений](docs/Remnawave_Addon_LOCAL.txt)
+- [Справка по старому LOCAL-шаблону выдачи расширений](docs/Remnawave_Addon_LOCAL.txt) (для совместимости; текущий проект запускает встроенную задачу SHM)
 - [Полный шаблон бота](docs/telegram-bot-template-vbios-local.txt)
 - [Главное меню бота](docs/telegram-main-menu-vbios-local.txt)
 - [Сохранение Telegram-рассылок для кабинета](docs/telegram-broadcast-news-persistence.txt)
