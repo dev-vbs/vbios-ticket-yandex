@@ -103,7 +103,11 @@ use Core::Remnawave::Cabinet;
     sub dbh { $_[0]{db} ||= bless {},'FakeDB' }
     sub srv { $_[0]{storage} ||= bless {},'FakeStorage' }
     sub _owned { $main::rows{$_[2]} }
-    sub _owned_or_error { $main::rows{$_[1]} || die 'Not owned' }
+    sub _owned_or_error {
+        my $row=$main::rows{$_[1]};
+        die 'Service not found or not owned' unless $row && ($row->{status} || '') ne 'REMOVED';
+        return $row;
+    }
     sub _remna_id { 123 }
     sub _api_error { undef }
     sub _request {
@@ -235,9 +239,49 @@ is(scalar(grep {($_->{method} || '') eq 'patch'} @requests),$patches_before_pend
 $ledger{98}={order_id=>98,user_id=>7,target_id=>10,signature=>$signature,
     desired=>JSON::PP::encode_json({id=>123,trafficLimitBytes=>2000}),applied=>0};
 $rows{15}={user_service_id=>15,user_id=>7,service_id=>20,settings=>order_settings()};
-eval { $client->fulfill_addon(order_id=>15) };
-like($@,qr/Unable to recover earlier addon order 98/,'unrecoverable orphan ledger reports the blocking paid order instead of silently skipping it');
-delete $ledger{98};
+$r=$client->fulfill_addon(order_id=>15);
+ok($r->{ok},'orphan pending ledger is recovered without the removed SHM addon order');
+ok($ledger{98}{applied},'orphan predecessor is marked applied after upstream confirmation');
+is(JSON::PP::decode_json($rows{10}{settings})->{trafficLimitBytes},2500,
+    'orphan predecessor and the current paid order mirror absolute traffic limits');
+$ledger{96}={order_id=>96,user_id=>7,target_id=>10,signature=>$signature,
+    desired=>JSON::PP::encode_json({id=>123,trafficLimitBytes=>2500}),applied=>0};
+$client->{user}={id=>123,trafficLimitBytes=>2500,hwidDeviceLimit=>3};
+$r=$client->fulfill_addon(order_id=>96);
+ok($r->{recovered} && $ledger{96}{applied},'retry of a removed-order task reconciles directly from its pending ledger');
+$ledger{94}={order_id=>94,user_id=>7,target_id=>10,signature=>$signature,
+    desired=>JSON::PP::encode_json({id=>123,trafficLimitBytes=>2000}),applied=>0};
+$r=$client->fulfill_addon(order_id=>94);
+ok($r->{recovered} && $ledger{94}{applied},'older pending traffic receipt is closed when a newer limit is already present');
+is($client->{user}{trafficLimitBytes},2500,'replaying an older receipt never rolls back a newer traffic limit');
+$ledger{93}={order_id=>93,user_id=>7,target_id=>10,signature=>$signature,
+    desired=>JSON::PP::encode_json({id=>123,trafficLimitBytes=>2000}),applied=>0};
+$client->{user}{trafficLimitBytes}=0;
+my $patch_count_before_unlimited_recovery=scalar grep {($_->{method} || '') eq 'patch'} @requests;
+$r=$client->fulfill_addon(order_id=>93);
+ok($r->{recovered} && $ledger{93}{applied},'unlimited upstream traffic closes an older finite receipt safely');
+is($client->{user}{trafficLimitBytes},0,'unlimited traffic is never downgraded by stale addon recovery');
+is(scalar(grep {($_->{method} || '') eq 'patch'} @requests),$patch_count_before_unlimited_recovery,
+    'unlimited traffic recovery sends no downgrade PATCH');
+$ledger{95}={order_id=>95,user_id=>7,target_id=>10,signature=>$signature,
+    desired=>JSON::PP::encode_json({id=>123,hwidDeviceLimit=>6}),applied=>0};
+$rows{95}={user_service_id=>95,user_id=>7,service_id=>20,status=>'REMOVED',settings=>order_settings()};
+$r=$client->fulfill_addon(order_id=>95);
+ok($r->{recovered} && $ledger{95}{applied},'REMOVED SHM addon order recovers its paid HWID entitlement');
+is($client->{user}{hwidDeviceLimit},6,'removed-order recovery applies and confirms the absolute HWID limit');
+my $patch_count_after_removed_recovery=scalar grep {($_->{method} || '') eq 'patch'} @requests;
+$r=$client->fulfill_addon(order_id=>95);
+ok($r->{already_applied},'replaying a recovered removed-order task is idempotent');
+is(scalar(grep {($_->{method} || '') eq 'patch'} @requests),$patch_count_after_removed_recovery,
+    'idempotent removed-order replay does not repeat the Remnawave patch');
+$ledger{97}={order_id=>97,user_id=>7,target_id=>10,signature=>$signature,
+    desired=>JSON::PP::encode_json({id=>123,trafficLimitBytes=>2000}),applied=>0};
+$rows{16}={user_service_id=>16,user_id=>7,service_id=>20,settings=>order_settings()};
+$ledger{97}{user_id}=99;
+eval { $client->_recover_pending_addon(order_id=>97,target_id=>10) };
+like($@,qr/not found for current user|belongs to another user/,
+    'foreign pending ledger cannot be replayed by the current user');
+delete $ledger{97};
 $rows{10}{status}='BLOCK';
 eval { $client->fulfill_addon(order_id=>12) };
 like($@,qr/Active target required/,'blocked target cannot receive a paid grant');

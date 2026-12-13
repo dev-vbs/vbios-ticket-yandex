@@ -342,6 +342,162 @@ sub _addon_units {
     die 'Addon limit too large' if $unit > 9007199254740991 / $max;
     return {quantity=>0+$quantity,min_quantity=>0+$min,max_quantity=>0+$max,amount_per_unit=>0+$unit,amount=>$unit*$quantity};
 }
+
+# Validate the absolute entitlement saved in the independent ledger before
+# replaying a stale/removed SHM addon order.  The ledger is deliberately
+# independent from user_services, so a deleted addon order must not be used as
+# a source of input again.  Only the immutable, already calculated entitlement
+# can be replayed and it must be bounded to the fields accepted by Remnawave.
+sub _validate_pending_addon_desired {
+    my ($self,$desired)=@_;
+    die 'Invalid pending addon desired value' unless ref($desired) eq 'HASH';
+    my %allowed=map { $_=>1 } qw(id hwidDeviceLimit trafficLimitBytes activeInternalSquads);
+    die 'Invalid pending addon desired fields'
+        if grep { !$allowed{$_} } keys %$desired;
+    die 'Invalid pending addon Remnawave id'
+        unless defined($desired->{id}) && !ref($desired->{id})
+            && "$desired->{id}" =~ /^[1-9][0-9]*$/;
+
+    my @entitlement=grep { exists $desired->{$_} }
+        qw(hwidDeviceLimit trafficLimitBytes activeInternalSquads);
+    die 'Invalid pending addon entitlement' unless @entitlement == 1;
+    if (exists $desired->{hwidDeviceLimit}) {
+        die 'Invalid pending HWID limit'
+            unless !ref($desired->{hwidDeviceLimit})
+                && "$desired->{hwidDeviceLimit}" =~ /^[1-9][0-9]{0,15}$/
+                && $desired->{hwidDeviceLimit} <= 9007199254740991;
+    } elsif (exists $desired->{trafficLimitBytes}) {
+        die 'Invalid pending traffic limit'
+            unless !ref($desired->{trafficLimitBytes})
+                && "$desired->{trafficLimitBytes}" =~ /^[1-9][0-9]{0,15}$/
+                && $desired->{trafficLimitBytes} <= 9007199254740991;
+    } else {
+        die 'Invalid pending internal squads'
+            unless ref($desired->{activeInternalSquads}) eq 'ARRAY'
+                && @{$desired->{activeInternalSquads}};
+        for my $squad (@{$desired->{activeInternalSquads}}) {
+            die 'Invalid pending internal squad UUID'
+                unless defined($squad) && !ref($squad)
+                    && "$squad" =~ /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+        }
+    }
+    return 1;
+}
+
+# Replay an already persisted addon intent.  This path is used only while
+# unblocking a newer paid addon.  It intentionally does not require the old
+# addon user_services row to exist: administrators may remove that row after
+# payment, while the autocommit ledger remains the durable receipt.  The
+# target service and current user are still checked before any upstream write.
+# Ledger rows are inserted only after payment and HMAC validation.  The legacy
+# ledger schema does not retain the signed definition/service ID, so recovery
+# validates its receipt shape and replays only the bounded absolute `desired`.
+sub _recover_pending_addon {
+    my ($self,%a)=@_;
+    my $order_id=$a{order_id};
+    die 'Pending addon order ID is required'
+        unless defined($order_id) && "$order_id" =~ /^[1-9][0-9]*$/;
+    my $ledger=$self->dbh->selectrow_hashref(
+        'SELECT * FROM remnawave_addon_ledger WHERE order_id=? AND user_id=?',
+        undef,$order_id,$self->user_id);
+    die "Pending addon ledger $order_id not found for current user"
+        unless ref($ledger) eq 'HASH';
+    my $uid=$self->user_id;
+    die "Pending addon ledger $order_id belongs to another user"
+        unless defined($ledger->{user_id}) && "$ledger->{user_id}" eq "$uid";
+    die "Pending addon ledger $order_id has no valid signed receipt"
+        unless defined($ledger->{signature}) && $ledger->{signature} =~ /^[0-9a-f]{64}$/i;
+    return {ok=>1,already_applied=>1} if $ledger->{applied};
+
+    my $target_id=$a{target_id} // $ledger->{target_id};
+    die 'Pending addon target is missing'
+        unless defined($target_id) && "$target_id" =~ /^[1-9][0-9]*$/
+            && defined($ledger->{target_id}) && "$ledger->{target_id}" eq "$target_id";
+    my $target=$self->_owned_or_error($target_id);
+    die 'Active target required' unless ($target->{status} || '') eq 'ACTIVE';
+
+    my $lock='remna-addon-'.substr(sha256_hex(join(':',$self->_cfg->{url},$target_id)),0,48);
+    my ($locked)=$self->dbh->selectrow_array('SELECT GET_LOCK(?, 5)',undef,$lock);
+    die 'Addon busy; retry task' unless $locked;
+    my $result=eval {
+    my $desired=eval { decode_json($ledger->{desired} || '') };
+    die 'Invalid pending addon desired JSON' if $@;
+    $self->_validate_pending_addon_desired($desired);
+    my $id=$self->_remna_id($target);
+    die 'Pending addon Remnawave binding changed'
+        unless "$desired->{id}" eq "$id";
+
+    my $updated=$self->_remna_response($self->_request(path=>"/api/users/$id"));
+    die 'Invalid user response' unless ref($updated) eq 'HASH';
+    my %patch=(id=>0+$id);
+    my %effective=%$desired;
+    $patch{hwidDeviceLimit}=0+$desired->{hwidDeviceLimit}
+        if exists $desired->{hwidDeviceLimit}
+            && (!defined($updated->{hwidDeviceLimit}) || $updated->{hwidDeviceLimit} != $desired->{hwidDeviceLimit});
+    $patch{trafficLimitBytes}=0+$desired->{trafficLimitBytes}
+        if exists $desired->{trafficLimitBytes}
+            && (!defined($updated->{trafficLimitBytes}) || $updated->{trafficLimitBytes} != $desired->{trafficLimitBytes});
+    # A replayed older order must never roll back a newer entitlement.  If a
+    # larger finite value is already upstream, retain it and only close the
+    # older receipt; the newer ledger remains the source of the larger value.
+    for my $field (qw(hwidDeviceLimit trafficLimitBytes)) {
+        next unless exists $desired->{$field};
+        if (defined($updated->{$field}) && !ref($updated->{$field})
+            && "$updated->{$field}" =~ /^\d+$/
+            && ($updated->{$field} == 0 || $updated->{$field} > $desired->{$field})) {
+            $effective{$field}=0+$updated->{$field};
+            delete $patch{$field};
+        }
+    }
+    if (exists $desired->{activeInternalSquads}) {
+        my %squads=map { (ref($_) ? $_->{uuid} : $_)=>1 } @{$updated->{activeInternalSquads} || []};
+        $squads{$_}=1 for @{$desired->{activeInternalSquads}};
+        $effective{activeInternalSquads}=[sort keys %squads];
+        my %current=map { (ref($_) ? $_->{uuid} : $_)=>1 } @{$updated->{activeInternalSquads} || []};
+        $patch{activeInternalSquads}=$effective{activeInternalSquads}
+            if grep { !$current{$_} } @{$desired->{activeInternalSquads}};
+    }
+    if (keys %patch > 1) {
+        $self->_request(path=>'/api/users',method=>'patch',content=>{%patch});
+        $updated=$self->_remna_response($self->_request(path=>"/api/users/$id"));
+        die 'Update not confirmed' unless ref($updated) eq 'HASH';
+    }
+    for my $field (qw(hwidDeviceLimit trafficLimitBytes)) {
+        die 'Limit not confirmed'
+            if exists($desired->{$field})
+                && (!defined($updated->{$field})
+                    || ($updated->{$field} != 0 && $updated->{$field} < $desired->{$field}));
+        $effective{$field}=0+$updated->{$field}
+            if exists($effective{$field}) && defined($updated->{$field})
+                && ($updated->{$field} == 0 || $updated->{$field} > $effective{$field});
+    }
+    if ($desired->{activeInternalSquads}) {
+        my %got=map { (ref($_) ? $_->{uuid} : $_)=>1 } @{$updated->{activeInternalSquads} || []};
+        die 'Locations not confirmed' if grep { !$got{$_} } @{$desired->{activeInternalSquads}};
+    }
+    my $target_object=get_service('USObject',_id=>$target->{user_service_id});
+    die 'Target service unavailable' unless $target_object;
+    my $target_settings=decode_json($target->{settings} || '{}') || {};
+    $target_settings->{hwidDeviceLimit}=$effective{hwidDeviceLimit}
+        if exists $effective{hwidDeviceLimit};
+    $target_settings->{trafficLimitBytes}=$effective{trafficLimitBytes}
+        if exists $effective{trafficLimitBytes};
+    $target_settings->{activeInternalSquads}=$effective{activeInternalSquads}
+        if exists $desired->{activeInternalSquads};
+    die 'Unable to save service settings'
+        unless $target_object->api_set(settings=>$target_settings);
+    my $saved=$self->dbh->do(
+        'UPDATE remnawave_addon_ledger SET applied=1,applied_at=CURRENT_TIMESTAMP WHERE order_id=? AND user_id=?',
+        undef,$order_id,$self->user_id);
+    die 'Unable to confirm addon ledger' unless $saved;
+    $self->_cabinet_invalidate($target,$id);
+    {ok=>1,recovered=>1};
+    };
+    my $error=$@;
+    $self->dbh->selectrow_array('SELECT RELEASE_LOCK(?)',undef,$lock);
+    die $error if $error;
+    return $result;
+}
 sub api_addons {
     my ($self,%a)=@_;
     my $result=eval {
@@ -467,7 +623,14 @@ sub fulfill_addon {
     my ($self,%a)=@_;
     my $pending_depth=delete($a{_pending_depth}) || 0;
     die 'Too many chained addon recoveries; inspect the pending ledger' if $pending_depth > 12;
-    my $order=$self->_owned_or_error($a{order_id});
+    my $order=eval { $self->_owned_or_error($a{order_id}) };
+    unless ($order) {
+        my $lookup_error=$@ || 'Unable to load addon order';
+        die $lookup_error unless $lookup_error =~ /Service not found or not owned/;
+        my $recovered=eval { $self->_recover_pending_addon(order_id=>$a{order_id}) };
+        die "Unable to recover addon order $a{order_id}: $@" if $@;
+        return $recovered;
+    }
     my $us=get_service('USObject',_id=>$order->{user_service_id});
     die 'Payment required' unless $us && $us->is_paid;
     my $settings=decode_json($order->{settings} || '{}') || {};
@@ -487,7 +650,7 @@ sub fulfill_addon {
         if ($ledger && $ledger->{applied}) { {ok=>1,already_applied=>1}; }
         else {
             my ($pending)=$self->dbh->selectrow_array('SELECT order_id FROM remnawave_addon_ledger WHERE user_id=? AND target_id=? AND applied=0 AND order_id<>? LIMIT 1',undef,$self->user_id,$meta->{target},$order->{user_service_id});
-            if ($pending) { {recover_pending_order=>0+$pending}; }
+            if ($pending) { {recover_pending_order=>0+$pending,target_id=>0+$meta->{target}}; }
             else {
                 my $def=decode_json($meta->{definition});
                 my $id=$self->_remna_id($target);
@@ -571,7 +734,12 @@ sub fulfill_addon {
     die $error if $error;
     if (ref($result) eq 'HASH' && $result->{recover_pending_order}) {
         my $pending=$result->{recover_pending_order};
-        my $recovered=eval { $self->fulfill_addon(order_id=>$pending,_pending_depth=>$pending_depth+1) };
+        my $recovered=eval {
+            $self->_recover_pending_addon(
+                order_id=>$pending,
+                target_id=>$result->{target_id},
+            )
+        };
         die "Unable to recover earlier addon order $pending: $@" if $@;
         die "Earlier addon order $pending returned no success confirmation"
             unless ref($recovered) eq 'HASH' && ($recovered->{ok} || $recovered->{already_applied});
