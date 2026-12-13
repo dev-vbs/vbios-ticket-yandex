@@ -1,0 +1,49 @@
+Отдельный шаблон SHM для сохранения Telegram-рассылки как новости кабинета.
+
+Создайте в SHM шаблон с ID `cabinet_broadcast_news` и поместите в него содержимое ниже. Шаблон получает значения из `vars` напрямую: внутри он обращается к `broadcast_dispatcher`, `broadcast_batch_id` и другим именам без префикса `vars.`.
+
+```tt
+{{# Сохраняет одну общую новость кабинета для пакета рассылки. #}}
+{{ IF broadcast_dispatcher && broadcast_batch_id }}
+  {{ TRY }}
+    {{ saved_news = user.save_cabinet_news(
+        id = 'tg-' _ broadcast_batch_id,
+        title = broadcast_title || '📢 Внимание: рассылка новостей',
+        body = broadcast_text || '',
+        media_id = broadcast_photo || '',
+        media_type = broadcast_media_type || (broadcast_photo ? 'photo' : 'text')
+    ) }}
+    {{ saved_news }}
+  {{ CATCH }}
+    {{ logger.error('Не удалось сохранить новость рассылки: ' _ error) }}
+  {{ END }}
+{{ END }}
+```
+
+Пример вызова отдельного шаблона с передачей переменных:
+
+```tt
+{{ my_vars = {
+    broadcast_dispatcher = task.settings.broadcast_dispatcher
+    broadcast_batch_id = task.settings.broadcast_batch_id
+    broadcast_title = task.settings.broadcast_title
+    broadcast_text = task.settings.broadcast_text
+    broadcast_photo = task.settings.broadcast_photo
+    broadcast_media_type = task.settings.broadcast_media_type
+} }}
+{{ tpl.id('cabinet_broadcast_news').parse('vars', my_vars) }}
+```
+
+Для обычной фоновой рассылки этот вызов добавлять не нужно: `Core::Transport::Telegram` уже сохраняет общую новость в `cabinet_news` по `broadcast_batch_id`. Отдельный шаблон предназначен для собственных сценариев, где сохранение новости запускается явно. Не включайте одновременно оба способа в одном задании.
+
+Минимальный пример передачи аргументов дочернему шаблону:
+
+```tt
+{{ my_vars = {
+    args0 = args.0
+    bot_message_id = message.message_id
+} }}
+{{ tpl.id('start').parse('vars', my_vars) }}
+```
+
+В шаблоне `start` значения доступны как `args0` и `bot_message_id`.

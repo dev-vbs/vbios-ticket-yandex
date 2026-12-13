@@ -1,21 +1,3 @@
-{{# ── Фоновые рассылки и новости кабинета ── #}}
-{{# vBios: сохранение Telegram-рассылки как новости кабинета. #}}
-{{ IF task.settings.broadcast_dispatcher && task.settings.broadcast_batch_id }}
-  {{ TRY }}
-    {{ newsBody = task.settings.broadcast_text || '' }}
-    {{ newsId = 'tg-' _ task.settings.broadcast_batch_id }}
-    {{ savedNews = user.save_cabinet_news(
-        id = newsId,
-        title = task.settings.broadcast_title || '📢 Внимание: рассылка новостей',
-        body = newsBody,
-        media_id = task.settings.broadcast_photo || '',
-        media_type = task.settings.broadcast_media_type || 'text'
-    ) }}
-  {{ CATCH }}
-    {{ logger.error('Не удалось сохранить новость рассылки: ' _ error) }}
-  {{ END }}
-{{ END }}
-
 {{# Совместимость кнопок уведомления и карточки тикета. #}}
 {{ IF cmd == 'ticket_reply' || cmd == '/ticket_reply' }}{{ cmd = '/ticket:reply' }}{{ END }}
 {{# vBios: шлюз доступа. Вставляется перед остальным шаблоном. #}}
@@ -281,104 +263,6 @@ vBios предоставляет доступ к цифровым VPN-услуг
     {{ logger.info('telegram_admin action=' _ action _ ' actor=' _ user.id _ ' args=' _ (args.join(' '))) }}
 {{ END }}
 
-{{ MACRO send BLOCK }}
-    {{
-        messageType =
-            (cmd == '/start') ? 'sendMessage' :
-            (cmd == '/menu' && mainMenuCmd == 'menu') ? 'editMessageText' :
-            (mainMenuCmd == 'start' || cmd == 'start') ? 'sendMessage' :
-            (edit == 0) ? 'sendMessage' :
-            (edit == 1) ? 'editMessageText' :
-            (defaultMessageType == 'editMessageText' ) ? 'editMessageText' :
-            defaultMessageType;
-
-        # Сбрасываем состояние
-        ret = user.set_settings({'state' => ''});
-
-        IF user.settings.bot.reqPromo > 0;
-            delete(msgID=[user.settings.bot.reqPromo]);
-            ret = user.set_settings({'bot' => {'reqPromo' => ''} });
-        END;
-
-        IF (cmd != '/start' && !edit && messageType != 'editMessageText' );
-            delete(msgID=[message.message_id]);
-        END; 
-        
-        # Проверяем права доступа к административному меню
-        IF admin == 1;
-            PROCESS checkAdminRights;
-        END;
-    }}
-    {
-        "sendChatAction": {
-            "chat_id": {{ toJson(tg.chat_id) }},
-            "action": "typing"
-        }
-    },
-    {
-        "{{messageType}}": {
-            {{ IF messageType == 'editMessageText'}}
-                "message_id": {{ toJson(message.message_id) }},
-            {{ END }}
-            "parse_mode": "HTML",
-            "text": {{ toJson(TEXT) }},
-            "reply_markup": {
-                "inline_keyboard": [
-                    {{ BUTTONS }}
-                ]
-            }
-        }
-    }
-{{ END }}
-
-
-{{ BLOCK sendPhotoLegacy }}
-{
-    "sendPhoto": {
-        "photo": {{ toJson(config.logo.url) }},
-        "caption": {{ toJson(text) }},
-        "parse_mode": "HTML",
-        "reply_markup": {
-            "inline_keyboard": [
-                {{ buttons }}
-            ]
-        }
-    }
-}
-{{ END }}
-
-{{ BLOCK show_qr }}
-{
-    "uploadPhotoFromStorage": {
-        "name": "vpn{{ args.0 }}",
-        "format": "qr_code_png",
-        "caption": {{ toJson(text) }},
-        "parse_mode": "HTML",
-        "reply_markup": {
-            "inline_keyboard": [
-                {{ buttons }}
-            ]
-        }
-    }
-}
-{{ END }}
-
-{{ BLOCK download_qr }}
-{
-    "uploadDocumentFromStorage": {
-        "name": "vpn{{ args.0 }}",
-        "filename": "vpn{{ args.0 }}.conf",
-        "caption": {{ toJson(text) }},
-        "parse_mode": "HTML",
-        "reply_markup": {
-            "inline_keyboard": [
-                {{ buttons }}
-            ]
-        }
-    }
-}
-{{ END }}
-
 {{ MACRO notification BLOCK }}
     {
         "sendMessage": {
@@ -399,12 +283,6 @@ vBios предоставляет доступ к цифровым VPN-услуг
     }
 {{ END }}
 
-{{ MACRO deleteMessages BLOCK }}  {{# Макрос для удаления сообщений }}
-    {
-        "deleteMessages": { "chat_id": {{ toJson(tg.chat_id) }}, "message_ids": {{ toJson(msgID) }} }
-    },
-{{ END }}
-
 {{# Старые ветки вызывают delete(...); сохраняем этот интерфейс. #}}
 {{ MACRO delete BLOCK }}
     {{ validMessageIds = [] }}
@@ -419,25 +297,6 @@ vBios предоставляет доступ к цифровым VPN-услуг
         }
     },
     {{ END }}
-{{ END }}
-
-{{ MACRO sendPhoto BLOCK }}  {{# Макрос для фото с caption }}
-    {
-        "sendPhoto": {
-            "photo": {{ toJson(config.logo.url) }},
-            "caption": {{ toJson(text) }},
-            "parse_mode": "HTML",
-            "reply_markup": {
-                "inline_keyboard": [
-                    {{ buttons }}
-                ]
-            }
-        }
-    }
-{{ END }}
-
-{{ MACRO errorHandler BLOCK }}  {{# Общий обработчик ошибок }}
-    {{ sendAlert(code=403, errtext='⭕️ Неизвестная ошибка', redirect=mainMenuCmd) }}
 {{ END }}
 
 {{ MACRO getServiceStatusIcon BLOCK }}  {{# Новый макрос для иконок статуса услуг }}
@@ -467,21 +326,6 @@ vBios предоставляет доступ к цифровым VPN-услуг
     {{ ELSE }}
         Истёк ⚠️
     {{ END }}
-{{ END }}
-
-{{ MACRO sendMessage BLOCK }}
-{
-    "sendMessage": {
-        "chat_id": {{ toJson(tg.chat_id) }},
-        "parse_mode": "HTML",
-        "text": {{ toJson(text) }},
-        "reply_markup": {
-            "inline_keyboard": [
-                {{ buttons }}
-            ]
-        }
-    }
-}
 {{ END }}
 
 {{# Единая отправка HTML-карточек: фото при наличии логотипа, иначе обычное сообщение. #}}
@@ -8206,16 +8050,4 @@ ID пользователя: <code>{{ user.id }}</code>
 
     {{ STOP }}
 {{ END }}
-{{ END }}
-
-{{# Версия 2: единый быстрый ответ на callback #}}
-{{ MACRO ackCallback BLOCK }}
-    {{ IF callback_query.id }}
-    {
-        "answerCallbackQuery": {
-            "callback_query_id": {{ toJson(callback_query.id) }},
-            "show_alert": {{ show_alert ? 'true' : 'false' }}
-        }
-    },
-    {{ END }}
 {{ END }}
