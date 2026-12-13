@@ -35,6 +35,7 @@ const NotificationsPage = lazy(() => import('./pages/NotificationsPage'));
 const NewsDetail = lazy(() => import('./pages/NewsDetail'));
 const HelpPage = lazy(() => import('./pages/HelpPage'));
 const Login = lazy(() => import('./pages/Login'));
+const LegalDocuments = lazy(() => import('./pages/LegalDocuments'));
 const StatusPage = lazy(() => import('./pages/StatusPage'));
 import NotFound from './pages/NotFound';
 const AddToHomeScreen = lazy(() => import('./pages/AddToHomeScreen'));
@@ -113,6 +114,10 @@ function AppContent() {
   }, [location.pathname, navigate, isTelegramWebApp]);
 
   useEffect(() => {
+    if (location.pathname.startsWith('/documents/')) {
+      setIsLoading(false);
+      return;
+    }
     if (hasAddToHomeScreen) { setIsLoading(false); return; }
     let cancelled = false;
     const checkAuth = async () => {
@@ -142,7 +147,7 @@ function AppContent() {
     };
     void checkAuth();
     return () => { cancelled = true; };
-  }, [setUser, setIsLoading, hasAddToHomeScreen, authAttempt]);
+  }, [setUser, setIsLoading, hasAddToHomeScreen, authAttempt, location.pathname]);
 
   useEffect(() => {
     if (!config.SUPPORT_WIDGET_URL || !user) return;
@@ -165,6 +170,17 @@ function AppContent() {
   if (hasAddToHomeScreen) {
     if (isPWA) return <Navigate to="/" replace />;
     return <AddToHomeScreen />;
+  }
+
+  // Legal documents are intentionally public: they must open directly without
+  // requiring a session, including when linked from the registration screen.
+  if (location.pathname.startsWith('/documents/')) {
+    return <Suspense fallback={<Center mih="100vh"><Loader size="sm" /></Center>}>
+      <Routes>
+        <Route path="/documents/:documentSlug" element={<LegalDocuments />} />
+        <Route path="*" element={<NotFound />} />
+      </Routes>
+    </Suspense>;
   }
 
   if (location.pathname === '/status') {
