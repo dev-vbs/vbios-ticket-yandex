@@ -3,7 +3,7 @@ use warnings;
 use Test::More;
 use JSON::PP;
 use lib 'server/app/lib';
-our (%services,$paid,%rows,@requests,$fail_patch,$fail_settings_save,$lock_available,$configured_addons,$server_choices,%ledger,$last_patch);
+our (%services,$paid,%rows,@requests,$fail_patch,$fail_settings_save,$lock_available,$configured_addons,$server_choices,%ledger,$last_patch,$addon_task_queued);
 BEGIN {
     package Core::System::ServiceManager;
     use Exporter 'import';
@@ -31,6 +31,7 @@ use Core::Remnawave::Cabinet;
     package FakeOrder;
     sub is_paid { $main::paid }
     sub id { 88 }
+    sub make_custom_event { $main::addon_task_queued = 1; return { id => 9001 } }
     sub create { my ($self,%args)=@_; $self->{created}=\%args; $self }
     sub withdraw { bless {},'FakeWithdraw' }
     sub user { bless {},'FakeBillingUser' }
@@ -365,9 +366,11 @@ ok(@{$r->{setup_issues}},'missing ledger reported before purchase');
 is(scalar @{$r->{addons}},0,'addons are hidden until the durable ledger exists');
 ok(!defined $client->api_purchase_addon(user_service_id=>10,addon=>'devices'),'missing ledger prevents creation of charged order');
 $client->{db}{missing}=0;
+$addon_task_queued=0;
 $r=$client->api_purchase_addon(user_service_id=>10,addon=>'devices');
 is($r->{order_id},88,'valid expansion creates SHM order');
 is($r->{paid},1,'SHM paid state returned separately from application state');
+ok($addon_task_queued,'paid expansion queues local fulfillment task');
 
 $configured_addons=[{key=>'main_as_addon',title=>'Wrong tariff',service_id=>2,type=>'devices',amount=>1,tariff_ids=>[2]}];
 $r=$client->api_addons(user_service_id=>10);
