@@ -266,7 +266,7 @@ function SectionBody({
                   disabled={busy}
                   onChange={(value) => setQuantities(previous => ({ ...previous, [a.key]: typeof value === "number" ? value : 0 }))}
                 />
-                <Text size="sm">Лимит после применения — {a.type === "devices" ? a.current_limit + a.amount_per_unit * (quantities[a.key] ?? a.min_quantity) : gb(a.current_limit + a.amount_per_unit * (quantities[a.key] ?? a.min_quantity))}</Text>
+                <Text size="sm"> {a.type === "devices" ? `Дополнительные места для устройств — ${quantities[a.key] ?? a.min_quantity}` : `Лимит после применения — ${gb(a.current_limit + a.amount_per_unit * (quantities[a.key] ?? a.min_quantity))}`}</Text>
                 <Text fw={700} size="xl">{(Number(a.cost) * (quantities[a.key] ?? a.min_quantity)).toLocaleString("ru-RU")} ₽</Text>
                 {a.unavailable_reason && <Text size="sm" c="dimmed">{a.unavailable_reason}</Text>}
                 <Button

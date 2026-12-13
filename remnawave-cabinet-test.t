@@ -517,4 +517,7 @@ for my $invalid (0,-1,1.5,11,'abc') {
 is($client->_addon_units({amount=>2})->{max_quantity},1,'legacy fixed bundles remain one unit');
 is($client->_addon_units({amount_per_unit=>1073741824,max_quantity=>100},5)->{amount},5368709120,'traffic units converted to exact byte entitlement');
 
+is($client->_addon_units({type=>'devices',amount_per_unit=>25},1)->{amount},1,'one device adds one HWID slot');
+is($client->_addon_units({type=>'devices',amount_per_unit=>25},3)->{amount},3,'HWID increment matches quantity');
+
 done_testing;

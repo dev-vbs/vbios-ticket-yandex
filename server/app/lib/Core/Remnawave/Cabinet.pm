@@ -332,6 +332,7 @@ sub _addon_units {
     my ($self,$def,$quantity)=@_;
     my $variable=exists $def->{amount_per_unit};
     my $unit=$variable ? $def->{amount_per_unit} : $def->{amount};
+    $unit=1 if ($def->{type} // '') eq 'devices';
     my $min=$variable ? ($def->{min_quantity} // 1) : 1;
     my $max=$variable ? ($def->{max_quantity} // 10) : 1;
     die 'Invalid quantity configuration' unless defined($unit) && !ref($unit) && $unit =~ /^[1-9][0-9]{0,15}$/
