@@ -1018,11 +1018,54 @@ sub phones {
 sub get_phone {
     my $self = shift;
 
+    my ($contact) = $self->dbh->selectrow_array(
+        "SELECT login FROM accounts WHERE user_id = ? AND type = 'phone_contact'", undef, $self->id,
+    );
+    return $contact if defined $contact;
+
     my @phones = $self->phones;
     return @phones ? join( ', ', @phones ) : undef;
 }
 
 *phone = \&get_phone;
+
+sub save_contact_phone {
+    my ($self, $phone) = @_;
+    return { ok => 0, reason => 'invalid_phone' }
+        unless defined $phone && $phone =~ /\A\s*\+?[0-9() .-]{10,24}\s*\z/;
+    $phone =~ s/[^0-9]//g;
+    $phone =~ s/\A8/7/ if length($phone) == 11;
+    return { ok => 0, reason => 'invalid_phone' } unless $phone =~ /\A7[0-9]{10}\z/;
+
+    my $uid = $self->id;
+    return { ok => 0, reason => 'save_failed' } unless $uid;
+    my $db = $self->dbh;
+    local $db->{RaiseError} = 1;
+    my $result = eval {
+        my ($owner) = $db->selectrow_array(
+            'SELECT user_id FROM users WHERE user_id = ? FOR UPDATE', undef, $uid,
+        );
+        die 'User missing' unless $owner;
+        my ($other_owner) = $db->selectrow_array(
+            "SELECT user_id FROM accounts WHERE login = ? AND type = 'phone' AND user_id <> ?",
+            undef, $phone, $uid,
+        );
+        return { ok => 0, reason => 'phone_in_use' } if $other_owner;
+        my ($previous) = $db->selectrow_array(
+            "SELECT login FROM accounts WHERE user_id = ? AND type = 'phone_contact' FOR UPDATE", undef, $uid,
+        );
+        if (!defined $previous) {
+            $db->do("INSERT INTO accounts (login, type, user_id) VALUES (?, 'phone_contact', ?)",
+                undef, $phone, $uid) or die 'Contact insert failed';
+        } elsif ($previous ne $phone) {
+            $db->do("UPDATE accounts SET login = ? WHERE login = ? AND type = 'phone_contact' AND user_id = ?",
+                undef, $phone, $previous, $uid) or die 'Contact update failed';
+        }
+        1;
+    };
+    return { ok => 1, phone => $phone } if $result;
+    return { ok => 0, reason => $db->err && $db->err == 1062 ? 'phone_in_use' : 'save_failed' };
+}
 
 # Sends a phone verification code through an enabled HTTP server configured in
 # SHM. The SMS gateway contract is intentionally small and documented in

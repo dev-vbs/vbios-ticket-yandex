@@ -911,7 +911,7 @@ vBios предоставляет доступ к цифровым VPN-услуг
 {{ CASE '/set_phone' }}
 {{ IF callback_query.id }}{{ tg_api(answerCallbackQuery = { callback_query_id = callback_query.id }) }}{{ END }}
 {{ IF message.chat.type != 'private' }}
-  {{ tg_api(sendMessage = { text = 'Подтвердить номер телефона можно только в личном чате с ботом.' }) }}
+  {{ tg_api(sendMessage = { text = 'Указать номер телефона можно только в личном чате с ботом.' }) }}
   {{ STOP }}
 {{ END }}
 {{
@@ -947,13 +947,14 @@ vBios предоставляет доступ к цифровым VPN-услуг
 
 
 {{ CASE '/show_phone_instructions' }}
+{{ IF message.chat.type != 'private' }}{{ STOP }}{{ END }}
 
 {{ TEXT = BLOCK }}
-📱 <b>Подтверждение телефона</b>
+📱 <b>Контактный номер</b>
 
-{{ IF user.phone }}Подтверждённый номер: <code>{{ user.phone FILTER html }}</code>{{ ELSE }}Номер пока не подтверждён.{{ END }}
+{{ IF user.phone }}Сохранённый номер: <code>{{ user.phone FILTER html }}</code>{{ ELSE }}Номер пока не указан.{{ END }}
 
-Для привязки номера бот отправит одноразовый код через настроенный SMS-сервер. Сам номер сохранится в аккаунте только после правильного ввода кода.
+Укажите контактный номер. Он сохранится сразу, без SMS.
 {{ END }}
 
 {{ buttons = [] }}
@@ -7583,59 +7584,29 @@ ID: <code>{{ amountTarget.user_id }}</code>
 {{# ── Ожидание ввода: поиск, промокоды, рассылка и квитанции ── #}}
 {{ CASE DEFAULT }}
 
-{{ IF user.settings.state == 'awaiting_phone' }}
-  {{ phone_input = message.text || '' }}
-  {{ IF phone_input.trim.match('^/(cancel|menu|start)$') }}
+{{ IF user.settings.state == 'awaiting_phone' || user.settings.state == 'awaiting_phone_code' }}
+  {{ IF message.chat.type != 'private' }}{{ STOP }}{{ END }}
+  {{ phone_input = (message.text || '').trim }}
+  {{ phone_buttons = [[{ text = '👤 Профиль', callback_data = '/profile' }], [{ text = '🏠 Главное меню', callback_data = '/start' }]] }}
+  {{ IF phone_input.match('^/(cancel|menu|start)$') }}
     {{ phone_cancelled = user.phone_verification_cancel }}
     {{ saved = user.set_settings({ 'state' => '' }) }}
-    {{ tg_api(sendMessage = { text = 'Ввод номера отменён.', reply_markup = { inline_keyboard = [[{ text = '🏠 Главное меню', callback_data = '/start' }], [{ text = '👤 Профиль', callback_data = '/profile' }]] } }) }}
-  {{ ELSIF !phone_input.trim.match('^[+]?[0-9() .-]{10,24}$') }}
-    {{ tg_api(sendMessage = { text = 'Неверный формат. Введите российский номер в формате 7XXXXXXXXXX, например 79998887766. Для отмены отправьте /cancel.' }) }}
+    {{ tg_api(sendMessage = { text = 'Ввод номера отменён.', reply_markup = { inline_keyboard = phone_buttons } }) }}
+  {{ ELSIF user.settings.state == 'awaiting_phone_code' }}
+    {{ phone_cancelled = user.phone_verification_cancel }}
+    {{ saved = user.set_settings({ 'state' => 'awaiting_phone' }) }}
+    {{ tg_api(sendMessage = { text = 'Отправьте номер целиком, например +79998887766. Код из SMS больше не требуется.' }) }}
   {{ ELSE }}
-    {{ sms_server_name = config.bot.smsServerName || 'SMS хостинг' }}
-    {{ phone_result = user.phone_verification_send(phone_input, sms_server_name) }}
+    {{ phone_result = user.save_contact_phone(phone_input) }}
     {{ IF phone_result.ok }}
-      {{ saved = user.set_settings({ 'state' => 'awaiting_phone_code' }) }}
-      {{ tg_api(sendMessage = { text = '📨 Код подтверждения отправлен. Введите шестизначный код из SMS. Код действует 10 минут.', reply_markup = { inline_keyboard = [[{ text = '❌ Отмена', callback_data = '/cancel' }]] } }) }}
+      {{ saved = user.set_settings({ 'state' => '' }) }}
+      {{ tg_api(sendMessage = { text = '✅ Номер сохранён в профиле.', reply_markup = { inline_keyboard = phone_buttons } }) }}
     {{ ELSIF phone_result.reason == 'invalid_phone' }}
-      {{ tg_api(sendMessage = { text = 'Введите номер в формате 7XXXXXXXXXX, например 79998887766.' }) }}
+      {{ tg_api(sendMessage = { text = 'Введите номер в формате +79998887766. Для отмены отправьте /cancel.' }) }}
     {{ ELSIF phone_result.reason == 'phone_in_use' }}
-      {{ tg_api(sendMessage = { text = 'Этот номер уже привязан к другому аккаунту. Используйте другой номер или обратитесь в поддержку.' }) }}
-    {{ ELSIF phone_result.reason == 'phone_already_verified' }}
-      {{ saved = user.set_settings({ 'state' => '' }) }}
-      {{ tg_api(sendMessage = { text = '✅ Этот номер уже подтверждён в вашем аккаунте.', reply_markup = { inline_keyboard = [[{ text = '👤 Профиль', callback_data = '/profile' }], [{ text = '🏠 Главное меню', callback_data = '/start' }]] } }) }}
-    {{ ELSIF phone_result.reason == 'rate_limited' }}
-      {{ tg_api(sendMessage = { text = '⏳ Повторные SMS ограничены. Попробуйте позже.' }) }}
-    {{ ELSIF phone_result.reason == 'server_not_found' || phone_result.reason == 'invalid_server_host' }}
-      {{ tg_api(sendMessage = { text = 'SMS-подтверждение временно не настроено. Проверьте активный HTTP-сервер в SHM и его имя.' }) }}
+      {{ tg_api(sendMessage = { text = 'Этот номер уже указан в другом профиле. Введите другой номер или отправьте /cancel.' }) }}
     {{ ELSE }}
-      {{ tg_api(sendMessage = { text = 'Не удалось отправить SMS. Проверьте доступность SMS-сервера и попробуйте позже.' }) }}
-    {{ END }}
-  {{ END }}
-  {{ STOP }}
-
-{{ ELSIF user.settings.state == 'awaiting_phone_code' }}
-  {{ phone_code = (message.text || '').trim }}
-  {{ IF phone_code.match('^/(cancel|menu|start)$') }}
-    {{ phone_cancelled = user.phone_verification_cancel }}
-    {{ saved = user.set_settings({ 'state' => '' }) }}
-    {{ tg_api(sendMessage = { text = 'Подтверждение отменено. Номер телефона не сохранён.', reply_markup = { inline_keyboard = [[{ text = '📱 Ввести номер заново', callback_data = '/set_phone' }], [{ text = '🏠 Главное меню', callback_data = '/start' }]] } }) }}
-  {{ ELSE }}
-    {{ phone_result = user.phone_verification_check(phone_code) }}
-    {{ IF phone_result.ok }}
-      {{ saved = user.set_settings({ 'state' => '' }) }}
-      {{ tg_api(sendMessage = { text = '✅ Номер телефона подтверждён и сохранён в профиле.', reply_markup = { inline_keyboard = [[{ text = '👤 Открыть профиль', callback_data = '/profile' }], [{ text = '🏠 Главное меню', callback_data = '/start' }]] } }) }}
-    {{ ELSIF phone_result.reason == 'invalid_code' }}
-      {{ tg_api(sendMessage = { text = 'Код неверный. Проверьте SMS и отправьте шестизначный код ещё раз.' }) }}
-    {{ ELSIF phone_result.reason == 'too_many_attempts' }}
-      {{ saved = user.set_settings({ 'state' => '' }) }}
-      {{ tg_api(sendMessage = { text = 'Превышено число попыток. Запросите новый код и повторите подтверждение.', reply_markup = { inline_keyboard = [[{ text = '📱 Запросить новый код', callback_data = '/set_phone' }]] } }) }}
-    {{ ELSIF phone_result.reason == 'phone_in_use' }}
-      {{ saved = user.set_settings({ 'state' => '' }) }}
-      {{ tg_api(sendMessage = { text = 'Этот номер уже привязан к другому аккаунту. Обратитесь в поддержку, если считаете это ошибкой.' }) }}
-    {{ ELSE }}
-      {{ saved = user.set_settings({ 'state' => '' }) }}
-      {{ tg_api(sendMessage = { text = 'Срок действия кода истёк. Запросите подтверждение номера заново.', reply_markup = { inline_keyboard = [[{ text = '📱 Ввести номер заново', callback_data = '/set_phone' }]] } }) }}
+      {{ tg_api(sendMessage = { text = 'Не удалось сохранить номер. Попробуйте ещё раз или отправьте /cancel.' }) }}
     {{ END }}
   {{ END }}
   {{ STOP }}
