@@ -117,6 +117,14 @@ export default function Login() {
   const [docModalTitle, setDocModalTitle] = useState('');
   const { setUser, setTelegramPhoto } = useStore();
   const { t } = useTranslation();
+  const securityBadges = Array.isArray(main.security_badges) && main.security_badges.length
+    ? main.security_badges
+    : [
+      { label: 'Passkey-ready', icon: 'fingerprint' },
+      { label: 'TLS 1.3', icon: 'lock' },
+      { label: 'Без хранения ключей', icon: 'shield' },
+    ];
+  const securityIcons = { fingerprint: IconFingerprint, lock: IconLock, shield: IconShieldLock };
 
   const modeRef = useRef(mode);
   modeRef.current = mode;
@@ -552,7 +560,7 @@ export default function Login() {
       <a className="welcome-skip" href="#welcome-main">К содержанию</a>
       <header className="welcome-header welcome-wrap">
         <a className="welcome-brand" href="#welcome-main">{config.LOGO_URL && <img src={config.LOGO_URL} alt="" />}<span>{main.name || config.APP_NAME}</span></a>
-        <nav aria-label="Основное меню"><a href="#welcome-benefits">{main.nav_benefits || 'Возможности'}</a><a href="#welcome-connection">{main.nav_connection || 'Как начать'}</a><a href="#welcome-questions">{main.nav_questions || 'Вопросы'}</a></nav>
+        <nav aria-label="Основное меню"><a href="#welcome-catalog">{main.nav_catalog || 'Возможности'}</a>{main.plans?.length ? <a href="#welcome-plans">{main.nav_plans || 'Тарифы'}</a> : null}<a href="#welcome-network">{main.nav_network || 'Состояние сети'}</a></nav>
         <Group gap="xs"><ThemeToggle /><LanguageSwitcher /><Button onClick={() => { setMode('login'); setAuthOpen(true); }}>{main.secondary_button || 'Войти'}</Button></Group>
       </header>
       <main id="welcome-main" className="welcome-wrap">
@@ -563,30 +571,29 @@ export default function Login() {
 
         <section className="crypto-showcase" aria-label="Безопасность и возможности платформы">
           <div className="crypto-showcase__copy">
-            <span className="crypto-kicker"><IconShieldLock size={15} /> Защищённая инфраструктура</span>
-            <h2>Ваш цифровой доступ — под контролем.</h2>
-            <p>Единый кабинет для подписок, устройств и платежей с прозрачным статусом каждой операции.</p>
+            <span className="crypto-kicker"><IconShieldLock size={15} /> {main.security_kicker || 'Защищённый удалённый доступ'}</span>
+            <h2>{main.security_title || 'Доступ к вашим сервисам — под контролем.'}</h2>
+            <p>{main.security_description || 'Единый кабинет для управления доступом, устройствами и оплатой с прозрачным статусом каждой операции.'}</p>
             <div className="crypto-trust-row">
-              <span><IconFingerprint size={16} /> Passkey-ready</span>
-              <span><IconLock size={16} /> TLS 1.3</span>
-              <span><IconShieldLock size={16} /> Без хранения ключей</span>
+              {securityBadges.map((badge: { label?: string; icon?: string }, index: number) => {
+                const Icon = securityIcons[badge.icon as keyof typeof securityIcons] || IconShieldLock;
+                return <span key={`${badge.label || 'badge'}-${index}`}><Icon size={16} /> {badge.label}</span>;
+              })}
             </div>
           </div>
-          <div className="crypto-wallet-card" aria-label="Предпросмотр защищённой операции">
-            <div className="crypto-wallet-card__top"><span className="crypto-wallet-card__brand"><span className="crypto-orb" /> vBios Wallet</span><span className="crypto-live"><i /> LIVE</span></div>
-            <div className="crypto-wallet-card__balance"><small>Доступный баланс</small><strong>₽ 2 450,00</strong><span>+12.8% за месяц</span></div>
+          <div className="crypto-wallet-card" aria-label={main.security_card_aria || 'Предпросмотр защищённого удалённого доступа'}>
+            <div className="crypto-wallet-card__top"><span className="crypto-wallet-card__brand"><span className="crypto-orb" /> {main.security_card_title || 'vBios Access'}</span><span className="crypto-live"><i /> {main.security_card_status || 'ACTIVE'}</span></div>
+            <div className="crypto-wallet-card__balance"><small>{main.security_card_label || 'Состояние доступа'}</small><strong>{main.security_card_value || 'Защищён'}</strong><span>{main.security_card_change || 'Синхронизация выполнена'}</span></div>
             <div className="crypto-chart" aria-hidden="true"><span /><span /><span /><span /><span /><span /><span /><span /></div>
-            <div className="crypto-wallet-card__chain"><span className="crypto-chain-dots"><i /><i /><i /></span><div><strong>Multi-chain access</strong><small>VPN · Wallet · Support</small></div><IconArrowRight size={17} /></div>
+            <div className="crypto-wallet-card__chain"><span className="crypto-chain-dots"><i /><i /><i /></span><div><strong>{main.security_network_title || 'Удалённый доступ'}</strong><small>{main.security_network_subtitle || 'Сервисы · Устройства · Поддержка'}</small></div><IconArrowRight size={17} /></div>
           </div>
         </section>
 
         <div className="welcome-service-rail" aria-label="Как работает сервис">{(main.visual_steps || [{title:'Выберите подписку'},{title:'Подключите устройство'},{title:'Управляйте в кабинете'}]).map((item: {title: string}, index: number) => <span key={index}><i aria-hidden="true">✦</i>{item.title}</span>)}</div>
         <LandingPlans main={main} onStart={() => { setMode(registerEnabled ? 'register' : 'login'); setAuthOpen(true); }} />
-        {monitor.enabled && <div className="welcome-network"><ServerMonitor monitor={monitor} /></div>}
+        {monitor.enabled && <div id="welcome-network" className="welcome-network"><ServerMonitor monitor={monitor} /></div>}
         <LandingSections main={main} nodes={monitor.nodes || []} onStart={() => { setMode(registerEnabled ? 'register' : 'login'); setAuthOpen(true); }} />
-        <section id="welcome-benefits" className="welcome-benefits"><div><h2>{main.benefits_title || 'Всё нужное. Под рукой.'}</h2><p>{main.benefits_description || 'Управляйте услугами без лишних действий.'}</p></div>{(main.benefits || [{title:'Ваши подписки',description:'Срок действия и продление в карточке услуги.'},{title:'Ваши устройства',description:'Просматривайте привязки устройств в кабинете.'},{title:'Помощь рядом',description:'Инструкции и поддержка в одном месте.'}]).map((item: {title: string; description: string}, i: number) => <article key={i}><IconKey size={26}/><h3>{item.title}</h3><p>{item.description}</p></article>)}</section>
-        <section id="welcome-connection" className="welcome-connection"><h2>{main.connection_title || 'Начать проще, чем кажется.'}</h2><ol>{(main.steps || [{title:'Создайте аккаунт',description:'Войдите удобным способом.'},{title:'Выберите услугу',description:'Доступные предложения находятся в кабинете.'},{title:'Активируйте сервис',description:'Следуйте инструкции выбранной услуги.'}]).map((item: {title: string; description: string}, i: number) => <li key={i}><b>{i+1}</b><h3>{item.title}</h3><p>{item.description}</p></li>)}</ol></section>
-        <section id="welcome-questions" className="welcome-faq"><div><h2>{main.faq_title || 'Остались вопросы?'}</h2><p>{main.faq_description || 'Самое нужное перед первым входом.'}</p></div><div>{(main.faq || [{title:'Как войти в кабинет?',description:'Нажмите «Войти» и используйте доступный способ авторизации.'},{title:'Где посмотреть услуги?',description:'После входа откройте «Мои услуги».'},{title:'Забыл пароль — что делать?',description:'В форме входа нажмите «Забыли пароль?».'}]).map((item: {title: string; description: string}, i: number) => <details key={i}><summary>{item.title}</summary><p>{item.description}</p></details>)}</div></section><section className="welcome-final"><h2>{main.cta_title || 'Всё готово. Осталось начать.'}</h2><p>{main.cta_description || 'Выберите услугу и управляйте ею в одном личном кабинете.'}</p><Button size="lg" onClick={() => { setMode(registerEnabled ? 'register' : 'login'); setAuthOpen(true); }}>{main.primary_button || 'Начать сейчас'}</Button></section></main>
+        </main>
       <footer className="welcome-footer welcome-wrap"><strong>{main.name || config.APP_NAME}</strong><div>{config.SUPPORT_LINK && <button type="button" onClick={handleSupportLink}>{main.support_label || 'Поддержка'}</button>}{legalLinks.map(link => <a key={link.href} href={link.href} target="_blank" rel="noopener noreferrer">{link.label}</a>)}</div></footer>
       <Modal opened={authOpen} onClose={() => setAuthOpen(false)} centered size={460} padding={0} withCloseButton title={mode === 'login' ? 'Личный кабинет' : 'Создать аккаунт'} className={`welcome-auth-modal welcome-auth-modal-${colorScheme}`}>
       <Card className="auth-card" withBorder radius="md" p="xl" w={400}>

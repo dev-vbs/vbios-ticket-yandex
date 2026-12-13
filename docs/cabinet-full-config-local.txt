@@ -39,6 +39,22 @@
     secondary_button = 'Войти'
     compatibility = 'iPhone · Android · Windows · macOS'
     visual_caption = 'Один вход — и всё под рукой.'
+    security_kicker = 'Защищённый удалённый доступ'
+    security_title = 'Доступ к вашим сервисам — под контролем.'
+    security_description = 'Единый кабинет для управления доступом, устройствами и оплатой с прозрачным статусом каждой операции.'
+    security_badges = [
+        { label = 'Passkey-ready' icon = 'fingerprint' }
+        { label = 'TLS 1.3' icon = 'lock' }
+        { label = 'Без хранения ключей' icon = 'shield' }
+    ]
+    security_card_title = 'vBios Access'
+    security_card_status = 'ACTIVE'
+    security_card_aria = 'Предпросмотр защищённого удалённого доступа'
+    security_card_label = 'Состояние доступа'
+    security_card_value = 'Защищён'
+    security_card_change = 'Синхронизация выполнена'
+    security_network_title = 'Удалённый доступ'
+    security_network_subtitle = 'Сервисы · Устройства · Поддержка'
     benefits_title = 'Пользоваться легко'
     benefits_description = 'Откройте кабинет, выберите нужную услугу и сразу переходите к делу.'
     connection_title = 'Начните за три простых шага.'
@@ -94,6 +110,18 @@
 {{ main.secondary_button = main_values.secondary_button }}
 {{ main.compatibility = main_values.compatibility }}
 {{ main.visual_caption = main_values.visual_caption }}
+{{ main.security_kicker = main_values.security_kicker }}
+{{ main.security_title = main_values.security_title }}
+{{ main.security_description = main_values.security_description }}
+{{ main.security_badges = main_values.security_badges }}
+{{ main.security_card_title = main_values.security_card_title }}
+{{ main.security_card_status = main_values.security_card_status }}
+{{ main.security_card_aria = main_values.security_card_aria }}
+{{ main.security_card_label = main_values.security_card_label }}
+{{ main.security_card_value = main_values.security_card_value }}
+{{ main.security_card_change = main_values.security_card_change }}
+{{ main.security_network_title = main_values.security_network_title }}
+{{ main.security_network_subtitle = main_values.security_network_subtitle }}
 {{ main.benefits_title = main_values.benefits_title }}
 {{ main.benefits_description = main_values.benefits_description }}
 {{ main.connection_title = main_values.connection_title }}

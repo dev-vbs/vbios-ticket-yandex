@@ -1,6 +1,6 @@
 # Настройка новой стартовой страницы
 
-[Полный готовый шаблон config.main](main-config-template.txt) содержит тексты новой страницы, первый экран, визуальные шаги, возможности, преимущества, FAQ, заключительный блок и ваши три сервера Remnawave.
+[Полный готовый шаблон config.main](main-config-template.txt) содержит тексты новой страницы, первый экран, визуальные шаги, возможности, блок защищённого удалённого доступа и ваши три сервера Remnawave.
 
 ## Применение через local
 
@@ -33,14 +33,14 @@ docker compose up -d --no-deps --force-recreate client core spool
 | `catalog_title`, `catalog_description`, `catalog_button`, `catalog` | Возможности сервиса |
 | `plans_title`, `plans_description`, `plan_button`, `plans` | Необязательная витрина тарифов |
 | `geography_title`, `geography_description` | Заголовок и пояснение локаций |
-| `benefits_title`, `benefits_description`, `benefits` | Преимущества |
-| `connection_title`, `steps` | Порядок подключения |
-| `faq_title`, `faq_description`, `faq` | Вопросы и ответы |
-| `cta_title`, `cta_description` | Последний блок с призывом начать |
-| `nav_benefits`, `nav_connection`, `nav_questions`, `support_label` | Подписи навигации и поддержки |
+| `security_kicker`, `security_title`, `security_description`, `security_badges` | Блок защищённого удалённого доступа; бейджи содержат `label` и `icon` (`fingerprint`, `lock`, `shield`) |
+| `security_card_title`, `security_card_status`, `security_card_label`, `security_card_value`, `security_card_change` | Текст карточки состояния доступа |
+| `security_network_title`, `security_network_subtitle` | Подпись сервиса и возможностей под карточкой |
+| `support_label` | Подпись поддержки |
+| `nav_catalog`, `nav_plans`, `nav_network` | Подписи навигации возможностей, тарифов и состояния сети |
 | `monitor_enabled`, `monitor_nodes` | Публичный мониторинг |
 
-Элементы `catalog`, `visual_steps`, `benefits`, `steps`, `faq` содержат `title` и `description`. Ссылка поддержки и юридические документы используют существующие настройки клиента.
+Элементы `catalog` и `visual_steps` содержат `title` и `description`. Секции старых преимуществ, шагов, FAQ и финального CTA больше не выводятся на странице входа. Ссылка поддержки и юридические документы используют существующие настройки клиента.
 
 ## Тарифы и оплата
 

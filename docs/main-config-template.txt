@@ -18,6 +18,22 @@
     preview_label = 'Ваш личный кабинет'
     preview_title = 'От первого входа до подключения.'
     visual_caption = 'Всё под рукой — на телефоне и компьютере.'
+    security_kicker = 'Защищённый удалённый доступ'
+    security_title = 'Доступ к вашим сервисам — под контролем.'
+    security_description = 'Единый кабинет для управления доступом, устройствами и оплатой с прозрачным статусом каждой операции.'
+    security_badges = [
+        { label = 'Passkey-ready' icon = 'fingerprint' }
+        { label = 'TLS 1.3' icon = 'lock' }
+        { label = 'Без хранения ключей' icon = 'shield' }
+    ]
+    security_card_title = 'vBios Access'
+    security_card_status = 'ACTIVE'
+    security_card_aria = 'Предпросмотр защищённого удалённого доступа'
+    security_card_label = 'Состояние доступа'
+    security_card_value = 'Защищён'
+    security_card_change = 'Синхронизация выполнена'
+    security_network_title = 'Удалённый доступ'
+    security_network_subtitle = 'Сервисы · Устройства · Поддержка'
     hero_cards = [
         { title = 'Подписка для ваших устройств.' description = 'Выберите услугу и начните пользоваться.' }
         { title = 'Состояние вашей сети.' description = 'Доступность серверов и история проверок.' }
