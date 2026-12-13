@@ -66,7 +66,6 @@ function ThemeToggle() {
 
 export default function Login() {
   const { loginEnabled, registerEnabled, emailRequired, captchaEnabled, telegramEnabled, telegramProfile, providers } = useAuthOptions();
-  const colorScheme = useComputedColorScheme('dark');
   const [mode, setMode] = useState<'login' | 'register'>('login');
   useEffect(() => { if (!registerEnabled) setMode('login'); }, [registerEnabled]);
   useEffect(() => {
@@ -557,17 +556,21 @@ export default function Login() {
   };
 
   return (
-        <div className="welcome-page" data-theme={colorScheme}>
+        <div className="welcome-page" data-theme="dark">
       <a className="welcome-skip" href="#welcome-main">К содержанию</a>
       <header className="welcome-header welcome-wrap">
         <a className="welcome-brand" href="#welcome-main">{config.LOGO_URL && <img src={config.LOGO_URL} alt="" />}<span>{main.name || config.APP_NAME}</span></a>
         <nav aria-label="Основное меню"><a href="#welcome-catalog">{main.nav_catalog || 'Возможности'}</a>{main.plans?.length ? <a href="#welcome-plans">{main.nav_plans || 'Тарифы'}</a> : null}<a href="#welcome-network">{main.nav_network || 'Состояние сети'}</a></nav>
-        <Group gap="xs"><ThemeToggle /><LanguageSwitcher /><Button onClick={() => { setMode('login'); setAuthOpen(true); }}>{main.secondary_button || 'Войти'}</Button></Group>
+        <Group gap="xs"><LanguageSwitcher /><Button onClick={() => { setMode('login'); setAuthOpen(true); }}>{main.secondary_button || 'Войти'}</Button></Group>
       </header>
       <main id="welcome-main" className="welcome-wrap">
         <section className="welcome-hero">
           <div className="welcome-copy"><p className="welcome-intro">{main.intro || 'Простой доступ к вашим услугам'}</p><h1>{main.title || 'Всё важное'}<br /><span>{main.accent_title || 'в одном кабинете.'}</span></h1><p className="welcome-description">{main.description || config.APP_DESCRIPTION || 'Личный кабинет, в котором всё уже готово: услуги, оплата, устройства и помощь.'}</p><div className="welcome-actions"><Button size="lg" onClick={() => { setMode(registerEnabled ? 'register' : 'login'); setAuthOpen(true); }}>{main.primary_button || (registerEnabled ? 'Начать сейчас' : 'Войти в кабинет')}</Button><Button size="lg" variant="default" onClick={() => { setMode('login'); setAuthOpen(true); }}>{main.login_button || 'У меня уже есть аккаунт'}</Button></div><p className="welcome-compatibility">{main.compatibility || 'iPhone · Android · Windows · macOS'}</p></div>
-          <div className="welcome-hero-side"><WelcomeInfrastructure cards={main.hero_cards} onStart={() => { setMode(registerEnabled ? 'register' : 'login'); setAuthOpen(true); }} /></div>
+          <div id="welcome-network" className="welcome-hero-side welcome-network">
+            {monitor.enabled
+              ? <ServerMonitor monitor={monitor} />
+              : <WelcomeInfrastructure cards={main.hero_cards} onStart={() => { setMode(registerEnabled ? 'register' : 'login'); setAuthOpen(true); }} />}
+          </div>
         </section>
 
         <section className="crypto-showcase" aria-label="Безопасность и возможности платформы">
@@ -592,11 +595,10 @@ export default function Login() {
 
         <div className="welcome-service-rail" aria-label="Как работает сервис">{(main.visual_steps || [{title:'Выберите подписку'},{title:'Подключите устройство'},{title:'Управляйте в кабинете'}]).map((item: {title: string}, index: number) => <span key={index}><i aria-hidden="true">✦</i>{item.title}</span>)}</div>
         <LandingPlans main={main} onStart={() => { setMode(registerEnabled ? 'register' : 'login'); setAuthOpen(true); }} />
-        {monitor.enabled && <div id="welcome-network" className="welcome-network"><ServerMonitor monitor={monitor} /></div>}
         <LandingSections main={main} nodes={monitor.nodes || []} onStart={() => { setMode(registerEnabled ? 'register' : 'login'); setAuthOpen(true); }} />
         </main>
       <footer className="welcome-footer welcome-wrap"><strong>{main.name || config.APP_NAME}</strong><div>{config.SUPPORT_LINK && <button type="button" onClick={handleSupportLink}>{main.support_label || 'Поддержка'}</button>}{legalLinks.map(link => <a key={link.href} href={link.href} target="_blank" rel="noopener noreferrer">{link.label}</a>)}</div></footer>
-      <Modal opened={authOpen} onClose={() => setAuthOpen(false)} centered size={460} padding={0} withCloseButton title={mode === 'login' ? 'Личный кабинет' : 'Создать аккаунт'} className={`welcome-auth-modal welcome-auth-modal-${colorScheme}`}>
+      <Modal opened={authOpen} onClose={() => setAuthOpen(false)} centered size={460} padding={0} withCloseButton title={mode === 'login' ? 'Личный кабинет' : 'Создать аккаунт'} className="welcome-auth-modal welcome-auth-modal-dark">
       <Card className="auth-card" withBorder radius="md" p="xl" w={400}>
         <Stack gap="lg">
           <Group className="auth-topline" justify="space-between" align="center" wrap="nowrap">
