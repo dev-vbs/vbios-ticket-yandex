@@ -1,4 +1,4 @@
-{{# vBios · Главное меню Telegram · компактная пользовательская версия #}}
+{{# vBios · Главное меню Telegram · пользовательская версия #}}
 {{ totalCount = user.services.count('where', { status => { '!=' => 'REMOVED' } }).rows_count || 0 }}
 {{ activeCount = user.services.count('where', { status => 'ACTIVE' }).rows_count || 0 }}
 {{ unpaidCount = user.services.count('where', { status => 'NOT PAID' }).rows_count || 0 }}
@@ -7,22 +7,24 @@
 {{ bonus = user.get_bonus || 0 }}
 
 {{ TEXT = BLOCK }}
-🛡 <b>vBios</b>
-👋 <b>{{ displayName FILTER html }}</b>
+🛡️ vBios · ваш личный центр управления
+Подписки, платежи и настройки подключения — в одном месте.
 
-💳 Баланс: <b>{{ user.balance || 0 }} ₽</b>{{ IF bonus > 0 }}  ·  🎁 Бонусы: <b>{{ bonus }} ₽</b>{{ END }}
+👋 Здравствуйте, {{ displayName }}!
+💳 Баланс: {{ user.balance || 0 }} ₽{{ IF bonus > 0 }}  ·  🎁 Бонусы: {{ bonus }} ₽{{ END }}
 
 {{ IF totalCount == 0 }}
-Выберите тариф, чтобы начать пользоваться сервисом.
+✨ Здесь вы можете выбрать тариф, управлять услугами, проверять платежи и настраивать подключение.
+
+Пока у вас нет оформленных подписок. Откройте каталог тарифов и выберите подходящий вариант, чтобы начать.
 {{ ELSE }}
-<b>Подписки</b>
-<pre>СТАТУС               КОЛ-ВО
-───────────────────────────
-Активны               {{ activeCount }}
-Ожидают оплаты        {{ unpaidCount }}
-Заблокированы         {{ blockedCount }}
-───────────────────────────
-Всего                 {{ totalCount }}</pre>
+📊 Статус ваших подписок
+🟢 Активны: {{ activeCount }}
+🕓 Ожидают оплаты: {{ unpaidCount }}
+⛔ Приостановлены: {{ blockedCount }}
+📦 Всего услуг: {{ totalCount }}
+
+Откройте нужный раздел ниже: проверьте услуги, настройте подключение, пополните баланс или обратитесь за помощью.
 {{ END }}
 {{ END }}
 
@@ -70,7 +72,7 @@
 {{ END }}
 
 {{ IF config.logo.url }}
-  {{ tg_api(sendPhoto = { photo = config.logo.url, caption = TEXT, parse_mode = 'HTML', reply_markup = { inline_keyboard = buttons } }) }}
+  {{ tg_api(sendPhoto = { photo = config.logo.url, caption = TEXT, reply_markup = { inline_keyboard = buttons } }) }}
 {{ ELSE }}
-  {{ tg_api(sendMessage = { text = TEXT, parse_mode = 'HTML', reply_markup = { inline_keyboard = buttons } }) }}
+  {{ tg_api(sendMessage = { text = TEXT, reply_markup = { inline_keyboard = buttons } }) }}
 {{ END }}
