@@ -15,6 +15,7 @@ interface AppConfig {
   TERMS_OF_USE_URL: string;
   PUBLIC_OFFER_URL: string;
   USER_AGREEMENT_URL: string;
+  PERSONAL_DATA_CONSENT_URL: string;
   DEFAULT_LANGUAGE: string;
   SINGLE_LANGUAGE: string;
   CUSTOM_LANGS: string;
@@ -115,6 +116,7 @@ function getConfig(): AppConfig {
     TERMS_OF_USE_URL: runtimeConfig?.TERMS_OF_USE_URL || import.meta.env.VITE_TERMS_OF_USE_URL || undefined,
     PUBLIC_OFFER_URL: runtimeConfig?.PUBLIC_OFFER_URL || import.meta.env.VITE_PUBLIC_OFFER_URL || undefined,
     USER_AGREEMENT_URL: runtimeConfig?.USER_AGREEMENT_URL || import.meta.env.VITE_USER_AGREEMENT_URL || undefined,
+    PERSONAL_DATA_CONSENT_URL: runtimeConfig?.PERSONAL_DATA_CONSENT_URL || import.meta.env.VITE_PERSONAL_DATA_CONSENT_URL || undefined,
     DEFAULT_LANGUAGE: runtimeConfig?.DEFAULT_LANGUAGE || import.meta.env.VITE_DEFAULT_LANGUAGE || 'ru',
     SINGLE_LANGUAGE: runtimeConfig?.SINGLE_LANGUAGE || import.meta.env.VITE_SINGLE_LANGUAGE || undefined,
     CUSTOM_LANGS: runtimeConfig?.CUSTOM_LANGS || import.meta.env.VITE_CUSTOM_LANGS || '',

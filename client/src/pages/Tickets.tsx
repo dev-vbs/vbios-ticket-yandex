@@ -30,6 +30,7 @@ import { useLocation } from 'react-router-dom';
 import './Tickets.css';
 import {
   IconMessageCircle,
+  IconSparkles,
   IconChevronUp,
   IconChevronDown,
   IconPaperclip,
@@ -987,16 +988,46 @@ export default function Tickets() {
       className="tickets-page"
       gap="md"
       pb={isMobile ? 100 : 0}
-      style={!isMobile ? {
-        overflow: 'hidden',
-      } : undefined}
     >
       <Group className="page-header" justify="space-between" align="center" wrap="nowrap">
-        <div><span className="cabinet-breadcrumb">Личный кабинет</span><Text component="h1" className="page-header__title" fw={700}>{t('tickets.title')}</Text><p className="page-header__description">Поможем с подключением, оплатой и настройками.</p></div>
-        <Button leftSection={<IconPlus size={16} />} radius="xl" onClick={openCreate}>
-          Задать вопрос
+        <div><span className="cabinet-breadcrumb">vBios Access · центр поддержки</span><Text component="h1" className="page-header__title" fw={700}>{t('tickets.title')}</Text><p className="page-header__description">Вопросы по доступу, оплате и настройкам — в одной переписке.</p></div>
+        <Button className="ticket-hero-cta" leftSection={<IconPlus size={16} />} radius="xl" onClick={openCreate}>
+          Начать диалог
         </Button>
       </Group>
+
+      <section className="ticket-ai-hero" aria-labelledby="ticket-ai-title">
+        <div className="ticket-ai-hero__copy">
+          <div className="ticket-ai-hero__eyebrow"><span className="ticket-ai-hero__status" /> ПОДДЕРЖКА vBIOS ACCESS</div>
+          <Text component="h2" id="ticket-ai-title" className="ticket-ai-hero__title">Помощь, которая <span>разбирается</span></Text>
+          <Text className="ticket-ai-hero__description">Опишите ситуацию — продолжайте диалог здесь, прикладывайте файлы и при необходимости подключайте специалиста.</Text>
+          <Group gap="xs" mt="lg" className="ticket-ai-hero__actions">
+            <Button leftSection={<IconMessageCircle size={17} />} onClick={openCreate}>Задать вопрос</Button>
+            <span className="ticket-ai-hero__availability"><i /> Обычно отвечаем в этом чате</span>
+          </Group>
+          <div className="ticket-ai-features" aria-label="Возможности поддержки">
+            <div><IconSparkles size={17} /><span><b>{aiAvailable ? 'ИИ-помощник доступен' : 'Помощь команды'}</b><small>{aiAvailable ? 'можно выбрать при обращении' : 'все ответы в кабинете'}</small></span></div>
+            <div><IconPaperclip size={17} /><span><b>Фото и вложения</b><small>покажите, что произошло</small></span></div>
+            <div><IconHeadset size={17} /><span><b>Связь со специалистом</b><small>переключение из диалога</small></span></div>
+          </div>
+          <div className="ticket-ai-integrations" aria-label="Каналы поддержки">
+            <span>Каналы поддержки</span>
+            <b><IconMessageCircle size={14} /> Кабинет</b>
+            <b><IconHeadset size={14} /> Telegram</b>
+            {aiAvailable && <b><IconSparkles size={14} /> AI-помощник</b>}
+          </div>
+        </div>
+        <div className="ticket-ai-preview" aria-label="Пример переписки с поддержкой">
+          <div className="ticket-ai-preview__top"><span className="ticket-ai-preview__avatar"><IconSparkles size={18} /></span><span><b>vBios Access</b><small>Пример диалога</small></span><span className="ticket-ai-preview__dots">•••</span></div>
+          <div className="ticket-ai-preview__messages">
+            <div className="ticket-ai-preview__bubble ticket-ai-preview__bubble--assistant"><small>Помощник</small><span>Здравствуйте! Чем можем помочь с подпиской?</span></div>
+            <div className="ticket-ai-preview__bubble ticket-ai-preview__bubble--user">Не получается подключить устройство</div>
+            <div className="ticket-ai-preview__bubble ticket-ai-preview__bubble--assistant"><small>Помощник</small><span>Давайте проверим настройки. Если понадобится, подключим специалиста.</span><i className="ticket-ai-preview__cursor" /></div>
+          </div>
+          <div className="ticket-ai-preview__input"><span>Напишите сообщение…</span><i><IconSend size={15} /></i></div>
+          <div className="ticket-ai-preview__foot"><span><IconSparkles size={13} /> Пример интерфейса</span><span>Защищённый кабинет</span></div>
+        </div>
+      </section>
 
       {tickets.length > 0 && <div className="ticket-search-bar"><TextInput leftSection={<IconSearch size={17} />} placeholder="Найти обращение" aria-label="Поиск обращений" value={searchQuery} onChange={event => setSearchQuery(event.currentTarget.value)} /><Text size="xs" c="dimmed">Открытых: {tickets.filter(ticket => !ticketIsClosed(ticket.status)).length}</Text></div>}
       {!loading && tickets.length === 0 ? (
