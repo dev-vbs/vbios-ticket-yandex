@@ -1,10 +1,29 @@
-{{ TRY }}
-  {{ result = user.srv('Remnawave').fulfill_addon(order_id = us.id) }}
-  {{ IF result && result.ok }}
-    {{ r = task.answer(status = SUCCESS, result = result.already_applied ? 'Уже применено и подтверждено Remnawave' : 'Лимиты записаны и подтверждены Remnawave') }}
-  {{ ELSE }}
-    {{ r = task.answer(status = FAIL, error = 'fulfill_addon вернул пустой или неподтверждённый результат') }}
+{{# Remnawave_Addon_LOCAL — привязать только к CREATE и ACTIVATE категории remna_addon, transport=local. #}}
+{{# us.id — ID оплаченного заказа расширения; основная подписка берётся из подписанного серверного снимка заказа. #}}
+{{ IF us.id }}
+  {{ TRY }}
+    {{ addon_result = user.srv('Remnawave').fulfill_addon(order_id = us.id) }}
+    {{ IF addon_result }}
+      {{ IF addon_result.ok }}
+        {{ IF addon_result.already_applied }}
+          {{ r = task.answer(status = SUCCESS, result = 'Расширение уже применено и подтверждено Remnawave; повторного начисления нет') }}
+        {{ ELSE }}
+          {{ r = task.answer(status = SUCCESS, result = 'Лимит подтверждён Remnawave и сохранён в настройках основной услуги SHM') }}
+        {{ END }}
+      {{ ELSE }}
+        {{ r = task.answer(status = FAIL, error = 'Remnawave не подтвердил применение расширения; проверьте ответ API и повторите это задание') }}
+      {{ END }}
+    {{ ELSE }}
+      {{ r = task.answer(status = FAIL, error = 'Пустой ответ обработчика Remnawave') }}
+    {{ END }}
+  {{ CATCH }}
+    {{ addon_error = error }}
+    {{ IF addon_error }}
+      {{ r = task.answer(status = FAIL, error = addon_error) }}
+    {{ ELSE }}
+      {{ r = task.answer(status = FAIL, error = 'Неизвестная ошибка при выдаче расширения Remnawave') }}
+    {{ END }}
   {{ END }}
-{{ CATCH }}
-  {{ r = task.answer(status = FAIL, error = error) }}
+{{ ELSE }}
+  {{ r = task.answer(status = FAIL, error = 'Нет user service в контексте локального задания') }}
 {{ END }}

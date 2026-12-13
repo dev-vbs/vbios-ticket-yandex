@@ -2,14 +2,24 @@ import { useEffect, useState } from 'react';
 import { getCookie } from '../api/cookie';
 
 type PushConfig = { enabled: boolean; publicKey?: string };
-async function request(path: string, method = 'GET', body?: object) {
+async function request<T extends Record<string, any> = Record<string, any>>(path: string, method = 'GET', body?: object): Promise<T> {
   const session = getCookie();
   const response = await fetch(`/push/${path}`, { method, credentials: 'same-origin',
     headers: { 'Content-Type': 'application/json', ...(session ? { session_id: session } : {}) },
     ...(body ? { body: JSON.stringify(body) } : {}), signal: AbortSignal.timeout(20000) });
-  const data = await response.json();
+  const text = await response.text();
+  let data: Record<string, any> = {};
+  if (text.trim()) {
+    try {
+      const parsed: unknown = JSON.parse(text);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) data = parsed as Record<string, any>;
+    } catch {
+      if (response.ok) throw new Error('Служба уведомлений вернула некорректный ответ. Повторите попытку позже.');
+    }
+  }
   if (!response.ok) throw new Error(data.error || 'Не удалось связаться со службой уведомлений');
-  return data;
+  if (!text.trim()) throw new Error('Служба уведомлений вернула пустой ответ. Повторите попытку позже.');
+  return data as T;
 }
 async function registration() {
   const deadline = performance.now() + 10000;
@@ -33,7 +43,7 @@ export function usePushNotifications() {
   const [message, setMessage] = useState<string | null>(null);
   useEffect(() => {
     let active = true;
-    void request('config').then(async (data: PushConfig) => {
+    void request<PushConfig>('config').then(async (data) => {
       if (!active) return;
       setSettings(data);
       if (!supported || !data.enabled) return;

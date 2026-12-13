@@ -453,7 +453,6 @@ export default function RemnawaveFeatures({
                 [
                   ["diagnostics", "Диагностика"],
                   ["traffic", "Трафик"],
-                  ["history", "Обновления"],
                   ["addons", "Расширения"],
                 ] as const
               ).map(([key, label]) => (

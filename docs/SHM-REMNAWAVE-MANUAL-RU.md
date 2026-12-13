@@ -157,16 +157,18 @@ docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL
 
 ## 7. Шаблон выдачи
 
-В разделе шаблонов SHM создайте запись с ID/именем **Remnawave_Addon_LOCAL**. Вставьте содержимое [готового файла](Remnawave_Addon_LOCAL.txt):
+В разделе шаблонов SHM создайте запись с ID/именем **Remnawave_Addon_LOCAL**. Вставьте **полное текущее содержимое** файла [Remnawave_Addon_LOCAL.txt](Remnawave_Addon_LOCAL.txt). Не используйте старый укороченный фрагмент ниже: он не передаёт ошибку задачи и затрудняет диагностику.
 
 ```text
-{{ result = user.srv('Remnawave').fulfill_addon(order_id = us.id) }}
-{{ IF result.ok }}
-{{ r = task.answer(status = SUCCESS) }}
-Расширение применено.
-{{ ELSE }}
-{{ r = task.answer(status = FAIL) }}
-Расширение не подтверждено. Проверьте журнал задания перед повторной покупкой.
+{{ TRY }}
+  {{ addon_result = user.srv('Remnawave').fulfill_addon(order_id = us.id) }}
+  {{ IF addon_result && addon_result.ok }}
+    {{ r = task.answer(status = SUCCESS, result = 'Remnawave подтвердил лимит; данные основной услуги сохранены в SHM') }}
+  {{ ELSE }}
+    {{ r = task.answer(status = FAIL, error = 'Remnawave не подтвердил изменение лимита') }}
+  {{ END }}
+{{ CATCH }}
+  {{ r = task.answer(status = FAIL, error = error) }}
 {{ END }}
 ```
 
