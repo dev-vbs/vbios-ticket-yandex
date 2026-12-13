@@ -54,11 +54,11 @@ use Core::Remnawave::Cabinet;
     package FakeSpool;
     sub create { my ($self,%args)=@_; $main::queued_task=\%args; $main::addon_task_queued=1; return {id=>9001} }
     package FakeTargetUS;
-    sub api_set {
-        my ($self, %args) = @_;
+    sub set_settings {
+        my ($self, $settings) = @_;
         die 'settings save failed' if $main::fail_settings_save;
-        return undef unless exists $args{settings};
-        $self->{row}{settings} = JSON::PP::encode_json($args{settings});
+        return undef unless ref($settings) eq 'HASH';
+        $self->{row}{settings} = JSON::PP::encode_json($settings);
         return 1;
     }
     package FakeStorage;

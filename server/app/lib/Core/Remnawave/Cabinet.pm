@@ -485,7 +485,7 @@ sub _recover_pending_addon {
     $target_settings->{activeInternalSquads}=$effective{activeInternalSquads}
         if exists $desired->{activeInternalSquads};
     die 'Unable to save service settings'
-        unless $target_object->api_set(settings=>$target_settings);
+        unless defined $target_object->set_settings($target_settings);
     my $saved=$self->dbh->do(
         'UPDATE remnawave_addon_ledger SET applied=1,applied_at=CURRENT_TIMESTAMP WHERE order_id=? AND user_id=?',
         undef,$order_id,$self->user_id);
@@ -721,7 +721,7 @@ sub fulfill_addon {
                 $target_settings->{activeInternalSquads} = $desired->{activeInternalSquads}
                     if exists $desired->{activeInternalSquads};
                 die 'Unable to save service settings'
-                    unless $target_object->api_set(settings => $target_settings);
+                    unless defined $target_object->set_settings($target_settings);
                 my $saved=$self->dbh->do('UPDATE remnawave_addon_ledger SET applied=1,applied_at=CURRENT_TIMESTAMP WHERE order_id=? AND user_id=?',undef,$order->{user_service_id},$self->user_id);
                 die 'Unable to confirm addon ledger' unless $saved;
                 $self->_cabinet_invalidate($target,$id);
