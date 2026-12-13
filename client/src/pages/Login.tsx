@@ -10,7 +10,7 @@ import { Card, Text, Stack, Button, ActionIcon, TextInput, PasswordInput, Divide
 
 import { useForm, isEmail, hasLength } from '@mantine/form';
 import { useMediaQuery } from '@mantine/hooks';
-import { IconLogin, IconUserPlus, IconHeadset, IconFingerprint, IconShieldLock, IconBrandTelegram, IconMailForward, IconLock, IconMoon, IconSun, IconAt, IconKey } from '@tabler/icons-react';
+import { IconLogin, IconUserPlus, IconHeadset, IconFingerprint, IconShieldLock, IconBrandTelegram, IconMailForward, IconLock, IconMoon, IconSun, IconAt, IconKey, IconArrowRight } from '@tabler/icons-react';
 import { notifications } from '@mantine/notifications';
 import { useTranslation } from 'react-i18next';
 import { auth, monitorApi, passkeyApi, userApi, telegramSessionId } from '../api/client';
@@ -559,6 +559,25 @@ export default function Login() {
         <section className="welcome-hero">
           <div className="welcome-copy"><p className="welcome-intro">{main.intro || 'Простой доступ к вашим услугам'}</p><h1>{main.title || 'Всё важное'}<br /><span>{main.accent_title || 'в одном кабинете.'}</span></h1><p className="welcome-description">{main.description || config.APP_DESCRIPTION || 'Личный кабинет, в котором всё уже готово: услуги, оплата, устройства и помощь.'}</p><div className="welcome-actions"><Button size="lg" onClick={() => { setMode(registerEnabled ? 'register' : 'login'); setAuthOpen(true); }}>{main.primary_button || (registerEnabled ? 'Начать сейчас' : 'Войти в кабинет')}</Button><Button size="lg" variant="default" onClick={() => { setMode('login'); setAuthOpen(true); }}>{main.login_button || 'У меня уже есть аккаунт'}</Button></div><p className="welcome-compatibility">{main.compatibility || 'iPhone · Android · Windows · macOS'}</p></div>
           <div className="welcome-hero-side"><WelcomeInfrastructure cards={main.hero_cards} onStart={() => { setMode(registerEnabled ? 'register' : 'login'); setAuthOpen(true); }} /></div>
+        </section>
+
+        <section className="crypto-showcase" aria-label="Безопасность и возможности платформы">
+          <div className="crypto-showcase__copy">
+            <span className="crypto-kicker"><IconShieldLock size={15} /> Защищённая инфраструктура</span>
+            <h2>Ваш цифровой доступ — под контролем.</h2>
+            <p>Единый кабинет для подписок, устройств и платежей с прозрачным статусом каждой операции.</p>
+            <div className="crypto-trust-row">
+              <span><IconFingerprint size={16} /> Passkey-ready</span>
+              <span><IconLock size={16} /> TLS 1.3</span>
+              <span><IconShieldLock size={16} /> Без хранения ключей</span>
+            </div>
+          </div>
+          <div className="crypto-wallet-card" aria-label="Предпросмотр защищённой операции">
+            <div className="crypto-wallet-card__top"><span className="crypto-wallet-card__brand"><span className="crypto-orb" /> vBios Wallet</span><span className="crypto-live"><i /> LIVE</span></div>
+            <div className="crypto-wallet-card__balance"><small>Доступный баланс</small><strong>₽ 2 450,00</strong><span>+12.8% за месяц</span></div>
+            <div className="crypto-chart" aria-hidden="true"><span /><span /><span /><span /><span /><span /><span /><span /></div>
+            <div className="crypto-wallet-card__chain"><span className="crypto-chain-dots"><i /><i /><i /></span><div><strong>Multi-chain access</strong><small>VPN · Wallet · Support</small></div><IconArrowRight size={17} /></div>
+          </div>
         </section>
 
         <div className="welcome-service-rail" aria-label="Как работает сервис">{(main.visual_steps || [{title:'Выберите подписку'},{title:'Подключите устройство'},{title:'Управляйте в кабинете'}]).map((item: {title: string}, index: number) => <span key={index}><i aria-hidden="true">✦</i>{item.title}</span>)}</div>
