@@ -44,7 +44,7 @@ type Data = Diagnostics & {
 };
 export function remnaPayload(
   body: unknown,
-): Data & { ok?: boolean; url?: string; order_id?: number; paid?: number; total?: number; balance?: number; topup_amount?: number } {
+): Data & { ok?: boolean; url?: string; order_id?: number; paid?: number; total?: number; balance?: number; topup_amount?: number; task_queued?: number } {
   let v: any = body;
   for (let i = 0; i < 5; i++) {
     if (Array.isArray(v)) v = v[0];
@@ -107,6 +107,7 @@ function SectionBody({
   const [topupAmount, setTopupAmount] = useState(0);
   const [purchaseError, setPurchaseError] = useState("");
   const [orderPaid, setOrderPaid] = useState(false);
+  const [taskQueued, setTaskQueued] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
@@ -151,6 +152,7 @@ function SectionBody({
       if (!r.ok || !r.order_id) throw new Error();
       setOrder(r.order_id);
       setOrderPaid(!!r.paid);
+      setTaskQueued(!!r.task_queued);
       setTopupAmount(Number(r.topup_amount || 0));
       setBuy(null);
     } catch (error) {
@@ -225,7 +227,9 @@ function SectionBody({
         {order && (
           <Alert color="teal">
             {orderPaid
-              ? "Оплата списана с баланса SHM. Расширение активируется после выполнения задания; обновите данные после завершения."
+              ? taskQueued
+                ? "Оплата списана с баланса SHM. Задание выдачи поставлено в очередь; после выполнения обновите данные."
+                : "Оплата списана с баланса SHM. Расширение активируется после выполнения задания; обновите данные после завершения."
               : `На балансе недостаточно средств. Заказ #${order} создан, но расширение пока не применено. Пополните баланс${topupAmount > 0 ? ` минимум на ${topupAmount.toLocaleString("ru-RU")} ₽` : ""}.`}
             {!orderPaid && <Group mt="sm">
               <Button component={Link} to={`/balance?topup=${topupAmount}&order=${order}`} variant="filled">Пополнить баланс</Button>
@@ -276,6 +280,11 @@ function SectionBody({
             </Paper>
           ))}
         </div>}
+        {data.addons?.length && data.unavailable && Object.entries(data.unavailable).length > 0 && (
+          <Alert color="gray" title="Часть расширений недоступна">
+            {Object.entries(data.unavailable).map(([key, reason]) => <Text size="sm" mt="xs" key={key}>{reason}</Text>)}
+          </Alert>
+        )}
         <ConfirmModal
           opened={!!buy}
           onClose={() => !busy && setBuy(null)}

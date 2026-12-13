@@ -335,6 +335,31 @@ sub api_purchase_addon {
             settings=>{remna_addon=>{target=>$row->{user_service_id},definition=>$definition,signature=>$signature}});
         die 'Order failed' unless $us;
         my $paid=$us->is_paid ? 1 : 0;
+        # A paid addon must always have a local fulfillment task. Normally
+        # UserService events create it, but installations often miss the
+        # CREATE/ACTIVATE rule or use a wrong category filter. In that case
+        # the order is paid yet Remnawave is never updated. Queue the same
+        # idempotent handler as a fallback when no task is already pending.
+        my $task_queued=0;
+        if ($paid) {
+            my $ledger=eval { $self->dbh->selectrow_hashref(
+                'SELECT applied FROM remnawave_addon_ledger WHERE order_id=? AND user_id=?',
+                undef,$us->id,$self->user_id) };
+            unless ($ledger && $ledger->{applied}) {
+                # Queue even when the normal event rule already created a
+                # task. The ledger makes duplicate delivery harmless and
+                # guarantees that a missing/misconfigured event cannot leave
+                # a paid order without an API update.
+                my $task=$us->make_custom_event(
+                    event=>'CREATE', name=>'CREATE',
+                    title=>'Выдача расширения Remnawave', prio=>10,
+                    transport=>'local', template_id=>'Remnawave_Addon_LOCAL',
+                    settings=>{category=>'remna_addon'},
+                );
+                die 'Unable to queue addon fulfillment' unless $task;
+                $task_queued=1;
+            }
+        }
         my $total=$us->withdraw ? 0+($us->withdraw->get_total || 0) : 0;
         my $account=$us->user;
         my $balance=0+($account->get_balance || 0);
@@ -342,7 +367,7 @@ sub api_purchase_addon {
         my $available_bonus=Core::Billing::calc_available_bonuses($us->service,$account->get_bonus || 0,$total);
         my $topup=$total-$balance-$credit-$available_bonus;
         $topup=0 if $topup<0 || $paid;
-        {ok=>1,order_id=>$us->id,paid=>$paid,total=>$total,balance=>$balance,topup_amount=>$topup};
+        {ok=>1,order_id=>$us->id,paid=>$paid,total=>$total,balance=>$balance,topup_amount=>$topup,task_queued=>$task_queued};
     };
     return $result if $result;
     my $error=$@ || '';
