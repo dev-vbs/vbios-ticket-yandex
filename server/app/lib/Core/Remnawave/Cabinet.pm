@@ -36,17 +36,13 @@ sub queue_addon_fulfillment {
     return undef unless $us->is_paid;
     my $settings=eval { $us->settings } || {};
     return undef unless ref($settings) eq 'HASH' && ref($settings->{remna_addon}) eq 'HASH';
-    my $owner_id=$us->user_id;
-    return undef unless defined($owner_id) && $owner_id =~ /^[1-9][0-9]*$/;
 
     my $ledger=eval { $self->dbh->selectrow_hashref(
         'SELECT applied FROM remnawave_addon_ledger WHERE order_id=? AND user_id=?',
-        undef,$order_id,$owner_id) };
+        undef,$order_id,$self->user_id) };
     return { already_applied=>1 } if $ledger && $ledger->{applied};
 
     my $task=$us->srv('spool')->create(
-        user_id=>$owner_id,
-        user_service_id=>$order_id,
         prio=>10,
         event=>{
             name=>'CREATE',
@@ -58,20 +54,6 @@ sub queue_addon_fulfillment {
     );
     return undef unless $task;
     return { queued=>1, task_id=>$task->{id} };
-}
-
-sub _with_addon_lock {
-    my ($self,$target_id,$callback)=@_;
-    my $lock='remna-addon-'.substr(sha256_hex(join(':',$self->_cfg->{url},$target_id)),0,48);
-    my ($locked)=$self->dbh->selectrow_array('SELECT GET_LOCK(?, 5)',undef,$lock);
-    die 'Addon target is busy; retry shortly' unless $locked;
-    my $result=eval { $callback->() };
-    my $error=$@;
-    my $released=eval { my ($ok)=$self->dbh->selectrow_array('SELECT RELEASE_LOCK(?)',undef,$lock); $ok };
-    my $release_error=$@;
-    die $error if $error;
-    die 'Unable to release addon target lock: '.($release_error || 'lock not owned') unless $released;
-    return $result;
 }
 
 sub _cabinet_user {
@@ -400,40 +382,15 @@ sub api_purchase_addon {
         my $field=$def->{type} eq 'devices' ? 'hwidDeviceLimit' : 'trafficLimitBytes';
         die 'Already unlimited' unless ref($u) eq 'HASH' && $u->{$field};
         die 'Addon limit too large' if $u->{$field}+$units->{amount}>9007199254740991;
-        # Serialize purchase and fulfillment on the same target lock. This
-        # prevents charging a second order that would immediately be blocked
-        # behind an unresolved absolute-limit update.
-        my $us=$self->_with_addon_lock($row->{user_service_id},sub {
-            my ($pending)=$self->dbh->selectrow_array(
-                'SELECT order_id FROM remnawave_addon_ledger WHERE user_id=? AND target_id=? AND applied=0 LIMIT 1',
-                undef,$self->user_id,$row->{user_service_id});
-            # A paid order can be waiting in spool before its first ledger row
-            # is created. Detect that gap too, or a second purchase can race
-            # ahead of the first fulfillment task.
-            my ($queued_order)=$self->dbh->selectrow_array(q{
-                SELECT us.user_service_id
-                FROM user_services us
-                JOIN withdraw_history wd ON wd.withdraw_id=us.withdraw_id AND wd.withdraw_date IS NOT NULL
-                LEFT JOIN remnawave_addon_ledger l
-                  ON l.order_id=us.user_service_id AND l.user_id=us.user_id
-                WHERE us.user_id=?
-                  AND JSON_UNQUOTE(JSON_EXTRACT(us.settings, '$.remna_addon.target'))=?
-                  AND (l.order_id IS NULL OR l.applied=0)
-                LIMIT 1
-            },undef,$self->user_id,$row->{user_service_id});
-            $pending ||= $queued_order;
-            die "An earlier paid addon order ($pending) is still pending; retry that task before ordering another" if $pending;
-            my $count=$self->cache->increment('remna-addon-orders-'.$self->user_id,600);
-            die 'Too many orders' unless defined($count) && $count<=5;
-            my ($schema_ready)=$self->dbh->selectrow_array('SELECT COUNT(*) FROM remnawave_addon_ledger WHERE order_id=0');
-            die 'Install addon ledger schema first' unless defined $schema_ready;
-            my $definition=encode_json({%$def,%$units});
-            my $signature=$self->_addon_signature($self->user_id,$row->{user_service_id},$def->{service_id},$definition);
-            my $order=get_service('USObject')->create(service_id=>$def->{service_id},qnt=>$units->{quantity},auto_bill=>1,check_allow_to_order=>1,
-                settings=>{remna_addon=>{target=>$row->{user_service_id},definition=>$definition,signature=>$signature}});
-            die 'Order failed' unless $order;
-            return $order;
-        });
+        my $count=$self->cache->increment('remna-addon-orders-'.$self->user_id,600);
+        die 'Too many orders' unless defined($count) && $count<=5;
+        my ($schema_ready)=$self->dbh->selectrow_array('SELECT COUNT(*) FROM remnawave_addon_ledger WHERE order_id=0');
+        die 'Install addon ledger schema first' unless defined $schema_ready;
+        my $definition=encode_json({%$def,%$units});
+        my $signature=$self->_addon_signature($self->user_id,$row->{user_service_id},$def->{service_id},$definition);
+        my $us=get_service('USObject')->create(service_id=>$def->{service_id},qnt=>$units->{quantity},auto_bill=>1,check_allow_to_order=>1,
+            settings=>{remna_addon=>{target=>$row->{user_service_id},definition=>$definition,signature=>$signature}});
+        die 'Order failed' unless $us;
         my $paid=$us->is_paid ? 1 : 0;
         my $total=$us->withdraw ? 0+($us->withdraw->get_total || 0) : 0;
         my $account=$us->user;
@@ -446,8 +403,7 @@ sub api_purchase_addon {
     };
     return $result if $result;
     my $error=$@ || '';
-    my $message=$error =~ /earlier paid addon order.*still pending/i ? 'Предыдущее дополнение ещё не применено. Повторите его задание в очереди SHM; новый заказ не создан и средства не списаны.'
-        : $error =~ /signing key/ ? 'Администратору: настройте addon_signing_key (openssl rand -hex 32).'
+    my $message=$error =~ /signing key/ ? 'Администратору: настройте addon_signing_key (openssl rand -hex 32).'
         : $error =~ /overlaps server choices/ ? 'Локация уже входит в бесплатный выбор серверов. Исправьте настройки расширения.'
         : $error =~ /ledger|schema/ ? 'Администратору: установите SQL-схему remnawave-addons.sql в базе SHM.'
         : $error =~ /Already unlimited/ ? 'Услуга уже безлимитная: это расширение не требуется.'

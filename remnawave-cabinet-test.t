@@ -3,7 +3,7 @@ use warnings;
 use Test::More;
 use JSON::PP;
 use lib 'server/app/lib';
-our (%services,$paid,%rows,@requests,$fail_patch,$fail_settings_save,$lock_available,$configured_addons,$server_choices,%ledger,$last_patch,$addon_task_queued,$queued_task,$addon_create_calls,$pending_unledgered_order);
+our (%services,$paid,%rows,@requests,$fail_patch,$fail_settings_save,$lock_available,$configured_addons,$server_choices,%ledger,$last_patch,$addon_task_queued,$queued_task);
 BEGIN {
     package Core::System::ServiceManager;
     use Exporter 'import';
@@ -33,10 +33,9 @@ use Core::Remnawave::Cabinet;
     package FakeOrder;
     sub is_paid { $main::paid }
     sub id { 88 }
-    sub user_id { 7 }
     sub srv { return $main::services{$_[1]} }
     sub settings { {remna_addon=>{target=>10,definition=>'{}',signature=>'test'}} }
-    sub create { my ($self,%args)=@_; ++$main::addon_create_calls; $self->{created}=\%args; $self }
+    sub create { my ($self,%args)=@_; $self->{created}=\%args; $self }
     sub withdraw { bless {},'FakeWithdraw' }
     sub user { bless {},'FakeBillingUser' }
     sub service { bless {},'FakeAddonService' }
@@ -79,10 +78,9 @@ use Core::Remnawave::Cabinet;
         if ($sql =~ /GET_LOCK/) { die 'MySQL lock name too long' if length($a[0])>64; return $main::lock_available; }
         if ($sql =~ /SELECT order_id FROM remnawave_addon_ledger/) {
             my ($uid,$target,$order)=@a;
-            my ($pending)=grep { $_->{user_id}==$uid && $_->{target_id}==$target && (!defined($order) || $_->{order_id}!=$order) && !$_->{applied} } values %main::ledger;
+            my ($pending)=grep { $_->{user_id}==$uid && $_->{target_id}==$target && $_->{order_id}!=$order && !$_->{applied} } values %main::ledger;
             return $pending ? $pending->{order_id} : undef;
         }
-        return $main::pending_unledgered_order if $sql =~ /JSON_UNQUOTE\(JSON_EXTRACT\(us\.settings/;
         return 1;
     }
     sub selectrow_hashref { $main::ledger{$_[3]} }
@@ -394,17 +392,6 @@ is(scalar @{$r->{addons}},0,'addons are hidden until the durable ledger exists')
 ok(!defined $client->api_purchase_addon(user_service_id=>10,addon=>'devices'),'missing ledger prevents creation of charged order');
 $client->{db}{missing}=0;
 $addon_task_queued=0;
-$ledger{77}={user_id=>7,target_id=>10,order_id=>77,applied=>0};
-my $orders_before=$addon_create_calls || 0;
-$r=$client->api_purchase_addon(user_service_id=>10,addon=>'devices');
-ok(!defined $r,'new addon purchase is rejected while a paid addon is unresolved');
-is($addon_create_calls || 0,$orders_before,'pending addon check happens before SHM creates or charges another order');
-delete $ledger{77};
-$pending_unledgered_order=76;
-$r=$client->api_purchase_addon(user_service_id=>10,addon=>'devices');
-ok(!defined $r,'paid addon waiting in spool blocks a second purchase before ledger creation');
-is($addon_create_calls || 0,$orders_before,'spooled paid order is detected before SHM charges again');
-$pending_unledgered_order=undef;
 $r=$client->api_purchase_addon(user_service_id=>10,addon=>'devices');
 is($r->{order_id},88,'valid expansion creates SHM order');
 is($r->{paid},1,'SHM paid state returned separately from application state');
@@ -413,8 +400,6 @@ my $queued=$client->queue_addon_fulfillment(order_id=>88);
 ok($queued->{queued},'paid billing lifecycle queues native fulfillment task');
 is($queued_task->{event}{method},'task_fulfill_addon','paid expansion queues native server handler');
 is($queued_task->{event}{kind},'Remnawave','native task dispatches to Remnawave module');
-is($queued_task->{user_id},7,'native task is explicitly scoped to the order owner');
-is($queued_task->{user_service_id},88,'native task is linked to the exact SHM order');
 ok(!exists $queued_task->{settings}{template_id},'fulfillment does not depend on a manually installed template');
 $paid=0;
 ok(!$client->queue_addon_fulfillment(order_id=>88),'unpaid addon order is not queued');

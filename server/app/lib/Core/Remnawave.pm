@@ -173,7 +173,7 @@ sub _owned_or_error {
     my $uid=$self->user_id;
     my $row=$self->_owned($uid,int($usi));
     if ($row && ($row->{status} || '') ne 'REMOVED') { $self->_configure_service($row); return $row; }
-    die "Service not found or not owned (user_service_id=$usi, user_id=$uid)";
+    die 'Service not found';
 }
 sub _remna_id {
     my ($self,$row)=@_;
