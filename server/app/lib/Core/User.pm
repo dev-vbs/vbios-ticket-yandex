@@ -14,6 +14,8 @@ use Core::Utils qw(
     add_period
     round
     pluck
+    random_string
+    sha256_hex
 );
 use Core::User::Captcha qw(
     gen_captcha
@@ -1021,6 +1023,152 @@ sub get_phone {
 }
 
 *phone = \&get_phone;
+
+# Sends a phone verification code through an enabled HTTP server configured in
+# SHM. The SMS gateway contract is intentionally small and documented in
+# docs/telegram-bot-sms-phone-setup.md.
+sub phone_verification_send {
+    my $self = shift;
+    my $phone = shift // '';
+    my $server_name = shift || 'SMS хостинг';
+
+    $phone =~ s/\D+//g;
+    return { ok => 0, reason => 'invalid_phone' }
+        unless $phone =~ /^7\d{10}$/;
+
+    my $existing = $self->logins->id( $phone, ['phone'] );
+    return { ok => 0, reason => 'phone_in_use' }
+        if $existing && $existing->get_user_id != $self->id;
+    return { ok => 0, reason => 'phone_already_verified' }
+        if $existing && $existing->get_user_id == $self->id;
+
+    my $cache = $self->cache;
+    my $rate_key = 'vbios:phone:send:' . $self->id;
+    my $send_count = $cache->increment( $rate_key, 60 );
+    return { ok => 0, reason => 'rate_limited' }
+        unless defined $send_count && $send_count == 1;
+    my $hourly_key = 'vbios:phone:send-hour:' . $self->id;
+    my $hourly_count = $cache->increment( $hourly_key, 3600 );
+    return { ok => 0, reason => 'rate_limited' }
+        unless defined $hourly_count && $hourly_count <= 5;
+    my $phone_rate_key = 'vbios:phone:send-phone:' . sha256_hex($phone);
+    my $phone_count = $cache->increment( $phone_rate_key, 3600 );
+    return { ok => 0, reason => 'rate_limited' }
+        unless defined $phone_count && $phone_count <= 3;
+
+    my $server_service = $self->srv('server');
+    my @servers = $server_service->list_by_transport('http');
+    my ($sms_server) = grep {
+        my $name = $_->{name} // '';
+        lc($name) eq lc($server_name)
+    } @servers;
+    unless ($sms_server) {
+        return { ok => 0, reason => 'server_not_found' };
+    }
+
+    my $host = $sms_server->{host} // '';
+    unless ($host =~ m{^https?://[^\s]+$}i) {
+        return { ok => 0, reason => 'invalid_server_host' };
+    }
+
+    # Generate all six digits from the CSPRNG rather than rand().
+    my $code = join '', map { int(random_string(1, [0 .. 9])) } 1 .. 6;
+    my $text = "Код подтверждения vBios: $code. Никому не сообщайте его.";
+    my $pending_key = 'vbios:phone:pending:' . $self->id;
+    my $saved = $cache->set_json(
+        $pending_key,
+        { phone => $phone, code => $code },
+        600,
+    );
+    unless ($saved) {
+        return { ok => 0, reason => 'temporary_failure' };
+    }
+
+    my $settings = $sms_server->{settings} || {};
+    my $response = eval {
+        $self->srv('Transport::Http')->post(
+            $host,
+            content => {
+                action => 'send_verification_code',
+                phone => $phone,
+                code => $code,
+                text => $text,
+                message => $text,
+                user_id => $self->id,
+            },
+            (ref $settings->{headers} eq 'HASH' ? (headers => $settings->{headers}) : ()),
+            timeout => 8,
+            full_response => 1,
+            sensitive => 1,
+        );
+    };
+    unless (ref $response eq 'HASH'
+        && ($response->{http_code} || 0) >= 200
+        && ($response->{http_code} || 0) < 300) {
+        $cache->delete($pending_key);
+        return { ok => 0, reason => 'sms_delivery_failed' };
+    }
+
+    my $body = $response->{body};
+    if (ref $body eq 'HASH'
+        && (exists $body->{ok} && !$body->{ok}
+            || exists $body->{success} && !$body->{success})) {
+        $cache->delete($pending_key);
+        return { ok => 0, reason => 'sms_delivery_failed' };
+    }
+    return { ok => 1 };
+}
+
+sub phone_verification_check {
+    my $self = shift;
+    my $code = shift // '';
+    $code =~ s/\s+//g;
+    return { ok => 0, reason => 'invalid_code' } unless $code =~ /^\d{6}$/;
+
+    my $cache = $self->cache;
+    my $key = 'vbios:phone:pending:' . $self->id;
+    my $pending = $cache->get_json($key);
+    return { ok => 0, reason => 'expired' }
+        unless ref $pending eq 'HASH' && $pending->{phone} && $pending->{code};
+
+    my $attempts = $cache->increment($key . ':attempts', 600);
+    unless (defined $attempts && $attempts <= 5) {
+        $cache->delete($key);
+        $cache->delete($key . ':attempts');
+        return { ok => 0, reason => 'too_many_attempts' };
+    }
+    unless ($code eq $pending->{code}) {
+        return { ok => 0, reason => 'invalid_code' };
+    }
+
+    my $existing = $self->logins->id($pending->{phone}, ['phone']);
+    if ($existing && $existing->get_user_id != $self->id) {
+        $cache->delete($key);
+        $cache->delete($key . ':attempts');
+        return { ok => 0, reason => 'phone_in_use' };
+    }
+    unless ($existing) {
+        my $created = $self->logins->add(
+            login => $pending->{phone},
+            type => 'phone',
+        );
+        unless ($created) {
+            return { ok => 0, reason => 'save_failed' };
+        }
+    }
+
+    $cache->delete($key);
+    $cache->delete($key . ':attempts');
+    return { ok => 1, phone => $pending->{phone} };
+}
+
+sub phone_verification_cancel {
+    my $self = shift;
+    my $cache = $self->cache;
+    $cache->delete('vbios:phone:pending:' . $self->id);
+    $cache->delete('vbios:phone:pending:' . $self->id . ':attempts');
+    return 1;
+}
 
 sub referrals {
     my $self = shift;

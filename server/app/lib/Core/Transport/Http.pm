@@ -179,6 +179,7 @@ sub http {
         binary => 0,
         @_,
     );
+    my $sensitive = delete $args{sensitive};
 
     $args{content_type} ||= 'application/json; charset=utf-8';
 
@@ -216,7 +217,19 @@ sub http {
 
     $self->{response} = $response;
 
-    logger->dump( $response->request );
+    unless ($sensitive) {
+        # Never write common credential or contact fields to the application
+        # log. Sensitive integrations can suppress request logging entirely.
+        my $log_request = $response->request->clone;
+        if ( my $body = $log_request->content ) {
+            $body =~ s/("(?:code|phone|password|token|text|message)"\s*:\s*)"[^"]*"/$1"[REDACTED]"/gi;
+            $log_request->content($body);
+        }
+        for my $header (qw(Authorization Cookie X-Api-Key)) {
+            $log_request->header($header => '[REDACTED]') if $log_request->header($header);
+        }
+        logger->dump( $log_request );
+    }
 
     # Декодирование UTF-8 для текстового контента
     if (!$args{binary}) {

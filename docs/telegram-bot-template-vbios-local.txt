@@ -112,7 +112,7 @@ vBios предоставляет доступ к цифровым VPN-услуг
   {{ STOP }}
 {{ END }}
 
-{{# Обязательное подтверждение почты после регистрации и соглашения. #}}
+{{# Предложение указать email необязательно; почта потребуется только для функций восстановления кабинета. #}}
 {{ BLOCK cabinet_email_verification }}
   {{ email_key = 'vbios:recovery-email:' _ user.id }}
   {{ pending_email = cache.get(email_key) || '' }}
@@ -123,6 +123,20 @@ vBios предоставляет доступ к цифровым VPN-услуг
   {{ IF callback_query.id }}
     {{ tg_api(answerCallbackQuery = { callback_query_id = callback_query.id }) }}
 
+  {{ END }}
+
+  {{ IF email_action == '/email:cancel' && user.settings.email_return_cmd }}
+    {{ saved = user.set_settings({ 'email_return_cmd' => '', 'state' => '' }) }}
+    { "shmRedirectCallback": { "callback_data": "/start" } }
+    {{ STOP }}
+  {{ END }}
+
+  {{ IF email_action == '/email:skip' && !user.settings.email_return_cmd }}
+    {{ cleared_email = cache.delete(email_key) }}
+    {{ cleared_attempts = cache.delete(email_key _ ':verify') }}
+    {{ saved = user.set_settings({ 'email_onboarding_skipped' => 1, 'state' => '' }) }}
+    { "shmRedirectCallback": { "callback_data": "/start" } }
+    {{ STOP }}
   {{ END }}
 
   {{ IF email_action == '/email:change' }}
@@ -137,6 +151,13 @@ vBios предоставляет доступ к цифровым VPN-услуг
       {{ verified_email = user.verify_email('email', pending_email, 'code', onboarding_input) }}
       {{ IF verified_email.msg == 'Email verified successfully' }}
         {{ cleared_email = cache.delete(email_key) }}
+        {{ return_cmd = user.settings.email_return_cmd || '' }}
+        {{ IF return_cmd == '/forgot_password' }}
+          {{ saved = user.set_settings({ 'email_onboarding_skipped' => 0, 'email_return_cmd' => '' }) }}
+          { "shmRedirectCallback": { "callback_data": "/forgot_password" } }
+          {{ STOP }}
+        {{ END }}
+        {{ saved = user.set_settings({ 'email_onboarding_skipped' => 0, 'email_return_cmd' => '' }) }}
         {{ verified_buttons = [] }}
         {{ IF config.cli.url }}{{ verified_buttons.push([{ text = '🌐 Открыть личный кабинет', url = config.cli.url }]) }}{{ END }}
         {{ verified_buttons.push([{ text = '✉️ Получить пароль по email', callback_data = '/email:cabinet' }]) }}
@@ -174,8 +195,13 @@ vBios предоставляет доступ к цифровым VPN-услуг
   {{ IF pending_email }}
     {{ email_buttons.push([{ text = 'Отправить код ещё раз', callback_data = '/email:resend' }, { text = 'Изменить email', callback_data = '/email:change' }]) }}
   {{ END }}
+  {{ IF user.settings.email_return_cmd }}
+    {{ email_buttons.push([{ text = '❌ Отмена', callback_data = '/email:cancel' }]) }}
+  {{ ELSE }}
+    {{ email_buttons.push([{ text = '⏭ Продолжить без почты', callback_data = '/email:skip' }]) }}
+  {{ END }}
   {{ email_buttons.push([{ text = '🏠 Главное меню', callback_data = '/start' }]) }}
-  {{ email_prompt = pending_email ? 'Введите шестизначный код из письма.' : 'У vBios есть личный кабинет: там можно управлять подпиской и оплатой. Введите email, чтобы открыть доступ и настроить восстановление пароля.' }}
+  {{ email_prompt = pending_email ? 'Введите шестизначный код из письма.' : (user.settings.email_return_cmd ? 'Чтобы получить пароль от кабинета, подтвердите email. Если почту добавить не получится, обратитесь в поддержку.' : 'Добавьте email, чтобы настроить восстановление доступа к кабинету. Можно указать его сейчас или продолжить без почты.') }}
   {{ email_text = BLOCK }}
 ✉️ Подтвердите почту
 
@@ -187,7 +213,7 @@ vBios предоставляет доступ к цифровым VPN-услуг
   {{ STOP }}
 {{ END }}
 
-{{ IF user.id && cmd != 'USER_NOT_FOUND' && cmd != '/register' && message.chat.type == 'private' && (callback_query.id || message.from.id) && !user.email }}
+{{ IF user.id && cmd != 'USER_NOT_FOUND' && cmd != '/register' && message.chat.type == 'private' && (callback_query.id || message.from.id) && !user.email && (user.settings.email_onboarding_skipped != 1 || user.settings.email_return_cmd || cmd == '/email:start' || callback_query.data == '/email:start' || cmd == '/email:cancel' || callback_query.data == '/email:cancel' || cmd == '/email:skip' || callback_query.data == '/email:skip') && cmd != '/forgot_password' && callback_query.data != '/forgot_password' }}
   {{ PROCESS cabinet_email_verification }}
 {{ END }}
 
@@ -469,6 +495,10 @@ vBios предоставляет доступ к цифровым VPN-услуг
 {{# Тикеты SHM: весь блок вставьте перед существующим SWITCH cmd. #}}
 {{ IF (cmd == '/menu' || cmd == '/start') && (user.settings.state == 'ticket_subject' || user.settings.state == 'ticket_message' || user.settings.state == 'ticket_reply') }}
 {{ saved = user.set_settings({ 'state' => '', 'ticketDraftSubject' => '', 'ticketDraftId' => '', 'ticketDraftServiceId' => '' }) }}
+{{ END }}
+{{ IF (cmd == '/menu' || cmd == '/start') && (user.settings.state == 'awaiting_phone' || user.settings.state == 'awaiting_phone_code') }}
+  {{ phone_cancelled = user.phone_verification_cancel }}
+  {{ saved = user.set_settings({ 'state' => '' }) }}
 {{ END }}
 {{ IF !callback_query.id && cmd != '/menu' && cmd != '/start' && (user.settings.state == 'ticket_subject' || user.settings.state == 'ticket_message' || user.settings.state == 'ticket_reply') }}
   {{ input = message.text || '' }}
@@ -763,7 +793,9 @@ vBios предоставляет доступ к цифровым VPN-услуг
 
 {{# Универсальные команды навигации и отмены. #}}
 {{ CASE ['/cancel', '/back'] }}
+{{ IF callback_query.id }}{{ tg_api(answerCallbackQuery = { callback_query_id = callback_query.id }) }}{{ END }}
 {{ ret = user.set_settings({'state' => '', 'ticketDraftSubject' => '', 'ticketDraftId' => '', 'ticketDraftServiceId' => ''}) }}
+{{ phone_cancelled = user.phone_verification_cancel }}
 {{ tg_api(sendMessage = { text = '↩️ Действие отменено. Выберите раздел в меню.', reply_markup = { inline_keyboard = [[{ text = '🏠 Главное меню', callback_data = '/start' }], [{ text = '🌐 Мои VPN', callback_data = '/list' }, { text = '👤 Профиль', callback_data = '/profile' }]] } }) }}
 {{ STOP }}
 
@@ -809,6 +841,7 @@ vBios предоставляет доступ к цифровым VPN-услуг
 {{ # Конец profile с переданными переменными }}
 
 {{ CASE '/forgot_password' }}
+{{ IF callback_query.id }}{{ tg_api(answerCallbackQuery = { callback_query_id = callback_query.id }) }}{{ END }}
 {{ IF message.chat.type != 'private' }}
   {{ tg_api(sendMessage = { text = 'Откройте личный чат с ботом, чтобы получить пароль от кабинета.' }) }}
   {{ STOP }}
@@ -816,6 +849,7 @@ vBios предоставляет доступ к цифровым VPN-услуг
 
 {{ verified_cabinet_email = user.email }}
 {{ IF !verified_cabinet_email }}
+  {{ saved = user.set_settings({ 'email_return_cmd' => '/forgot_password' }) }}
   {{ PROCESS cabinet_email_verification }}
   {{ STOP }}
 {{ END }}
@@ -875,6 +909,11 @@ vBios предоставляет доступ к цифровым VPN-услуг
 {{ # Конец manage_services с переданными переменными }}
 
 {{ CASE '/set_phone' }}
+{{ IF callback_query.id }}{{ tg_api(answerCallbackQuery = { callback_query_id = callback_query.id }) }}{{ END }}
+{{ IF message.chat.type != 'private' }}
+  {{ tg_api(sendMessage = { text = 'Подтвердить номер телефона можно только в личном чате с ботом.' }) }}
+  {{ STOP }}
+{{ END }}
 {{
     ret = user.set_settings({'state' => 'awaiting_phone'});
 }}
@@ -910,12 +949,11 @@ vBios предоставляет доступ к цифровым VPN-услуг
 {{ CASE '/show_phone_instructions' }}
 
 {{ TEXT = BLOCK }}
-📱 <b>Информация о работе SMS-сервиса</b>
+📱 <b>Подтверждение телефона</b>
 
-Отправьте сообщение с номера: <code>{{ user.phone }}</code>
-на номер: <b>+7-995-079-0-079</b>
+{{ IF user.phone }}Подтверждённый номер: <code>{{ user.phone FILTER html }}</code>{{ ELSE }}Номер пока не подтверждён.{{ END }}
 
-<b>Список команд:</b>
+Для привязки номера бот отправит одноразовый код через настроенный SMS-сервер. Сам номер сохранится в аккаунте только после правильного ввода кода.
 {{ END }}
 
 {{ buttons = [] }}
@@ -7544,6 +7582,64 @@ ID: <code>{{ amountTarget.user_id }}</code>
 
 {{# ── Ожидание ввода: поиск, промокоды, рассылка и квитанции ── #}}
 {{ CASE DEFAULT }}
+
+{{ IF user.settings.state == 'awaiting_phone' }}
+  {{ phone_input = message.text || '' }}
+  {{ IF phone_input.trim.match('^/(cancel|menu|start)$') }}
+    {{ phone_cancelled = user.phone_verification_cancel }}
+    {{ saved = user.set_settings({ 'state' => '' }) }}
+    {{ tg_api(sendMessage = { text = 'Ввод номера отменён.', reply_markup = { inline_keyboard = [[{ text = '🏠 Главное меню', callback_data = '/start' }], [{ text = '👤 Профиль', callback_data = '/profile' }]] } }) }}
+  {{ ELSIF !phone_input.trim.match('^[+]?[0-9() .-]{10,24}$') }}
+    {{ tg_api(sendMessage = { text = 'Неверный формат. Введите российский номер в формате 7XXXXXXXXXX, например 79998887766. Для отмены отправьте /cancel.' }) }}
+  {{ ELSE }}
+    {{ sms_server_name = config.bot.smsServerName || 'SMS хостинг' }}
+    {{ phone_result = user.phone_verification_send(phone_input, sms_server_name) }}
+    {{ IF phone_result.ok }}
+      {{ saved = user.set_settings({ 'state' => 'awaiting_phone_code' }) }}
+      {{ tg_api(sendMessage = { text = '📨 Код подтверждения отправлен. Введите шестизначный код из SMS. Код действует 10 минут.', reply_markup = { inline_keyboard = [[{ text = '❌ Отмена', callback_data = '/cancel' }]] } }) }}
+    {{ ELSIF phone_result.reason == 'invalid_phone' }}
+      {{ tg_api(sendMessage = { text = 'Введите номер в формате 7XXXXXXXXXX, например 79998887766.' }) }}
+    {{ ELSIF phone_result.reason == 'phone_in_use' }}
+      {{ tg_api(sendMessage = { text = 'Этот номер уже привязан к другому аккаунту. Используйте другой номер или обратитесь в поддержку.' }) }}
+    {{ ELSIF phone_result.reason == 'phone_already_verified' }}
+      {{ saved = user.set_settings({ 'state' => '' }) }}
+      {{ tg_api(sendMessage = { text = '✅ Этот номер уже подтверждён в вашем аккаунте.', reply_markup = { inline_keyboard = [[{ text = '👤 Профиль', callback_data = '/profile' }], [{ text = '🏠 Главное меню', callback_data = '/start' }]] } }) }}
+    {{ ELSIF phone_result.reason == 'rate_limited' }}
+      {{ tg_api(sendMessage = { text = '⏳ Повторные SMS ограничены. Попробуйте позже.' }) }}
+    {{ ELSIF phone_result.reason == 'server_not_found' || phone_result.reason == 'invalid_server_host' }}
+      {{ tg_api(sendMessage = { text = 'SMS-подтверждение временно не настроено. Проверьте активный HTTP-сервер в SHM и его имя.' }) }}
+    {{ ELSE }}
+      {{ tg_api(sendMessage = { text = 'Не удалось отправить SMS. Проверьте доступность SMS-сервера и попробуйте позже.' }) }}
+    {{ END }}
+  {{ END }}
+  {{ STOP }}
+
+{{ ELSIF user.settings.state == 'awaiting_phone_code' }}
+  {{ phone_code = (message.text || '').trim }}
+  {{ IF phone_code.match('^/(cancel|menu|start)$') }}
+    {{ phone_cancelled = user.phone_verification_cancel }}
+    {{ saved = user.set_settings({ 'state' => '' }) }}
+    {{ tg_api(sendMessage = { text = 'Подтверждение отменено. Номер телефона не сохранён.', reply_markup = { inline_keyboard = [[{ text = '📱 Ввести номер заново', callback_data = '/set_phone' }], [{ text = '🏠 Главное меню', callback_data = '/start' }]] } }) }}
+  {{ ELSE }}
+    {{ phone_result = user.phone_verification_check(phone_code) }}
+    {{ IF phone_result.ok }}
+      {{ saved = user.set_settings({ 'state' => '' }) }}
+      {{ tg_api(sendMessage = { text = '✅ Номер телефона подтверждён и сохранён в профиле.', reply_markup = { inline_keyboard = [[{ text = '👤 Открыть профиль', callback_data = '/profile' }], [{ text = '🏠 Главное меню', callback_data = '/start' }]] } }) }}
+    {{ ELSIF phone_result.reason == 'invalid_code' }}
+      {{ tg_api(sendMessage = { text = 'Код неверный. Проверьте SMS и отправьте шестизначный код ещё раз.' }) }}
+    {{ ELSIF phone_result.reason == 'too_many_attempts' }}
+      {{ saved = user.set_settings({ 'state' => '' }) }}
+      {{ tg_api(sendMessage = { text = 'Превышено число попыток. Запросите новый код и повторите подтверждение.', reply_markup = { inline_keyboard = [[{ text = '📱 Запросить новый код', callback_data = '/set_phone' }]] } }) }}
+    {{ ELSIF phone_result.reason == 'phone_in_use' }}
+      {{ saved = user.set_settings({ 'state' => '' }) }}
+      {{ tg_api(sendMessage = { text = 'Этот номер уже привязан к другому аккаунту. Обратитесь в поддержку, если считаете это ошибкой.' }) }}
+    {{ ELSE }}
+      {{ saved = user.set_settings({ 'state' => '' }) }}
+      {{ tg_api(sendMessage = { text = 'Срок действия кода истёк. Запросите подтверждение номера заново.', reply_markup = { inline_keyboard = [[{ text = '📱 Ввести номер заново', callback_data = '/set_phone' }]] } }) }}
+    {{ END }}
+  {{ END }}
+  {{ STOP }}
+{{ END }}
 
 {{ IF user.settings.state == 'awaiting_payment_amount' }}
   {{ paymentState = user.set_settings({'state' => ''}) }}
