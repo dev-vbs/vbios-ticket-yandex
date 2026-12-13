@@ -36,6 +36,7 @@ import {
   IconHeadset,
   IconHistory,
   IconLock,
+  IconShieldCheck,
 } from '@tabler/icons-react';
 import { ticketApi, userApi, type TicketItem, type TicketMedia } from '../api/client';
 import { DEFAULT_AVATAR_URL, useStore } from '../store/useStore';
@@ -1053,27 +1054,28 @@ export default function Tickets() {
         opened={createOpen}
         onClose={() => { if (!creating) setCreateOpen(false); }}
         closeOnClickOutside={!creating} closeOnEscape={!creating} withCloseButton={!creating}
-        title={<Group gap="sm" wrap="nowrap"><ThemeIcon size="lg" radius="md" variant="light"><IconMessageCircle size={20} /></ThemeIcon><Text component="span" fw={700}>{t('tickets.createTicket')}</Text></Group>}
-        classNames={{ content: 'ticket-create', header: 'ticket-create__header' }}
+        title={<Group className="ticket-create-heading" gap="sm" wrap="nowrap"><ThemeIcon className="ticket-create-heading__icon" size={40} radius="13"><IconMessageCircle size={20} /></ThemeIcon><div><Text component="span" fw={700}>{t('tickets.createTicket')}</Text><Text className="ticket-create-heading__caption" size="xs">vBios Access · поддержка</Text></div></Group>}
+        classNames={{ content: 'ticket-create', header: 'ticket-create__header', overlay: 'ticket-create__overlay' }}
         radius="lg"
         fullScreen={!!isMobile}
-        size="md"
+        size={720}
       >
         <Stack gap="md">
           <div className="ticket-create-hero">
-            <div className="ticket-create-hero__icon"><IconHeadset size={22} /></div>
+            <div className="ticket-create-hero__icon"><IconHeadset size={22} stroke={1.8} /></div>
             <div>
-              <Text className="ticket-create-hero__title">Поможем разобраться</Text>
-              <Text size="sm" c="dimmed">Опишите вопрос и приложите скриншот, если он поможет разобраться.</Text>
+              <Text className="ticket-create-hero__title">Расскажите, что случилось</Text>
+              <Text size="sm" c="dimmed">Опишите вопрос — ответ появится в истории обращений.</Text>
             </div>
+            <div className="ticket-create-hero__secure"><span /><span>Защищённый чат</span></div>
           </div>
-          <div className="ticket-create-steps" aria-label="Как работает обращение">
-            <span><b>01</b> Опишите вопрос</span>
-            <span><b>02</b> Получите ответ ИИ</span>
-            <span><b>03</b> Подключите оператора</span>
+          <div className="ticket-create-steps" aria-label="Этапы обработки обращения">
+            <span><b>01</b><span>Вы описываете вопрос</span></span>
+            <span><b>02</b><span>{aiAvailable ? 'ИИ-помощник отвечает первым' : 'Команда поддержки отвечает вам'}</span></span>
+            <span><b>03</b><span>При необходимости подключится оператор</span></span>
           </div>
-          {(creating || sending) && <Progress value={uploadProgress} aria-label="Передача вложения" />}
-          <Text className="ticket-create-note" size="xs" c="dimmed">{aiAvailable ? 'Сначала вам ответит ИИ-помощник. Кнопка «Связаться с оператором» доступна внутри обращения.' : 'Ваше обращение получит сотрудник поддержки.'}</Text>
+          {creating && newFiles.length > 0 && <Progress value={uploadProgress} aria-label="Передача вложения" />}
+          <Text className="ticket-create-note" size="xs" c="dimmed">{aiAvailable ? 'ИИ-помощник подключится автоматически. Если потребуется человек, его можно позвать прямо в диалоге.' : 'Ваше сообщение увидит сотрудник поддержки.'}</Text>
           <div className="ticket-create-layout">
           <Stack gap="md" className="ticket-create-fields">
           <TextInput
@@ -1087,6 +1089,8 @@ export default function Tickets() {
           <div className="ticket-create__options">
           <Select
             label={t('tickets.ticketTypeLabel')}
+            placeholder="Выберите тему обращения"
+            classNames={{ dropdown: 'ticket-create-select__dropdown', option: 'ticket-create-select__option' }}
             value={newType}
             onChange={(value) => {
               const type = value || 'other';
@@ -1102,8 +1106,9 @@ export default function Tickets() {
             ]}
           />
 
-          <details className="ticket-priority"><summary>Важность обращения</summary><Select
+          <Select
             label={t('tickets.priorityLabel')}
+            classNames={{ dropdown: 'ticket-create-select__dropdown', option: 'ticket-create-select__option' }}
             value={newPriority}
             onChange={(value) => setNewPriority(value || 'normal')}
             data={[
@@ -1112,7 +1117,7 @@ export default function Tickets() {
               { value: 'high', label: t('tickets.priority.high') },
               { value: 'urgent', label: t('tickets.priority.urgent') },
             ]}
-          /></details>
+          />
 
           </div>
 
@@ -1125,6 +1130,7 @@ export default function Tickets() {
               <Select
                 label={t('tickets.selectService')}
                 placeholder={t('tickets.selectServicePlaceholder')}
+                classNames={{ dropdown: 'ticket-create-select__dropdown', option: 'ticket-create-select__option' }}
                 value={newServiceId}
                 onChange={setNewServiceId}
                 clearable
@@ -1145,6 +1151,7 @@ export default function Tickets() {
               <Select
                 label={t('tickets.selectPayment')}
                 placeholder={t('tickets.selectPaymentPlaceholder')}
+                classNames={{ dropdown: 'ticket-create-select__dropdown', option: 'ticket-create-select__option' }}
                 value={newPaymentId}
                 onChange={(value) => {
                   setNewPaymentId(value);
@@ -1175,8 +1182,8 @@ export default function Tickets() {
           />
 
           <Stack gap="xs" className="ticket-create__attachments">
-            {creating && <Progress value={uploadProgress} aria-label="Передача вложения" />}<Group gap="xs"><IconPaperclip size={17} /><Text size="sm" fw={600}>Вложения</Text>{newFiles.length > 0 && <Badge size="xs" variant="light">{newFiles.length}</Badge>}</Group>
-            <Text size="xs" c="dimmed">JPEG, PNG, WebP или GIF — до 5 МБ на изображение.</Text>
+            <Group gap="xs"><IconPaperclip size={17} /><Text size="sm" fw={600}>Вложения</Text>{newFiles.length > 0 && <Badge size="xs" variant="light">{newFiles.length}</Badge>}</Group>
+            <Text size="xs" c="dimmed">JPEG, PNG, WebP или GIF · до 5 МБ на изображение</Text>
             {newFiles.length > 0 && <div className="ticket-pending-files">{newFiles.map((file, index) => <PendingFilePreview key={`${file.name}_${index}`} file={file} onRemove={() => removeNewFile(index)} />)}</div>}
             <FileButton onChange={onPickNewFiles} accept={IMAGE_ACCEPT} multiple>
               {(props) => <Button {...props} variant="default" leftSection={<IconPlus size={16} />}>Прикрепить изображения</Button>}
@@ -1185,6 +1192,7 @@ export default function Tickets() {
           </Stack>
 
           </div>
+          <Group className="ticket-create__trust" gap={7} wrap="nowrap"><IconShieldCheck size={16} /><Text size="xs">Переписка и вложения доступны только вам и поддержке</Text></Group>
           <Group justify="space-between" className="ticket-create__actions"><Button variant="default" onClick={() => setCreateOpen(false)} disabled={creating}>{t('common.cancel')}</Button><Button onClick={createTicket} loading={creating} leftSection={<IconSend size={16} />}>{t('tickets.send')}</Button></Group>
         </Stack>
       </Modal>
