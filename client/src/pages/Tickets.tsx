@@ -7,8 +7,6 @@ import {
   Button,
   Card,
   Center,
-  Collapse,
-  Divider,
   FileButton,
   Group,
   Loader,
@@ -30,15 +28,14 @@ import { useLocation } from 'react-router-dom';
 import './Tickets.css';
 import {
   IconMessageCircle,
-  IconSparkles,
-  IconChevronUp,
-  IconChevronDown,
   IconPaperclip,
   IconPlus,
   IconSend,
   IconTrash,
   IconSearch,
   IconHeadset,
+  IconHistory,
+  IconLock,
 } from '@tabler/icons-react';
 import { ticketApi, userApi, type TicketItem, type TicketMedia } from '../api/client';
 import { DEFAULT_AVATAR_URL, useStore } from '../store/useStore';
@@ -277,6 +274,7 @@ export default function Tickets() {
 
   const [selectedTicket, setSelectedTicket] = useState<TicketItem | null>(null);
   const [ticketOpen, setTicketOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [ticketLoading, setTicketLoading] = useState(false);
   const [sending, setSending] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
@@ -285,9 +283,7 @@ export default function Tickets() {
   const [mediaPreview, setMediaPreview] = useState<{ media: TicketMedia; url: string } | null>(null);
   const [replyMessage, setReplyMessage] = useState('');
   const [replyFiles, setReplyFiles] = useState<File[]>([]);
-  const [closedExpanded, setClosedExpanded] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const ticketButtonRefs = useRef<Record<number, HTMLButtonElement | null>>({});
   const openedNotification = useRef<string | null>(null);
   const openRequest = useRef(0);
   const messagesViewportRef = useRef<HTMLDivElement>(null);
@@ -344,7 +340,7 @@ export default function Tickets() {
     } finally {
       setLoading(false);
     }
-  }, [t]);
+  }, [t, setHasNewTicketMessages]);
 
   useEffect(() => {
     loadTickets();
@@ -530,6 +526,7 @@ export default function Tickets() {
 
   const openTicket = useCallback(async (ticketId: number, ticket?: TicketItem) => {
     const request = ++openRequest.current;
+    setHistoryOpen(false);
     if (isMobile) {
       setTicketOpen(true);
     }
@@ -545,12 +542,6 @@ export default function Tickets() {
       const opened = Array.isArray(data) ? data[0] : undefined;
       if (!opened) throw new Error('Ticket unavailable');
       setSelectedTicket(opened);
-      if (ticketIsClosed(opened.status)) {
-        setClosedExpanded(true);
-        requestAnimationFrame(() => {
-          ticketButtonRefs.current[ticketId]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        });
-      }
     } catch {
       if (request !== openRequest.current) return;
       if (!ticket) setTicketOpen(false);
@@ -761,23 +752,23 @@ export default function Tickets() {
 
   const ticketIsClosed = (status?: string) => status === 'closed' || status === 'archived';
 
-  const filterTickets = (list: TicketItem[]) => {
+  const filterTickets = useCallback((list: TicketItem[]) => {
     if (!searchQuery.trim()) return list;
     const q = searchQuery.trim().toLowerCase();
     return list.filter((ticket) =>
       ticket.subject?.toLowerCase().includes(q) ||
       ticket.messages?.some((m) => m.message?.toLowerCase().includes(q)),
     );
-  };
+  }, [searchQuery]);
 
   const activeTickets = useMemo(
     () => filterTickets(tickets.filter((ticket) => !ticketIsClosed(ticket.status))),
-    [tickets, searchQuery],
+    [tickets, filterTickets],
   );
 
   const closedTickets = useMemo(
     () => filterTickets(tickets.filter((ticket) => ticketIsClosed(ticket.status))),
-    [tickets, searchQuery],
+    [tickets, filterTickets],
   );
 
   const getTicketSubject = (ticket?: Pick<TicketItem, 'subject'> | null, maxLength = 30) => {
@@ -811,9 +802,6 @@ export default function Tickets() {
         aria-label={`${getTicketSubject(ticket, 100)} · ${getTicketIdText(ticket)}`}
         aria-current={isSelected ? true : undefined}
         onClick={() => openTicket(ticket.ticket_id, ticket)}
-        ref={(node) => {
-          ticketButtonRefs.current[ticket.ticket_id] = node;
-        }}
       >
         <Card
           className={`ticket-list-item ${isSelected ? 'ticket-list-item--selected' : ''} ${isWaiting ? 'ticket-list-item--waiting' : ''}`}
@@ -996,130 +984,70 @@ export default function Tickets() {
         </Button>
       </Group>
 
-      <section className="ticket-ai-hero" aria-labelledby="ticket-ai-title">
-        <div className="ticket-ai-hero__copy">
-          <div className="ticket-ai-hero__eyebrow"><span className="ticket-ai-hero__status" /> ПОДДЕРЖКА vBIOS ACCESS</div>
-          <Text component="h2" id="ticket-ai-title" className="ticket-ai-hero__title">Помощь, которая <span>разбирается</span></Text>
-          <Text className="ticket-ai-hero__description">Опишите ситуацию — продолжайте диалог здесь, прикладывайте файлы и при необходимости подключайте специалиста.</Text>
-          <Group gap="xs" mt="lg" className="ticket-ai-hero__actions">
-            <Button leftSection={<IconMessageCircle size={17} />} onClick={openCreate}>Задать вопрос</Button>
-            <span className="ticket-ai-hero__availability"><i /> Обычно отвечаем в этом чате</span>
+      <Card className="ticket-inbox" withBorder>
+        <Group className="ticket-inbox__top" justify="space-between" wrap="nowrap">
+          <Group gap="sm" wrap="nowrap" style={{ minWidth: 0 }}>
+            <ThemeIcon className="ticket-inbox__mark" size={42} radius="14" variant="light"><IconMessageCircle size={21} /></ThemeIcon>
+            <div className="ticket-inbox__identity">
+              <Text fw={700}>vBios Access</Text>
+              <Text size="xs" c="dimmed"><span className="ticket-inbox__online" /> Поддержка на связи в этом чате</Text>
+            </div>
           </Group>
-          <div className="ticket-ai-features" aria-label="Возможности поддержки">
-            <div><IconSparkles size={17} /><span><b>{aiAvailable ? 'ИИ-помощник доступен' : 'Помощь команды'}</b><small>{aiAvailable ? 'можно выбрать при обращении' : 'все ответы в кабинете'}</small></span></div>
-            <div><IconPaperclip size={17} /><span><b>Фото и вложения</b><small>покажите, что произошло</small></span></div>
-            <div><IconHeadset size={17} /><span><b>Связь со специалистом</b><small>переключение из диалога</small></span></div>
-          </div>
-          <div className="ticket-ai-integrations" aria-label="Каналы поддержки">
-            <span>Каналы поддержки</span>
-            <b><IconMessageCircle size={14} /> Кабинет</b>
-            <b><IconHeadset size={14} /> Telegram</b>
-            {aiAvailable && <b><IconSparkles size={14} /> AI-помощник</b>}
-          </div>
-        </div>
-        <div className="ticket-ai-preview" aria-label="Пример переписки с поддержкой">
-          <div className="ticket-ai-preview__top"><span className="ticket-ai-preview__avatar"><IconSparkles size={18} /></span><span><b>vBios Access</b><small>Пример диалога</small></span><span className="ticket-ai-preview__dots">•••</span></div>
-          <div className="ticket-ai-preview__messages">
-            <div className="ticket-ai-preview__bubble ticket-ai-preview__bubble--assistant"><small>Помощник</small><span>Здравствуйте! Чем можем помочь с подпиской?</span></div>
-            <div className="ticket-ai-preview__bubble ticket-ai-preview__bubble--user">Не получается подключить устройство</div>
-            <div className="ticket-ai-preview__bubble ticket-ai-preview__bubble--assistant"><small>Помощник</small><span>Давайте проверим настройки. Если понадобится, подключим специалиста.</span><i className="ticket-ai-preview__cursor" /></div>
-          </div>
-          <div className="ticket-ai-preview__input"><span>Напишите сообщение…</span><i><IconSend size={15} /></i></div>
-          <div className="ticket-ai-preview__foot"><span><IconSparkles size={13} /> Пример интерфейса</span><span>Защищённый кабинет</span></div>
-        </div>
-      </section>
-
-      {tickets.length > 0 && <div className="ticket-search-bar"><TextInput leftSection={<IconSearch size={17} />} placeholder="Найти обращение" aria-label="Поиск обращений" value={searchQuery} onChange={event => setSearchQuery(event.currentTarget.value)} /><Text size="xs" c="dimmed">Открытых: {tickets.filter(ticket => !ticketIsClosed(ticket.status)).length}</Text></div>}
-      {!loading && tickets.length === 0 ? (
-        <Card withBorder radius="lg" p="xl">
-          <Stack align="center" gap="md" py={48}>
-            <ThemeIcon size={56} radius="xl" variant="light"><IconMessageCircle size={28} /></ThemeIcon>
-            <Text fw={700} size="xl" ta="center">Как мы можем помочь?</Text>
-            <Text c="dimmed" size="sm" ta="center" maw={430}>Расскажите, что не получается. Если есть ошибка, приложите скриншот — так будет проще разобраться.</Text>
-            <Button leftSection={<IconPlus size={17} />} onClick={openCreate} size="md">Создать первое обращение</Button>
-          </Stack>
-        </Card>
-      ) : isMobile ? (
-        loading ? (
-          <Center py="xl">
-            <Loader size="md" />
-          </Center>
-        ) : activeTickets.length === 0 && closedTickets.length === 0 ? (
-          <Card withBorder radius="lg" p="lg">
-            <Text ta="center" c="dimmed">Ничего не найдено. Попробуйте другой запрос.</Text>
-          </Card>
-        ) : (
-          <Stack gap="md" className="ticket-mobile-list">
-            {activeTickets.length > 0 && (
-              <Stack gap={0}>
-                {activeTickets.map(renderTicketCard)}
-              </Stack>
-            )}
-            {closedTickets.length > 0 && (
-              <>
-                <Divider label={t('tickets.closedAndArchived')} labelPosition="center" />
-                <Stack gap={0}>
-                  {closedTickets.map(renderTicketCard)}
-                </Stack>
-              </>
-            )}
-          </Stack>
-        )
-      ) : (
-        <Group className="ticket-layout" align="stretch" grow={false} wrap="nowrap" style={{ height: 'calc(100dvh - 280px)', minHeight: 540 }}>
-          <Card className="ticket-list-panel" withBorder radius="lg" p={0} style={{ width: 320, display: 'flex', flexDirection: 'column' }}>
-            <Stack gap="0" style={{ height: '100%' }}>
-              {loading ? (
-                <Center py="xl" style={{ flex: 1 }}>
-                  <Loader size="md" />
-                </Center>
-              ) : activeTickets.length === 0 && closedTickets.length === 0 ? (
-                <Card withBorder radius="lg" p="lg">
-                  <Text ta="center" c="dimmed">Ничего не найдено. Попробуйте другой запрос.</Text>
-                </Card>
-              ) : (
-                <>
-                  <ScrollArea style={{ flex: 1 }}>
-                    <Stack gap={0}>
-                      {activeTickets.map(renderTicketCard)}
-                    </Stack>
-                  </ScrollArea>
-
-                  {closedTickets.length > 0 && (
-                    <Box style={{ borderTop: '1px solid var(--mantine-color-default-border)' }}>
-                      <UnstyledButton
-                        onClick={() => setClosedExpanded((v) => !v)}
-                        style={{ width: '100%', padding: '8px 12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}
-                      >
-                        <Text size="xs" c="dimmed" fw={500}>{t('tickets.closedAndArchived')} ({closedTickets.length})</Text>
-                        {closedExpanded ? <IconChevronUp size={14} /> : <IconChevronDown size={14} />}
-                      </UnstyledButton>
-                      <Collapse in={closedExpanded}>
-                        <ScrollArea mah="40vh">
-                          <Stack gap={0}>
-                            {closedTickets.map(renderTicketCard)}
-                          </Stack>
-                        </ScrollArea>
-                      </Collapse>
-                    </Box>
-                  )}
-                </>
-              )}
-            </Stack>
-          </Card>
-
-          <Card className="ticket-chat-panel" withBorder radius="lg" p="md" style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-            {selectedTicket ? renderChatContent() : (
-              <Center style={{ flex: 1 }}>
-                <Stack gap={6} align="center">
-                  <ThemeIcon size={64} radius="xl" variant="light"><IconHeadset size={30} /></ThemeIcon>
-                  <Text fw={650} mt="md">Вся помощь — в одной переписке</Text><Text c="dimmed" size="sm" ta="center" maw={280}>Выберите обращение слева или задайте новый вопрос.</Text>
-                </Stack>
-              </Center>
-            )}
-          </Card>
+          <Group gap="xs" wrap="nowrap">
+            <Button variant="default" leftSection={<IconHistory size={17} />} onClick={() => setHistoryOpen(true)} aria-label="Открыть историю обращений">
+              История{tickets.length > 0 ? ` · ${tickets.length}` : ''}
+            </Button>
+            <Button leftSection={<IconPlus size={16} />} onClick={openCreate}>Новое обращение</Button>
+          </Group>
         </Group>
-      )}
+
+        <div className="ticket-inbox__body">
+          {loading || (selectedTicket && ticketLoading) ? (
+            <Center style={{ flex: 1, minHeight: 320 }}><Loader size="md" /></Center>
+          ) : selectedTicket ? (
+            renderChatContent()
+          ) : (
+            <Center style={{ flex: 1, minHeight: 360 }}>
+              <Stack gap="md" align="center" className="ticket-welcome">
+                <ThemeIcon className="ticket-welcome__icon" size={62} radius="20" variant="light"><IconHeadset size={30} /></ThemeIcon>
+                <div>
+                  <Text component="h2" fw={700} ta="center">Чем можем помочь?</Text>
+                  <Text c="dimmed" size="sm" ta="center">Опишите вопрос — мы ответим здесь. История переписки и файлы всегда под рукой.</Text>
+                </div>
+                <Group justify="center" gap="sm">
+                  <Button leftSection={<IconPlus size={17} />} onClick={openCreate}>Создать обращение</Button>
+                  {tickets.length > 0 && <Button variant="subtle" leftSection={<IconHistory size={17} />} onClick={() => setHistoryOpen(true)}>Открыть историю</Button>}
+                </Group>
+                <div className="ticket-welcome__trust"><IconLock size={15} /><Text size="xs">Переписка доступна только в вашем личном кабинете</Text></div>
+              </Stack>
+            </Center>
+          )}
+        </div>
+      </Card>
+
+      <Modal
+        opened={historyOpen}
+        onClose={() => setHistoryOpen(false)}
+        title={<Group gap="sm"><ThemeIcon size="lg" radius="md" variant="light"><IconHistory size={19} /></ThemeIcon><div><Text fw={700}>История обращений</Text><Text size="xs" c="dimmed">Активные и завершённые диалоги</Text></div></Group>}
+        classNames={{ content: 'ticket-history', header: 'ticket-history__header', body: 'ticket-history__body' }}
+        radius="lg"
+        size="lg"
+        fullScreen={!!isMobile}
+      >
+        <Stack gap="md">
+          <TextInput leftSection={<IconSearch size={17} />} placeholder="Найти обращение" aria-label="Поиск обращений" value={searchQuery} onChange={event => setSearchQuery(event.currentTarget.value)} />
+          {loading ? <Center py="xl"><Loader size="md" /></Center> : activeTickets.length === 0 && closedTickets.length === 0 ? (
+            <Center py="xl"><Stack align="center" gap="xs"><IconMessageCircle size={28} /><Text c="dimmed">{searchQuery ? 'Совпадений не найдено.' : 'Пока обращений нет.'}</Text></Stack></Center>
+          ) : (
+            <ScrollArea mah={isMobile ? 'calc(100dvh - 190px)' : '60vh'}>
+              <Stack gap="lg" className="ticket-history__sections">
+                {activeTickets.length > 0 && <section><Text className="ticket-history__label">АКТИВНЫЕ · {activeTickets.length}</Text><Stack gap="xs">{activeTickets.map(renderTicketCard)}</Stack></section>}
+                {closedTickets.length > 0 && <section><Text className="ticket-history__label">{t('tickets.closedAndArchived').toLocaleUpperCase()} · {closedTickets.length}</Text><Stack gap="xs">{closedTickets.map(renderTicketCard)}</Stack></section>}
+              </Stack>
+            </ScrollArea>
+          )}
+        </Stack>
+      </Modal>
 
       <Modal
         opened={createOpen}
