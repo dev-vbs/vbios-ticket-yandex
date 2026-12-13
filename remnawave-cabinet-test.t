@@ -33,6 +33,7 @@ use Core::Remnawave::Cabinet;
     package FakeOrder;
     sub is_paid { $main::paid }
     sub id { 88 }
+    sub user_id { 7 }
     sub srv { return $main::services{$_[1]} }
     sub settings { {remna_addon=>{target=>10,definition=>'{}',signature=>'test'}} }
     sub create { my ($self,%args)=@_; $self->{created}=\%args; $self }
@@ -217,10 +218,22 @@ ok($ledger{11}{applied},'independent ledger confirms applied order');
 my $saved_settings=JSON::PP::decode_json($rows{10}{settings});
 is($saved_settings->{trafficLimitBytes},1500,'traffic limit is mirrored to the SHM service settings');
 
-$ledger{99}={order_id=>99,user_id=>7,target_id=>10,applied=>0};
+$ledger{99}={order_id=>99,user_id=>7,target_id=>10,signature=>$signature,
+    desired=>JSON::PP::encode_json({id=>123,trafficLimitBytes=>1500}),applied=>0};
+$rows{99}={user_service_id=>99,user_id=>7,service_id=>20,settings=>order_settings()};
 $rows{12}={user_service_id=>12,user_id=>7,service_id=>20,settings=>order_settings()};
-eval { $client->fulfill_addon(order_id=>12) };
-like($@,qr/Another addon is pending/,'uncertain previous write blocks later increments');
+my $patches_before_pending=scalar grep {($_->{method} || '') eq 'patch'} @requests;
+$r=$client->fulfill_addon(order_id=>12);
+ok($r->{ok},'later addon automatically recovers its pending predecessor and then completes');
+ok($ledger{99}{applied},'predecessor ledger is reconciled before the later grant');
+is($client->{user}{trafficLimitBytes},2000,'serialized addons preserve both paid traffic increments');
+is(scalar(grep {($_->{method} || '') eq 'patch'} @requests),$patches_before_pending+1,'predecessor recovery does not reapply an already committed API patch');
+$ledger{98}={order_id=>98,user_id=>7,target_id=>10,signature=>$signature,
+    desired=>JSON::PP::encode_json({id=>123,trafficLimitBytes=>2000}),applied=>0};
+$rows{15}={user_service_id=>15,user_id=>7,service_id=>20,settings=>order_settings()};
+eval { $client->fulfill_addon(order_id=>15) };
+like($@,qr/Unable to recover earlier addon order 98/,'unrecoverable orphan ledger reports the blocking paid order instead of silently skipping it');
+delete $ledger{98};
 $rows{10}{status}='BLOCK';
 eval { $client->fulfill_addon(order_id=>12) };
 like($@,qr/Active target required/,'blocked target cannot receive a paid grant');
@@ -400,6 +413,8 @@ my $queued=$client->queue_addon_fulfillment(order_id=>88);
 ok($queued->{queued},'paid billing lifecycle queues native fulfillment task');
 is($queued_task->{event}{method},'task_fulfill_addon','paid expansion queues native server handler');
 is($queued_task->{event}{kind},'Remnawave','native task dispatches to Remnawave module');
+is($queued_task->{user_id},7,'native task carries the order owner explicitly');
+is($queued_task->{user_service_id},88,'native task is linked to the exact SHM order');
 ok(!exists $queued_task->{settings}{template_id},'fulfillment does not depend on a manually installed template');
 $paid=0;
 ok(!$client->queue_addon_fulfillment(order_id=>88),'unpaid addon order is not queued');
