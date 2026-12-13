@@ -116,3 +116,36 @@
 
 .traffic-scroll-hint{display:none}
 @media(max-width:620px){.remna-traffic-v2 .traffic-scroll-hint{display:block;padding:0 16px;margin:0 0 8px;font-size:10px;color:var(--mantine-color-dimmed)}}
+
+.remna-expansion-guide {
+  display: grid;
+  gap: 16px;
+  padding: clamp(14px, 3vw, 22px);
+  border: 1px solid #274759;
+  border-radius: 18px;
+  background: radial-gradient(ellipse at top left, #164a4a, transparent 72%), #0d1828;
+  color: #d7e6ef;
+}
+.remna-expansion-guide__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 12px;
+}
+.remna-expansion-guide__card {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid #ffffff22;
+  border-radius: 13px;
+  background: #ffffff0d;
+  backdrop-filter: blur(12px);
+}
+.remna-expansion-guide__card > svg {
+  flex-shrink: 0;
+  color: #73e5d0;
+}
+.remna-expansion-guide__card p:first-child {
+  margin-bottom: 4px;
+  color: #f2faff;
+}

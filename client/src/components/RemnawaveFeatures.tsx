@@ -13,7 +13,7 @@ import {
   Text,
   Title,
 } from "@mantine/core";
-import { IconChevronDown, IconChevronUp, IconExchange, IconShieldExclamation } from "@tabler/icons-react";
+import { IconArrowUpRight, IconChartBar, IconChevronDown, IconChevronUp, IconDevices, IconExchange, IconShieldExclamation, IconWallet } from "@tabler/icons-react";
 import { Link } from "react-router-dom";
 import { api } from "../api/client";
 import ConfirmModal from "./ConfirmModal";
@@ -455,6 +455,42 @@ export default function RemnawaveFeatures({
             {opened ? "Свернуть" : "Раскрыть"}
           </Button>
         </Group>
+        <div className="remna-expansion-guide">
+          <div className="remna-expansion-guide__grid">
+            <div className="remna-expansion-guide__card">
+              <IconDevices size={23} aria-hidden="true" />
+              <div>
+                <Text fw={650}>Увеличить лимит устройств</Text>
+                <Text size="sm">Увеличьте лимит HWID, чтобы подключить больше устройств к этой подписке.</Text>
+              </div>
+            </div>
+            <div className="remna-expansion-guide__card">
+              <IconChartBar size={23} aria-hidden="true" />
+              <div>
+                <Text fw={650}>Добавить трафик</Text>
+                <Text size="sm">Добавьте гигабайты к текущему лимиту трафика подписки.</Text>
+              </div>
+            </div>
+          </div>
+          <Group justify="space-between" gap="sm">
+            <Group gap="xs" wrap="nowrap">
+              <IconWallet size={18} aria-hidden="true" />
+              <Text size="xs">Оплата с баланса. Новый лимит действует после активации.</Text>
+            </Group>
+            <Button
+              color="teal"
+              size="sm"
+              rightSection={<IconArrowUpRight size={16} />}
+              aria-controls={opened ? `remna-details-${serviceId}` : undefined}
+              onClick={() => {
+                setSection("addons");
+                setOpened(true);
+              }}
+            >
+              Выбрать расширение
+            </Button>
+          </Group>
+        </div>
         {opened && (
           <div id={`remna-details-${serviceId}`} className="remna-features__body">
             <Group gap="xs" className="remna-tabs">
