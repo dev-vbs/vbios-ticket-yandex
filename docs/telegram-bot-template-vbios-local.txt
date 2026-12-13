@@ -213,7 +213,62 @@ vBios предоставляет доступ к цифровым VPN-услуг
   {{ STOP }}
 {{ END }}
 
-{{ IF user.id && cmd != 'USER_NOT_FOUND' && cmd != '/register' && message.chat.type == 'private' && (callback_query.id || message.from.id) && !user.email && (user.settings.email_onboarding_skipped != 1 || user.settings.email_return_cmd || cmd == '/email:start' || callback_query.data == '/email:start' || cmd == '/email:cancel' || callback_query.data == '/email:cancel' || cmd == '/email:skip' || callback_query.data == '/email:skip') && cmd != '/forgot_password' && callback_query.data != '/forgot_password' }}
+{{ BLOCK phone_instructions }}
+
+{{ TEXT = BLOCK }}
+📱 <b>Контактный номер</b>
+
+{{ IF user.phone }}Сохранённый номер: <code>{{ user.phone FILTER html }}</code>{{ ELSE }}Номер пока не указан.{{ END }}
+
+Укажите контактный номер. Он сохранится сразу, без SMS.
+{{ END }}
+
+{{ buttons = [] }}
+{{ buttons.push([
+    { text = (user.phone ? '📱 Изменить номер' : '📱 Добавить номер'), callback_data = '/change_phone' }
+]) }}
+{{ buttons.push([
+    { text = '⬅️ Назад в профиль', callback_data = '/profile' }
+]) }}
+{{ buttons.push([
+    { text = '🏠 Главное меню', callback_data = '/menu' }
+]) }}
+
+{{ IF config.logo.url }}
+  {{ tg_api(sendPhoto = {
+      photo = config.logo.url,
+      caption = TEXT,
+      parse_mode = 'HTML',
+      reply_markup = { inline_keyboard = buttons }
+  }) }}
+{{ ELSE }}
+  {{ tg_api(sendMessage = {
+      text = TEXT,
+      parse_mode = 'HTML',
+      reply_markup = { inline_keyboard = buttons }
+  }) }}
+{{ END }}
+
+{{ END }}
+
+{{# Ввод номера обрабатывается до анкеты и диспетчера команд. #}}
+{{ IF user.id && message.chat.type == 'private' && !callback_query.id && message.from.id && (user.settings.state == 'awaiting_phone' || user.settings.state == 'awaiting_phone_code') && !(message.text || '').match('^/') }}
+  {{ phone_input = (message.text || '').trim }}
+  {{ phone_result = user.save_contact_phone(phone_input) }}
+  {{ IF phone_result.ok }}
+    {{ saved = user.set_settings({ 'state' => '' }) }}
+    {{ PROCESS phone_instructions }}
+  {{ ELSIF phone_result.reason == 'invalid_phone' }}
+    {{ tg_api(sendMessage = { text = 'Введите номер в формате +79998887766. Для отмены отправьте /cancel.' }) }}
+  {{ ELSIF phone_result.reason == 'phone_in_use' }}
+    {{ tg_api(sendMessage = { text = 'Этот номер уже указан в другом профиле. Введите другой номер или отправьте /cancel.' }) }}
+  {{ ELSE }}
+    {{ tg_api(sendMessage = { text = 'Не удалось сохранить номер. Попробуйте ещё раз или отправьте /cancel.' }) }}
+  {{ END }}
+  {{ STOP }}
+{{ END }}
+
+{{ IF user.id && cmd != '/set_phone' && cmd != '/change_phone' && cmd != '/show_phone_instructions' && !(cmd == '/cancel' && (user.settings.state == 'awaiting_phone' || user.settings.state == 'awaiting_phone_code')) && cmd != 'USER_NOT_FOUND' && cmd != '/register' && message.chat.type == 'private' && (callback_query.id || message.from.id) && !user.email && (user.settings.email_onboarding_skipped != 1 || user.settings.email_return_cmd || cmd == '/email:start' || callback_query.data == '/email:start' || cmd == '/email:cancel' || callback_query.data == '/email:cancel' || cmd == '/email:skip' || callback_query.data == '/email:skip') && cmd != '/forgot_password' && callback_query.data != '/forgot_password' }}
   {{ PROCESS cabinet_email_verification }}
 {{ END }}
 
@@ -908,15 +963,21 @@ vBios предоставляет доступ к цифровым VPN-услуг
         {{ tpl.id('manage_services').parse('vars', my_vars) }}
 {{ # Конец manage_services с переданными переменными }}
 
-{{ CASE '/set_phone' }}
+{{ CASE ['/set_phone', '/change_phone'] }}
 {{ IF callback_query.id }}{{ tg_api(answerCallbackQuery = { callback_query_id = callback_query.id }) }}{{ END }}
 {{ IF message.chat.type != 'private' }}
   {{ tg_api(sendMessage = { text = 'Указать номер телефона можно только в личном чате с ботом.' }) }}
   {{ STOP }}
 {{ END }}
-{{
-    ret = user.set_settings({'state' => 'awaiting_phone'});
-}}
+{{ IF cmd == '/set_phone' && user.phone }}
+  {{ PROCESS phone_instructions }}
+  {{ STOP }}
+{{ END }}
+{{ saved = user.set_settings({ 'state' => 'awaiting_phone' }) }}
+{{ IF user.settings.state != 'awaiting_phone' }}
+  {{ tg_api(sendMessage = { text = 'Не удалось начать ввод номера. Попробуйте ещё раз.' }) }}
+  {{ STOP }}
+{{ END }}
 
 {{ TEXT = BLOCK }}
 📱 <b>Укажите ваш номер телефона</b>
@@ -947,41 +1008,9 @@ vBios предоставляет доступ к цифровым VPN-услуг
 
 
 {{ CASE '/show_phone_instructions' }}
+{{ IF callback_query.id }}{{ tg_api(answerCallbackQuery = { callback_query_id = callback_query.id }) }}{{ END }}
 {{ IF message.chat.type != 'private' }}{{ STOP }}{{ END }}
-
-{{ TEXT = BLOCK }}
-📱 <b>Контактный номер</b>
-
-{{ IF user.phone }}Сохранённый номер: <code>{{ user.phone FILTER html }}</code>{{ ELSE }}Номер пока не указан.{{ END }}
-
-Укажите контактный номер. Он сохранится сразу, без SMS.
-{{ END }}
-
-{{ buttons = [] }}
-{{ buttons.push([
-    { text = '📱 Изменить номер', callback_data = '/set_phone' }
-]) }}
-{{ buttons.push([
-    { text = '⬅️ Назад в профиль', callback_data = '/profile' }
-]) }}
-{{ buttons.push([
-    { text = '🏠 Главное меню', callback_data = '/menu' }
-]) }}
-
-{{ IF config.logo.url }}
-  {{ tg_api(sendPhoto = {
-      photo = config.logo.url,
-      caption = TEXT,
-      parse_mode = 'HTML',
-      reply_markup = { inline_keyboard = buttons }
-  }) }}
-{{ ELSE }}
-  {{ tg_api(sendMessage = {
-      text = TEXT,
-      parse_mode = 'HTML',
-      reply_markup = { inline_keyboard = buttons }
-  }) }}
-{{ END }}
+{{ PROCESS phone_instructions }}
 
 {{# ── История платежей и проверка оплаты ── #}}
 {{ CASE '/pays' }}
@@ -7583,34 +7612,6 @@ ID: <code>{{ amountTarget.user_id }}</code>
 
 {{# ── Ожидание ввода: поиск, промокоды, рассылка и квитанции ── #}}
 {{ CASE DEFAULT }}
-
-{{ IF user.settings.state == 'awaiting_phone' || user.settings.state == 'awaiting_phone_code' }}
-  {{ IF message.chat.type != 'private' }}{{ STOP }}{{ END }}
-  {{ phone_input = (message.text || '').trim }}
-  {{ phone_buttons = [[{ text = '👤 Профиль', callback_data = '/profile' }], [{ text = '🏠 Главное меню', callback_data = '/start' }]] }}
-  {{ IF phone_input.match('^/(cancel|menu|start)$') }}
-    {{ phone_cancelled = user.phone_verification_cancel }}
-    {{ saved = user.set_settings({ 'state' => '' }) }}
-    {{ tg_api(sendMessage = { text = 'Ввод номера отменён.', reply_markup = { inline_keyboard = phone_buttons } }) }}
-  {{ ELSIF user.settings.state == 'awaiting_phone_code' }}
-    {{ phone_cancelled = user.phone_verification_cancel }}
-    {{ saved = user.set_settings({ 'state' => 'awaiting_phone' }) }}
-    {{ tg_api(sendMessage = { text = 'Отправьте номер целиком, например +79998887766. Код из SMS больше не требуется.' }) }}
-  {{ ELSE }}
-    {{ phone_result = user.save_contact_phone(phone_input) }}
-    {{ IF phone_result.ok }}
-      {{ saved = user.set_settings({ 'state' => '' }) }}
-      {{ tg_api(sendMessage = { text = '✅ Номер сохранён в профиле.', reply_markup = { inline_keyboard = phone_buttons } }) }}
-    {{ ELSIF phone_result.reason == 'invalid_phone' }}
-      {{ tg_api(sendMessage = { text = 'Введите номер в формате +79998887766. Для отмены отправьте /cancel.' }) }}
-    {{ ELSIF phone_result.reason == 'phone_in_use' }}
-      {{ tg_api(sendMessage = { text = 'Этот номер уже указан в другом профиле. Введите другой номер или отправьте /cancel.' }) }}
-    {{ ELSE }}
-      {{ tg_api(sendMessage = { text = 'Не удалось сохранить номер. Попробуйте ещё раз или отправьте /cancel.' }) }}
-    {{ END }}
-  {{ END }}
-  {{ STOP }}
-{{ END }}
 
 {{ IF user.settings.state == 'awaiting_payment_amount' }}
   {{ paymentState = user.set_settings({'state' => ''}) }}
