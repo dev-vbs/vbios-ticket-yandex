@@ -1326,6 +1326,88 @@ ID кошелька: {{ payMethod.account_number }}
 
 
 
+{{ CASE ['/svc_addons', '/svc_addon_buy'] }}
+{{ IF !user.id || message.chat.type != 'private' || !callback_query.id }}{{ STOP }}{{ END }}
+{{ tg_api(answerCallbackQuery = { callback_query_id = callback_query.id }) }}
+{{ IF !args.0.match('^[1-9][0-9]{0,9}$') }}{{ STOP }}{{ END }}
+{{ target = args.0 }}
+{{ owned = user.services.list_for_api('usi', target) }}
+{{ IF owned.user_service_id != target || owned.user_id != user.id || owned.status != 'ACTIVE' }}
+  {{ tg_api(sendMessage = { text = 'Расширения доступны для активных услуг вашего аккаунта.' }) }}
+  {{ STOP }}
+{{ END }}
+{{ remna = user.srv('Remnawave') }}
+{{ catalog = remna.api_addons('user_service_id', target) }}
+{{ prefix = 'vbios:tg:addon:' _ user.id _ ':' _ target _ ':' }}
+{{ buttons = [] }}
+{{ IF cmd == '/svc_addon_buy' }}
+  {{ IF !args.1.match('^[1-9][0-9]{0,15}$') }}{{ STOP }}{{ END }}
+  {{ quote_key = prefix _ args.1 }}
+  {{ quote = cache.get_json(quote_key) }}
+  {{ TEXT = 'Подтверждение истекло или уже использовано. Проверьте список услуг перед повторным заказом.' }}
+  {{ IF quote.key && cache.increment(quote_key _ ':used', 600) == 1 }}
+    {{ TEXT = 'Условия изменились. Откройте расширения заново.' }}
+    {{ FOREACH offer IN catalog.addons }}
+      {{ IF offer.key == quote.key && offer.cost == quote.cost && offer.type == quote.type && offer.amount_per_unit == quote.amount && offer.service_id == quote.service_id && quote.qty >= offer.min_quantity && quote.qty <= offer.max_quantity && !offer.unavailable_reason }}
+        {{ order = remna.api_purchase_addon('user_service_id', target, 'addon', offer.key, 'quantity', quote.qty) }}
+        {{ IF order.ok && order.paid }}
+          {{ TEXT = '✅ Заказ №' _ order.order_id _ ' оплачен. Лимит обновится после выполнения задания SHM.' }}
+        {{ ELSIF order.ok }}
+          {{ TEXT = 'Заказ №' _ order.order_id _ ' ожидает оплаты. Пополните баланс.' }}
+          {{ IF order.topup_amount > 0 }}{{ TEXT = TEXT _ ' Не хватает ' _ order.topup_amount _ ' ₽.' }}{{ END }}
+          {{ buttons.push([{ text = 'Пополнить баланс', callback_data = '/payment:webapp' }]) }}
+          {{ buttons.push([{ text = 'Открыть заказ', callback_data = '/service ' _ order.order_id }]) }}
+        {{ ELSE }}
+          {{ TEXT = 'Не удалось подтвердить заказ. Проверьте список услуг перед повторной покупкой.' }}
+        {{ END }}
+        {{ LAST }}
+      {{ END }}
+    {{ END }}
+  {{ END }}
+{{ ELSIF args.1.defined }}
+  {{ IF !args.1.match('^[0-9]{1,6}$') || !args.2.match('^[1-9][0-9]{0,3}$') }}{{ STOP }}{{ END }}
+  {{ offer = catalog.addons.item(args.1) }}
+  {{ qty = args.2 * 1 }}
+  {{ TEXT = 'Расширение или количество недоступно. Откройте список заново.' }}
+  {{ IF offer.key && !offer.unavailable_reason && qty >= offer.min_quantity && qty <= offer.max_quantity }}
+    {{ total = qty * offer.cost FILTER format('%.2f') }}
+    {{ IF offer.type == 'devices' }}
+      {{ amount = '+' _ qty _ ' к лимиту устройств' }}
+    {{ ELSE }}
+      {{ gib = qty * offer.amount_per_unit / 1073741824 }}
+      {{ amount = '+' _ gib _ ' ГиБ к лимиту трафика' }}
+    {{ END }}
+    {{ TEXT = BLOCK }}{{ offer.title }}
+{{ amount }}
+Стоимость до скидок SHM — {{ total }} ₽.
+При подтверждении SHM создаст заказ и спишет оплату при достаточном балансе.{{ END }}
+    {{ qty_buttons = [] }}
+    {{ qty_prefix = '/svc_addons ' _ target _ ' ' _ args.1 _ ' ' }}
+    {{ IF qty > offer.min_quantity }}{{ qty_buttons.push({ text = '−1', callback_data = qty_prefix _ (qty - 1) }) }}{{ END }}
+    {{ IF qty < offer.max_quantity }}{{ qty_buttons.push({ text = '+1', callback_data = qty_prefix _ (qty + 1) }) }}{{ END }}
+    {{ IF qty_buttons.size }}{{ buttons.push(qty_buttons) }}{{ END }}
+    {{ nonce = cache.increment(prefix _ 'seq', 3600) }}
+    {{ IF nonce && cache.set_json(prefix _ nonce, { key = offer.key, type = offer.type, cost = offer.cost, amount = offer.amount_per_unit, service_id = offer.service_id, qty = qty }, 300) }}
+      {{ buttons.push([{ text = 'Подтвердить заказ', callback_data = '/svc_addon_buy ' _ target _ ' ' _ nonce }]) }}
+    {{ ELSE }}
+      {{ TEXT = 'Подтверждение временно недоступно. Попробуйте позже.' }}
+    {{ END }}
+  {{ END }}
+{{ ELSE }}
+  {{ FOREACH offer IN catalog.addons }}
+    {{ IF !offer.unavailable_reason }}
+      {{ buttons.push([{ text = offer.title, callback_data = '/svc_addons ' _ target _ ' ' _ loop.index _ ' ' _ offer.min_quantity }]) }}
+    {{ END }}
+  {{ END }}
+  {{ TEXT = buttons.size ? ('Выберите расширение для услуги №' _ target _ '.') : 'Для этой подписки сейчас нет доступных расширений.' }}
+{{ END }}
+{{ IF cmd == '/svc_addon_buy' || args.1.defined }}
+  {{ buttons.push([{ text = '‹ К расширениям', callback_data = '/svc_addons ' _ target }]) }}
+{{ END }}
+{{ buttons.push([{ text = '‹ К услуге', callback_data = '/service ' _ target }]) }}
+{{ tg_api(sendMessage = { text = TEXT, reply_markup = { inline_keyboard = buttons } }) }}
+{{ STOP }}
+
 {{ CASE [ '/service', '/active_service' ] }}
 {{ us = user.services.list_for_api('usi', args.0) }}
 {{ IF !us.user_service_id || us.user_id != user.id }}
@@ -1499,6 +1581,7 @@ ID кошелька: {{ payMethod.account_number }}
   {{ END }}
 
   {{ IF us.category.match('^vpn-(mz|marz|remna)') }}
+    {{ buttons.push([{ text = '➕ Устройства и трафик', callback_data = '/svc_addons ' _ us.user_service_id }]) }}
 {{ buttons.push([
   {
     text = '📱 Управление устройствами',
