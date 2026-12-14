@@ -121,6 +121,12 @@ state $routes //= {
         swagger => { summary => 'Публичное содержимое стартовой страницы' },
     },
 },
+'/system/documents' => {
+    GET => {
+        params => {}, skip_check_auth => 1, controller => 'Config', method => 'api_data_by_documents',
+        swagger => { summary => 'Публичные документы сервиса' },
+    },
+},
 '/system/monitor' => {
     GET => {
         params => {}, skip_check_auth => 1, controller => 'Remnawave', method => 'api_monitor',

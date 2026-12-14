@@ -152,6 +152,36 @@ sub api_data_by_main {
     return \%public;
 }
 
+# Public document pages expose only display fields, never the raw config.
+sub api_data_by_documents {
+    my $self = shift;
+    my $cfg = $self->data_by_name('documents');
+    return {} unless ref($cfg) eq 'HASH';
+
+    my %documents;
+    for my $slug (qw(offer terms privacy consent refund)) {
+        my $doc = $cfg->{$slug};
+        next unless ref($doc) eq 'HASH' && defined($doc->{title}) && !ref($doc->{title})
+            && length($doc->{title}) && ref($doc->{sections}) eq 'ARRAY';
+
+        my @sections;
+        for my $section (@{$doc->{sections}}) {
+            next unless ref($section) eq 'HASH' && defined($section->{title}) && !ref($section->{title});
+            my %entry = (title => $section->{title});
+            for my $field (qw(paragraphs bullets)) {
+                next unless ref($section->{$field}) eq 'ARRAY';
+                $entry{$field} = [grep { defined($_) && !ref($_) } @{$section->{$field}}];
+            }
+            push @sections, \%entry;
+        }
+        next unless @sections;
+        my %display = map { defined($doc->{$_}) && !ref($doc->{$_}) ? ($_ => $doc->{$_}) : () }
+            qw(title shortTitle summary updated_at);
+        $documents{$slug} = {%display, sections => \@sections, draft => $doc->{draft} ? 1 : 0};
+    }
+    return \%documents;
+}
+
 sub public_shm_plans {
     my ($self, $cfg) = @_;
     my %where = (allow_to_order => 1, deleted => 0);

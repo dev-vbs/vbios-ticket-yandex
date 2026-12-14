@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { IconArrowLeft, IconArrowUpRight, IconFileText, IconPrinter, IconRefresh, IconScale, IconShieldCheck, IconShieldLock, IconUserCheck } from '@tabler/icons-react';
 import { config } from '../config';
@@ -6,69 +6,14 @@ import './LegalDocuments.css';
 
 type DocumentSlug = 'offer' | 'terms' | 'privacy' | 'consent' | 'refund';
 type LegalSection = { title: string; paragraphs?: string[]; bullets?: string[] };
-type LegalDocument = { title: string; shortTitle: string; summary: string; Icon: typeof IconFileText; sections: LegalSection[] };
+type LegalDocument = { title: string; shortTitle: string; summary: string; updated_at?: string; draft?: number; sections: LegalSection[] };
 
-const operator = '[укажите полное имя или наименование оператора]';
-const email = config.CONTACT_EMAIL || '[укажите контактный email]';
-
-const documents: Record<DocumentSlug, LegalDocument> = {
-  offer: {
-    title: 'Публичная оферта', shortTitle: 'Оферта', Icon: IconScale,
-    summary: 'Условия заключения договора на предоставление доступа к сервису vBios Access.',
-    sections: [
-      { title: 'Стороны и предмет договора', paragraphs: [`Настоящий документ является предложением ${operator} заключить договор на условиях, изложенных ниже. До публикации укажите юридический статус, регистрационные данные и адрес оператора.`, 'Оператор предоставляет пользователю доступ к функциям сервиса vBios Access в объёме и на срок выбранного тарифа. Точный состав услуги показывается в личном кабинете до оформления заказа.'] },
-      { title: 'Как заключается договор', paragraphs: ['Договор считается заключённым после совершения пользователем действий, обозначенных в интерфейсе как принятие оферты и оформление заказа. Способ подтверждения и возрастные ограничения должны соответствовать требованиям применимого законодательства.', 'Актуальная редакция оферты доступна на этой странице. Сохраните копию документа, если она нужна для ваших записей.'] },
-      { title: 'Стоимость и оплата', paragraphs: ['Стоимость, период действия, доступные способы оплаты и возможные дополнительные условия указываются перед подтверждением заказа. Оплата проводится через доступный в кабинете способ. Условия начисления, списания и возврата средств описаны также в политике возврата.', 'Оператору необходимо указать сведения о налогах, чеках и документах об оплате, применимые к его статусу и выбранным платёжным системам.'] },
-      { title: 'Предоставление доступа', paragraphs: ['Доступ предоставляется после подтверждения заказа и оплаты, если для конкретного тарифа не указано иное. Срок, параметры и порядок продления отображаются в кабинете пользователя.', 'Пользователь обязан бережно хранить данные доступа и сообщать оператору о подозрении на их компрометацию.'] },
-      { title: 'Срок действия и прекращение', paragraphs: ['Порядок продления, приостановки и прекращения услуги должен соответствовать выбранному тарифу, интерфейсу оформления и применимому законодательству. Перед публикацией оператору следует описать условия отмены подписки и последствия прекращения доступа.'] },
-      { title: 'Контакты и реквизиты', paragraphs: [`Оператор: ${operator}.`, `Контакт для обращений: ${email}.`, 'Адрес, регистрационные данные, применимое право и порядок разрешения споров: [заполните до публикации].'] },
-    ],
-  },
-  terms: {
-    title: 'Условия использования', shortTitle: 'Условия', Icon: IconFileText,
-    summary: 'Правила пользования кабинетом, подпиской и инфраструктурой vBios Access.',
-    sections: [
-      { title: 'О сервисе', paragraphs: ['vBios Access предоставляет личный кабинет для управления доступом, услугами, оплатой, устройствами и обращениями в поддержку. Доступные функции зависят от выбранного тарифа и текущей конфигурации сервиса.', 'Создавая аккаунт или пользуясь сервисом, пользователь подтверждает, что ознакомился с этими условиями и применимыми документами сервиса.'] },
-      { title: 'Учётная запись и безопасность', bullets: ['Предоставляйте корректные данные, необходимые для регистрации и поддержки.', 'Не передавайте третьим лицам пароль, ссылки доступа, коды подтверждения и другие секреты.', 'Сообщите поддержке, если заметили несанкционированный доступ или подозрительную активность.'] },
-      { title: 'Допустимое использование', paragraphs: ['Используйте сервис законно и не пытайтесь нарушить его работу, обойти ограничения доступа, вмешаться в инфраструктуру или получить доступ к чужим данным.', 'Не используйте сервис для действий, запрещённых применимым законодательством. Оператору следует дополнить этот раздел конкретными ограничениями, если они относятся к его услуге.'] },
-      { title: 'Подписка и оплата', paragraphs: ['Цена, срок, лимиты устройств и иные параметры отображаются в карточке тарифа до подтверждения заказа. Доступность дополнительных опций определяется личным кабинетом.', 'Порядок оплаты, продления, отмены и возврата регулируется публичной офертой и политикой возврата.'] },
-      { title: 'Поддержка и доступность', paragraphs: [`Обратиться в поддержку можно через раздел «Поддержка» в кабинете${config.SUPPORT_LINK ? ' или по ссылке сервиса поддержки' : ''}.`, 'Контактный канал, часы работы, ожидаемый срок ответа и порядок рассмотрения жалоб: [укажите актуальные сведения]. Доступность отдельных функций может зависеть от технических работ и внешних поставщиков.'] },
-      { title: 'Изменение условий', paragraphs: ['Оператор публикует актуальную редакцию условий на этой странице. Укажите, каким способом и за какой срок пользователи уведомляются об изменениях, если такое уведомление требуется законом или условиями договора.'] },
-    ],
-  },
-  privacy: {
-    title: 'Политика конфиденциальности', shortTitle: 'Конфиденциальность', Icon: IconShieldLock,
-    summary: 'Какие данные могут обрабатываться при использовании подписки, оплаты и поддержки.',
-    sections: [
-      { title: 'Оператор и контакты', paragraphs: [`Оператор персональных данных: ${operator}.`, `По вопросам обработки данных можно написать на ${email}. Укажите регистрационные сведения и адрес оператора до публикации документа.`] },
-      { title: 'Какие данные обрабатываются', bullets: ['Данные учётной записи: имя, логин, email и идентификаторы подключённых способов входа.', 'Сведения об услугах, тарифах, платежах и операциях в кабинете.', 'Технические сведения, необходимые для работы и защиты сервиса, включая данные устройства, браузера, сеанса и журналов ошибок.', 'Сообщения и файлы, которые пользователь направляет в поддержку.', 'Данные подключённых функций уведомлений, если пользователь их включил.'] },
-      { title: 'Цели и основания обработки', paragraphs: ['Данные используются для регистрации и входа, предоставления услуг, проведения платежей, поддержки пользователей, обеспечения безопасности и исполнения обязательств оператора.', 'Оператору необходимо указать конкретные правовые основания для каждой цели, сроки хранения по категориям данных и применимые правила локального законодательства.'] },
-      { title: 'Передача и защита данных', paragraphs: ['Для работы сервиса данные могут обрабатываться хостинг-провайдерами, платёжными системами, платформой Telegram и другими подключёнными поставщиками — только в объёме, необходимом для соответствующей функции.', 'Перед публикацией перечислите фактических обработчиков, страны размещения, условия трансграничной передачи и применяемые меры защиты. Не указывайте поставщиков, которых сервис не использует.'] },
-      { title: 'Права пользователя', paragraphs: ['Пользователь может обратиться к оператору с запросом о своих данных, их уточнении или удалении, а также реализовать иные права, предусмотренные применимым законодательством. Оператору следует указать порядок проверки личности и срок ответа.'] },
-      { title: 'Cookie и изменения политики', paragraphs: ['Cookie и локальное хранилище могут использоваться для авторизации, настроек и корректной работы кабинета. Отключение необходимых данных браузера может нарушить вход или работу функций.', 'При изменении состава или целей обработки оператор обновляет документ и уведомляет пользователей в требуемом законом порядке.'] },
-    ],
-  },
-  consent: {
-    title: 'Согласие на обработку персональных данных', shortTitle: 'Согласие на обработку данных', Icon: IconUserCheck,
-    summary: 'Шаблон согласия для пользователя сервиса vBios Access.',
-    sections: [
-      { title: 'Кому предоставляется согласие', paragraphs: [`Пользователь предоставляет согласие оператору ${operator}. До публикации укажите полное имя или наименование оператора, адрес и контакт для отзыва согласия.`] },
-      { title: 'Какие данные и для чего', paragraphs: ['Согласие может охватывать данные, указанные пользователем в аккаунте и обращениях, контактные сведения, идентификаторы способов входа, технические данные и сведения об использовании функций сервиса.', 'Цели обработки должны быть перечислены отдельно и конкретно: [укажите цели, не включайте данные или цели, которые фактически не используются].'] },
-      { title: 'Операции и срок обработки', paragraphs: ['В зависимости от цели оператор может собирать, систематизировать, хранить, уточнять, использовать, передавать уполномоченным обработчикам и удалять данные.', 'Укажите срок действия согласия, сроки хранения и порядок прекращения обработки. Не объединяйте этим согласием обработку, для которой требуется отдельное согласие или иное правовое основание.'] },
-      { title: 'Отзыв согласия', paragraphs: [`Пользователь вправе отозвать согласие способом, предусмотренным применимым законодательством, направив обращение оператору: ${email}.`, 'Отзыв не влияет на законность обработки, выполненной до его получения, и не прекращает обработку, для которой существует другое предусмотренное законом основание.'] },
-      { title: 'Подтверждение пользователя', paragraphs: ['Если согласие собирается через форму или кнопку, рядом с ней укажите точную редакцию документа и обеспечьте отдельное, информированное и добровольное действие пользователя. Текст интерфейса и способ фиксации согласия должен проверить оператор перед запуском.'] },
-    ],
-  },
-  refund: {
-    title: 'Политика возврата', shortTitle: 'Возвраты', Icon: IconRefresh,
-    summary: 'Порядок обращения по вопросам оплаты и возврата средств.',
-    sections: [
-      { title: 'Как подать запрос', paragraphs: ['Направьте запрос через раздел поддержки в личном кабинете или по указанному оператором контактному адресу. Укажите номер платежа или заказа, дату операции, сумму и суть вопроса. Не отправляйте полный номер банковской карты, CVV/CVC или коды подтверждения.'] },
-      { title: 'Проверка обращения', paragraphs: ['Оператор проверяет сведения об оплате и фактическом предоставлении услуги, при необходимости запрашивает информацию для поиска платежа и предотвращения мошенничества.', `Контакт для обращения: ${email}. Срок подтверждения получения запроса и срок рассмотрения: [укажите сроки до публикации].`] },
-      { title: 'Основания и порядок возврата', paragraphs: ['Решение о возврате и его размер определяются условиями оферты, описанием тарифа и применимым законодательством. До публикации оператору необходимо перечислить применимые основания, исключения и порядок расчёта суммы — с учётом фактической модели предоставления услуги.', 'Укажите способ перечисления средств, возможные сроки платёжного провайдера и порядок действий, если платёж был совершен через посредника. Не обещайте сроки, которые оператор не может обеспечить.'] },
-      { title: 'Статус запроса и спорные операции', paragraphs: ['Статус обращения можно уточнить в переписке с поддержкой. Если вы не узнаёте платёж, немедленно сообщите оператору и обратитесь к платёжному провайдеру или банку по его официальным каналам.'] },
-    ],
-  },
+const documentMeta = {
+  offer: { Icon: IconScale, shortTitle: "Оферта" },
+  terms: { Icon: IconFileText, shortTitle: "Условия" },
+  privacy: { Icon: IconShieldLock, shortTitle: "Конфиденциальность" },
+  consent: { Icon: IconUserCheck, shortTitle: "Согласие на обработку данных" },
+  refund: { Icon: IconRefresh, shortTitle: "Возвраты" },
 };
 
 const documentOrder: DocumentSlug[] = ['offer', 'terms', 'privacy', 'consent', 'refund'];
@@ -76,24 +21,40 @@ const documentOrder: DocumentSlug[] = ['offer', 'terms', 'privacy', 'consent', '
 function slugFromPath(pathname: string): DocumentSlug | null {
   const segments = pathname.split('/').filter(Boolean);
   const slug = segments[segments.length - 1];
-  return slug && slug in documents ? slug as DocumentSlug : null;
+  return slug && documentOrder.some(item => item === slug) ? slug as DocumentSlug : null;
 }
 
 export default function LegalDocuments() {
   const location = useLocation();
   const slug = slugFromPath(location.pathname);
+  const [documents, setDocuments] = useState<Partial<Record<DocumentSlug, LegalDocument>>>({});
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const activeDocument = slug ? documents[slug] : null;
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetch('/shm/v1/system/documents', { signal: controller.signal }).then(async response => {
+      if (!response.ok) throw new Error('Documents request failed');
+      const body = await response.json();
+      const payload = body.data ?? body;
+      setDocuments((Array.isArray(payload) ? payload[0] : payload) ?? {});
+      setStatus('ready');
+    }).catch(() => {
+      if (!controller.signal.aborted) setStatus('error');
+    });
+    return () => controller.abort();
+  }, []);
 
   useEffect(() => {
     window.document.title = `${activeDocument?.title || 'Документы'} — ${config.APP_NAME}`;
     window.scrollTo({ top: 0, behavior: 'instant' });
   }, [activeDocument?.title]);
 
-  if (!activeDocument) {
-    return <main className="legal-page" data-theme="dark"><section className="legal-page__not-found"><h1>Документ не найден</h1><Link to="/">Вернуться в кабинет</Link></section></main>;
+  if (!slug || !activeDocument) {
+    return <main className="legal-page" data-theme="dark"><section className="legal-page__not-found"><h1>{!slug ? 'Документ не найден' : status === 'loading' ? 'Загрузка документа…' : status === 'error' ? 'Не удалось загрузить документ' : 'Документ пока не опубликован'}</h1><Link to="/">Вернуться в кабинет</Link></section></main>;
   }
 
-  const DocumentIcon = activeDocument.Icon;
+  const DocumentIcon = documentMeta[slug].Icon;
 
   return (
     <div className="legal-page" data-theme="dark">
@@ -114,20 +75,20 @@ export default function LegalDocuments() {
             <div><p className="legal-page__eyebrow">ДОКУМЕНТЫ СЕРВИСА</p><h1>{activeDocument.title}</h1></div>
           </div>
           <p className="legal-page__summary">{activeDocument.summary}</p>
-          <div className="legal-page__updated">Редакция от <strong>[укажите дату публикации]</strong></div>
+          {activeDocument.updated_at && <div className="legal-page__updated">Редакция от <strong>{activeDocument.updated_at}</strong></div>}
         </div>
 
-        <div className="legal-page__notice" role="note">
+        {!!activeDocument.draft && <div className="legal-page__notice" role="note">
           <IconShieldCheck size={19} aria-hidden="true" />
           <p><strong>Шаблон для настройки сервиса.</strong> До публикации заполните выделенные поля, проверьте соответствие реальным процессам vBios Access и применимому законодательству.</p>
-        </div>
+        </div>}
 
         <div className="legal-page__body">
           <nav className="legal-page__nav" aria-label="Документы сервиса">
             <p>ДОКУМЕНТЫ</p>
             {documentOrder.map((item) => {
-              const ItemIcon = documents[item].Icon;
-              return <Link key={item} to={`/documents/${item}`} aria-current={item === slug ? 'page' : undefined} className={item === slug ? 'is-active' : ''}><ItemIcon size={16} aria-hidden="true" /><span>{documents[item].shortTitle}</span><IconArrowUpRight className="legal-page__nav-arrow" size={14} aria-hidden="true" /></Link>;
+              const ItemIcon = documentMeta[item].Icon;
+              return <Link key={item} to={`/documents/${item}`} aria-current={item === slug ? 'page' : undefined} className={item === slug ? 'is-active' : ''}><ItemIcon size={16} aria-hidden="true" /><span>{documents[item]?.shortTitle || documentMeta[item].shortTitle}</span><IconArrowUpRight className="legal-page__nav-arrow" size={14} aria-hidden="true" /></Link>;
             })}
           </nav>
 
@@ -151,7 +112,7 @@ export default function LegalDocuments() {
 
       <footer className="legal-page__footer">
         <span>© {new Date().getFullYear()} {config.APP_NAME}</span>
-        <span>{config.CONTACT_EMAIL ? <a href={`mailto:${config.CONTACT_EMAIL}`}>{config.CONTACT_EMAIL}</a> : 'Контакт оператора: [укажите email]'}</span>
+        <span>{config.CONTACT_EMAIL ? <a href={`mailto:${config.CONTACT_EMAIL}`}>{config.CONTACT_EMAIL}</a> : null}</span>
         {config.SUPPORT_LINK && <a href={config.SUPPORT_LINK} target="_blank" rel="noopener noreferrer">Поддержка <IconArrowUpRight size={13} aria-hidden="true" /></a>}
       </footer>
     </div>
