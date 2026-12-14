@@ -597,13 +597,13 @@ export default function Login() {
         <LandingSections main={main} nodes={nodes} onStart={begin} />
       </main>
 
-      <Modal opened={authOpen} onClose={() => setAuthOpen(false)} centered size={460} padding={0} withCloseButton title={mode === 'login' ? 'Личный кабинет' : 'Создать аккаунт'} className="welcome-auth-modal">
+      <Modal opened={authOpen} onClose={() => setAuthOpen(false)} centered size={440} padding={0} withCloseButton closeButtonProps={{ "aria-label": "Закрыть окно входа" }} title={mode === 'login' ? 'Личный кабинет' : 'Создать аккаунт'} className="welcome-auth-modal">
       <Card className="auth-card" withBorder radius="md" p="xl" w={400}>
         <Stack gap="lg">
           <Group className="auth-topline" justify="space-between" align="center" wrap="nowrap">
             <Group className="auth-brand" gap="xs" wrap="nowrap">
               {config.LOGO_URL && <img src={config.LOGO_URL} alt="" width={32} height={32} />}
-              <Text fw={700}>{main.name || config.APP_NAME}</Text>
+              <Text fw={750}>{brand}</Text>
             </Group>
             <Group className="auth-toolbar" gap="xs" wrap="nowrap">
               <ThemeToggle />
@@ -659,7 +659,7 @@ export default function Login() {
 
 
 
-              <Divider label={t('common.or')} labelPosition="center" />
+
               </div>
             </>
           )}
@@ -670,6 +670,8 @@ export default function Login() {
               {t('auth.login')} · {({ google: 'Google', yandex: 'Яндекс', vk: 'VK', github: 'GitHub' })[provider] || provider}
             </Button>
           ))}
+
+          {loginEnabled && (telegramEnabled || providers.length > 0) && (!hasTelegramWebAppAuth || showLoginForm) && <Divider label={t('common.or')} labelPosition="center" />}
 
           {loginEnabled && (!hasTelegramWebAppAuth || showLoginForm) && (
             <>

@@ -75,3 +75,20 @@
   .access-hero__actions > button { width: 100%; }
   .access-hero h1 { max-width: 100%; }
 }
+
+.welcome-auth-modal .mantine-Modal-content {
+  background: radial-gradient(ellipse at top right, color-mix(in srgb, var(--auth-accent) 12%, transparent), transparent 65%), var(--auth-panel);
+  border-radius: 22px;
+}
+.welcome-auth-modal .mantine-Modal-header { padding: 10px 18px 10px 20px; }
+.welcome-auth-modal .mantine-Modal-close { width: 44px; height: 44px; color: var(--auth-muted); }
+.welcome-auth-modal .auth-card { padding: 18px clamp(16px, 6vw, 26px) 25px !important; }
+.welcome-auth-modal .auth-card > .mantine-Stack-root { gap: 13px !important; }
+.welcome-auth-modal .auth-welcome { padding: 5px 0; }
+.welcome-auth-modal .auth-card .auth-heading { font-size: clamp(22px, 5.8vw, 27px); margin: 0; }
+.welcome-auth-modal .auth-topline .auth-brand img { width: 32px !important; height: 32px !important; border-radius: 10px; }
+.welcome-auth-modal .auth-toolbar .mantine-ActionIcon-root { width: 44px; height: 44px; }
+.welcome-auth-modal .auth-fieldset .mantine-Button-root { min-height: 44px; }
+@media (max-width: 460px) {
+  .welcome-auth-modal .mantine-Modal-content { margin: 0; border-radius: 18px; }
+}
