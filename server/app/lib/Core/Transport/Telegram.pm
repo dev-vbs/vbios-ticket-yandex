@@ -1541,6 +1541,11 @@ sub ticket_main_chat {
     my $msg=$self->message || {};
     my $text=$msg->{text} || '';
     return 0 unless length($text) && $text !~ m{^/} && !$msg->{reply_to_message};
+    my $settings=$user->settings || {};
+    return 0 if ($settings->{state} || '') eq 'awaiting_cabinet_email'
+        || ($settings->{email_return_cmd} || '') eq '/forgot_password';
+    # Earlier bot templates kept the pending registration address in cache only.
+    return 0 if $self->cache->get('vbios:recovery-email:' . $user->id);
     my $chat=$msg->{chat}{id};
     return 0 unless $chat && $chat =~ /^[1-9][0-9]*$/;
     my $message_id=$msg->{message_id};

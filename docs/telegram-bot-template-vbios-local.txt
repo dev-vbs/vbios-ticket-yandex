@@ -118,7 +118,8 @@ vBios предоставляет доступ к цифровым VPN-услуг
   {{ pending_email = cache.get(email_key) || '' }}
   {{ onboarding_input = message.text.trim }}
   {{ onboarding_notice = '' }}
-  {{ email_action = callback_query.data || cmd }}
+  {{ email_action = cmd }}
+  {{ saved = user.set_settings({ 'state' => 'awaiting_cabinet_email' }) }}
 
   {{ IF callback_query.id }}
     {{ tg_api(answerCallbackQuery = { callback_query_id = callback_query.id }) }}
@@ -126,7 +127,9 @@ vBios предоставляет доступ к цифровым VPN-услуг
   {{ END }}
 
   {{ IF email_action == '/email:cancel' && user.settings.email_return_cmd }}
-    {{ saved = user.set_settings({ 'email_return_cmd' => '', 'state' => '' }) }}
+    {{ cleared_email = cache.delete(email_key) }}
+    {{ cleared_attempts = cache.delete(email_key _ ':verify') }}
+    {{ saved = user.set_settings({ 'email_onboarding_skipped' => 1, 'email_return_cmd' => '', 'state' => '' }) }}
     { "shmRedirectCallback": { "callback_data": "/start" } }
     {{ STOP }}
   {{ END }}
@@ -151,13 +154,14 @@ vBios предоставляет доступ к цифровым VPN-услуг
       {{ verified_email = user.verify_email('email', pending_email, 'code', onboarding_input) }}
       {{ IF verified_email.msg == 'Email verified successfully' }}
         {{ cleared_email = cache.delete(email_key) }}
+        {{ cleared_attempts = cache.delete(email_key _ ':verify') }}
         {{ return_cmd = user.settings.email_return_cmd || '' }}
         {{ IF return_cmd == '/forgot_password' }}
-          {{ saved = user.set_settings({ 'email_onboarding_skipped' => 0, 'email_return_cmd' => '' }) }}
+          {{ saved = user.set_settings({ 'email_onboarding_skipped' => 0, 'email_return_cmd' => '', 'state' => '' }) }}
           { "shmRedirectCallback": { "callback_data": "/forgot_password" } }
           {{ STOP }}
         {{ END }}
-        {{ saved = user.set_settings({ 'email_onboarding_skipped' => 0, 'email_return_cmd' => '' }) }}
+        {{ saved = user.set_settings({ 'email_onboarding_skipped' => 0, 'email_return_cmd' => '', 'state' => '' }) }}
         {{ verified_buttons = [] }}
         {{ IF config.cli.url }}{{ verified_buttons.push([{ text = '🌐 Открыть личный кабинет', url = config.cli.url }]) }}{{ END }}
         {{ verified_buttons.push([{ text = '✉️ Получить пароль по email', callback_data = '/email:cabinet' }]) }}
@@ -182,7 +186,14 @@ vBios предоставляет доступ к цифровым VPN-услуг
       {{ IF own_email && cache.set(email_key, candidate_email, 1800) }}
         {{ pending_email = candidate_email }}
         {{ requested_code = user.verify_email('email', pending_email) }}
-        {{ onboarding_notice = requested_code.msg == 'Verification code sent' ? 'Письмо с кодом поставлено в очередь. Проверьте входящие и папку «Спам».' : 'Не удалось отправить код. Попробуйте позже.' }}
+        {{ IF requested_code.msg == 'Verification code sent' }}
+          {{ cleared_attempts = cache.delete(email_key _ ':verify') }}
+          {{ onboarding_notice = 'Письмо с кодом поставлено в очередь. Проверьте входящие и папку «Спам».' }}
+        {{ ELSE }}
+          {{ cleared_email = cache.delete(email_key) }}
+          {{ pending_email = '' }}
+          {{ onboarding_notice = 'Не удалось отправить код. Попробуйте ввести адрес снова через минуту.' }}
+        {{ END }}
       {{ ELSE }}
         {{ onboarding_notice = 'Не удалось привязать этот адрес. Проверьте его или введите другой.' }}
       {{ END }}
@@ -200,7 +211,6 @@ vBios предоставляет доступ к цифровым VPN-услуг
   {{ ELSE }}
     {{ email_buttons.push([{ text = '⏭ Продолжить без почты', callback_data = '/email:skip' }]) }}
   {{ END }}
-  {{ email_buttons.push([{ text = '🏠 Главное меню', callback_data = '/start' }]) }}
   {{ email_prompt = pending_email ? 'Введите шестизначный код из письма.' : (user.settings.email_return_cmd ? 'Чтобы получить пароль от кабинета, подтвердите email. Если почту добавить не получится, обратитесь в поддержку.' : 'Добавьте email, чтобы настроить восстановление доступа к кабинету. Можно указать его сейчас или продолжить без почты.') }}
   {{ email_text = BLOCK }}
 ✉️ Подтвердите почту
