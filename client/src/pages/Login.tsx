@@ -4,14 +4,14 @@ import './Login.css';
 import './LoginShowcase.css';
 import './LoginInfrastructure.css';
 import './LoginFintech.css';
-import WelcomeInfrastructure from '../components/WelcomeInfrastructure';
+import './LoginAccess.css';
 import { useAuthOptions } from '../hooks/useAuthOptions';
 import { useEffect, useRef, useState } from 'react';
 import { Card, Text, Stack, Button, ActionIcon, TextInput, PasswordInput, Divider, Title, Modal, Group, Loader, useMantineColorScheme, useComputedColorScheme, Checkbox, Tooltip } from '@mantine/core';
 
 import { useForm, isEmail, hasLength } from '@mantine/form';
 import { useMediaQuery } from '@mantine/hooks';
-import { IconLogin, IconUserPlus, IconHeadset, IconFingerprint, IconShieldLock, IconBrandTelegram, IconMailForward, IconLock, IconMoon, IconSun, IconAt, IconKey, IconArrowRight } from '@tabler/icons-react';
+import { IconLogin, IconUserPlus, IconHeadset, IconFingerprint, IconShieldLock, IconBrandTelegram, IconMailForward, IconLock, IconMoon, IconSun, IconAt, IconKey, IconArrowRight, IconWallet, IconDevices, IconActivity } from '@tabler/icons-react';
 import { notifications } from '@mantine/notifications';
 import { useTranslation } from 'react-i18next';
 import { auth, monitorApi, passkeyApi, userApi, telegramSessionId } from '../api/client';
@@ -112,15 +112,6 @@ export default function Login() {
   const [verifyingToken, setVerifyingToken] = useState(false);
   const { setUser, setTelegramPhoto } = useStore();
   const { t } = useTranslation();
-  const securityBadges = Array.isArray(main.security_badges) && main.security_badges.length
-    ? main.security_badges
-    : [
-      { label: 'Единый личный кабинет', icon: 'fingerprint' },
-      { label: 'Платежи через SHM', icon: 'lock' },
-      { label: 'Поддержка рядом', icon: 'shield' },
-    ];
-  const securityIcons = { fingerprint: IconFingerprint, lock: IconLock, shield: IconShieldLock };
-
   const modeRef = useRef(mode);
   modeRef.current = mode;
   const form = useForm({
@@ -546,48 +537,66 @@ export default function Login() {
     }
   };
 
+  const openCabinet = (nextMode: 'login' | 'register') => {
+    setMode(nextMode);
+    setAuthOpen(true);
+  };
+  const begin = () => openCabinet(registerEnabled ? 'register' : 'login');
+  const brand = main.name || config.APP_NAME;
+  const nodes = monitor.nodes || [];
+  const onlineNodes = nodes.filter(node => node.status === 'online').length;
+
   return (
-        <div className="welcome-page" data-theme="dark">
+    <div className="welcome-page access-landing" data-theme="dark">
       <a className="welcome-skip" href="#welcome-main">К содержанию</a>
-      <header className="welcome-header welcome-wrap">
-        <a className="welcome-brand" href="#welcome-main">{config.LOGO_URL && <img src={config.LOGO_URL} alt="" />}<span>{main.name || config.APP_NAME}</span></a>
-        <nav aria-label="Основное меню"><a href="#welcome-catalog">{main.nav_catalog || 'Возможности'}</a>{main.plans?.length ? <a href="#welcome-plans">{main.nav_plans || 'Тарифы'}</a> : null}<a href="#welcome-network">{main.nav_network || 'Состояние сети'}</a></nav>
-        <Group gap="xs"><LanguageSwitcher /><Button onClick={() => { setMode('login'); setAuthOpen(true); }}>{main.secondary_button || 'Войти'}</Button></Group>
+      <header className="access-header welcome-wrap">
+        <a className="welcome-brand" href="#welcome-main">{config.LOGO_URL && <img src={config.LOGO_URL} alt="" />}<span>{brand}</span></a>
+        <nav aria-label="Разделы страницы">
+          <a href="#welcome-catalog">{main.nav_catalog || 'Возможности'}</a>
+          {!!main.plans?.length && <a href="#welcome-plans">{main.nav_plans || 'Тарифы'}</a>}
+          {monitor.enabled && <a href="#welcome-network">{main.nav_network || 'Статус сети'}</a>}
+        </nav>
+        <Group gap="xs" wrap="nowrap"><LanguageSwitcher /><Button variant="default" onClick={() => openCabinet('login')}>{main.secondary_button || 'Войти'}</Button></Group>
       </header>
       <main id="welcome-main" className="welcome-wrap">
-        <section className="welcome-hero">
-          <div className="welcome-copy"><p className="welcome-intro">{main.intro || 'Простой доступ к вашим услугам'}</p><h1>{main.title || 'Всё важное'}<br /><span>{main.accent_title || 'в одном кабинете.'}</span></h1><p className="welcome-description">{main.description || config.APP_DESCRIPTION || 'Личный кабинет, в котором всё уже готово: услуги, оплата, устройства и помощь.'}</p><div className="welcome-actions"><Button size="lg" onClick={() => { setMode(registerEnabled ? 'register' : 'login'); setAuthOpen(true); }}>{main.primary_button || (registerEnabled ? 'Начать сейчас' : 'Войти в кабинет')}</Button><Button size="lg" variant="default" onClick={() => { setMode('login'); setAuthOpen(true); }}>{main.login_button || 'У меня уже есть аккаунт'}</Button></div><p className="welcome-compatibility">{main.compatibility || 'iPhone · Android · Windows · macOS'}</p></div>
-          <div id="welcome-network" className="welcome-hero-side welcome-network">
-            {monitor.enabled
-              ? <ServerMonitor monitor={monitor} />
-              : <WelcomeInfrastructure cards={main.hero_cards} onStart={() => { setMode(registerEnabled ? 'register' : 'login'); setAuthOpen(true); }} />}
+        <section className="access-hero" aria-labelledby="access-title">
+          <div className="access-hero__copy">
+            <p className="access-kicker"><IconShieldLock size={15} aria-hidden="true" />{main.intro || 'Защищённый удалённый доступ'}</p>
+            <h1 id="access-title">{main.title || 'Управляйте доступом'} <span>{main.accent_title || 'в одном кабинете.'}</span></h1>
+            <p className="access-lead">{main.description || config.APP_DESCRIPTION || 'Подключайте устройства, проверяйте расход трафика и продлевайте подписку в vBios Access.'}</p>
+            <Group className="access-hero__actions" gap="sm">
+              <Button size="lg" rightSection={<IconArrowRight size={19} />} onClick={begin}>{main.primary_button || (registerEnabled ? 'Создать аккаунт' : 'Открыть кабинет')}</Button>
+              {registerEnabled && <Button size="lg" variant="default" onClick={() => openCabinet('login')}>{main.login_button || 'У меня есть аккаунт'}</Button>}
+            </Group>
+            <p className="access-compat"><IconDevices size={17} aria-hidden="true" />{main.compatibility || 'iPhone · Android · Windows · macOS'}</p>
+          </div>
+          <div className="access-preview">
+            <div className="access-preview__header"><span><IconActivity size={20} aria-hidden="true" />{monitor.enabled ? 'Мониторинг сети' : 'Возможности кабинета'}</span>{monitor.enabled && <a href="#welcome-network">Подробнее <IconArrowRight size={15} aria-hidden="true" /></a>}</div>
+            {monitor.enabled ? <>
+              <p className="access-preview__metric">{nodes.length ? <>{onlineNodes} <small>из {nodes.length} онлайн</small></> : <small>Данные пока недоступны</small>}</p>
+              <ul className="access-preview__nodes">
+                {nodes.slice(0, 4).map((node, index) => <li key={node.name + index}><span>{node.name}</span><strong>{node.status === 'online' ? 'Доступен' : node.status === 'offline' ? 'Недоступен' : node.status === 'maintenance' ? 'Техработы' : 'Нет данных'}</strong></li>)}
+              </ul>
+            </> : <div className="access-preview__tools">
+              <div><IconDevices size={23} aria-hidden="true" /><span><strong>Устройства</strong><small>Подключение и лимиты подписки</small></span></div>
+              <div><IconActivity size={23} aria-hidden="true" /><span><strong>Трафик</strong><small>История расхода и доступный объём</small></span></div>
+              <div><IconWallet size={23} aria-hidden="true" /><span><strong>Баланс SHM</strong><small>Пополнения, заказы и продления</small></span></div>
+            </div>}
           </div>
         </section>
-
-        <section className="crypto-showcase" aria-label="Безопасность и возможности платформы">
-          <div className="crypto-showcase__copy">
-            <span className="crypto-kicker"><IconShieldLock size={15} /> {main.security_kicker || 'Защищённый удалённый доступ'}</span>
-            <h2>{main.security_title || 'Доступ к вашим сервисам — под контролем.'}</h2>
-            <p>{main.security_description || 'Единый кабинет для управления доступом, устройствами и оплатой с прозрачным статусом каждой операции.'}</p>
-            <div className="crypto-trust-row">
-              {securityBadges.map((badge: { label?: string; icon?: string }, index: number) => {
-                const Icon = securityIcons[badge.icon as keyof typeof securityIcons] || IconShieldLock;
-                return <span key={`${badge.label || 'badge'}-${index}`}><Icon size={16} /> {badge.label}</span>;
-              })}
-            </div>
-          </div>
-          <div className="crypto-wallet-card" aria-label={main.security_card_aria || 'Предпросмотр защищённого удалённого доступа'}>
-            <div className="crypto-wallet-card__top"><span className="crypto-wallet-card__brand"><span className="crypto-orb" /> {main.security_card_title || 'vBios Access'}</span><span className="crypto-live"><i /> {main.security_card_status || 'КАБИНЕТ'}</span></div>
-            <div className="crypto-wallet-card__balance"><small>{main.security_card_label || 'Управление доступом'}</small><strong>{main.security_card_value || 'Под контролем'}</strong><span>{main.security_card_change || 'Настройки доступны в кабинете'}</span></div>
-            <div className="crypto-chart" aria-hidden="true"><span /><span /><span /><span /><span /><span /><span /><span /></div>
-            <div className="crypto-wallet-card__chain"><span className="crypto-chain-dots"><i /><i /><i /></span><div><strong>{main.security_network_title || 'Удалённый доступ'}</strong><small>{main.security_network_subtitle || 'Сервисы · Устройства · Поддержка'}</small></div><IconArrowRight size={17} /></div>
+        <section className="access-security" aria-labelledby="access-security-heading">
+          <div><h2 id="access-security-heading">{main.security_title || 'Контроль над аккаунтом и оплатой'}</h2><p>{main.security_description || 'Управляйте способами входа, проверяйте историю операций и следите за устройствами своей подписки.'}</p></div>
+          <div className="access-security__cards">
+            {(config.PASSKEY_AUTH_DISABLED === 'false' || telegramEnabled || providers.length > 0) && <article><IconKey size={22} aria-hidden="true" /><h3>Способы входа</h3><p>{[config.PASSKEY_AUTH_DISABLED === 'false' && 'Passkey', telegramEnabled && 'Telegram', ...providers.map(provider => ({ google: 'Google', yandex: 'Яндекс', vk: 'VK', github: 'GitHub' })[provider] || provider)].filter(Boolean).join(' · ')}</p></article>}
+            <article><IconShieldLock size={22} aria-hidden="true" /><h3>Управление подпиской</h3><p>Просматривайте устройства и меняйте ссылку доступа в настройках подписки.</p></article>
+            <article><IconWallet size={22} aria-hidden="true" /><h3>Оплата с баланса</h3><p>Сумма заказа показывается до подтверждения. Пополнения и списания видны в истории SHM.</p></article>
           </div>
         </section>
+        <LandingPlans main={main} onStart={begin} />
+        {monitor.enabled && <section id="welcome-network" className="access-network" aria-label="Состояние сети"><ServerMonitor monitor={monitor} /></section>}
+        <LandingSections main={main} nodes={nodes} onStart={begin} />
+      </main>
 
-        <div className="welcome-service-rail" aria-label="Как работает сервис">{(main.visual_steps || [{title:'Выберите подписку'},{title:'Подключите устройство'},{title:'Управляйте в кабинете'}]).map((item: {title: string}, index: number) => <span key={index}><i aria-hidden="true">✦</i>{item.title}</span>)}</div>
-        <LandingPlans main={main} onStart={() => { setMode(registerEnabled ? 'register' : 'login'); setAuthOpen(true); }} />
-        <LandingSections main={main} nodes={monitor.nodes || []} onStart={() => { setMode(registerEnabled ? 'register' : 'login'); setAuthOpen(true); }} />
-        </main>
       <Modal opened={authOpen} onClose={() => setAuthOpen(false)} centered size={460} padding={0} withCloseButton title={mode === 'login' ? 'Личный кабинет' : 'Создать аккаунт'} className="welcome-auth-modal">
       <Card className="auth-card" withBorder radius="md" p="xl" w={400}>
         <Stack gap="lg">
