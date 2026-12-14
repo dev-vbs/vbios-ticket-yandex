@@ -244,3 +244,94 @@
 }
 .cabinet-breadcrumb { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 16px; font-size: .8125rem; color: var(--ui-muted); }
 .cabinet-breadcrumb a { color: var(--ui-accent-strong); text-underline-offset: 3px; }
+
+/* Fintech workspace surfaces shared by authenticated routes. */
+.vpn-cabinet {
+  --cabinet-glass: var(--ui-surface);
+  --cabinet-glow: var(--ui-accent-soft);
+  --cabinet-cta: #3157cf;
+  --cabinet-cta-text: #fff;
+}
+[data-mantine-color-scheme="dark"] .vpn-cabinet {
+  --ui-page: #080e1c;
+  --ui-surface: #121d30;
+  --ui-surface-soft: #17243a;
+  --ui-surface-hover: #1e3047;
+  --ui-border: #293e55;
+  --ui-border-strong: #455d74;
+  --ui-text: #f1f6fe;
+  --ui-muted: #aebed3;
+  --ui-accent: #7ce4d1;
+  --ui-accent-strong: #a1f3e5;
+  --ui-accent-soft: #153a43;
+  --ui-funds: #122f41;
+  --ui-shadow: 0 16px 42px #0003;
+  --cabinet-glass: #122036e6;
+  --cabinet-glow: #173a4b;
+  --cabinet-cta: #86ead6;
+  --cabinet-cta-text: #092528;
+}
+.vpn-cabinet.cabinet-shell {
+  color: var(--ui-text);
+  background: radial-gradient(ellipse at 90% 0%, var(--cabinet-glow), transparent 36rem), var(--ui-page);
+}
+.vpn-cabinet .vpn-header,
+.vpn-cabinet .vpn-bottom-nav {
+  background: var(--cabinet-glass);
+  backdrop-filter: blur(16px);
+}
+.vpn-cabinet .vpn-sidebar {
+  background: radial-gradient(ellipse at top left, #163748, transparent 72%), #101a2b;
+  border-color: #2b4259;
+}
+.vpn-cabinet .vpn-sidebar__nav a { min-height: 44px; }
+.vpn-cabinet .vpn-sidebar__caption::before { display: none; }
+.vpn-cabinet .vpn-sidebar__group + .vpn-sidebar__group { border-top-style: solid; }
+.vpn-cabinet .cabinet-main :is(.page-header, .cabinet-header, .cabinet-page-heading) {
+  padding: clamp(16px, 3vw, 28px);
+  border: 1px solid var(--ui-border);
+  border-radius: 21px;
+  background: radial-gradient(ellipse at top left, var(--cabinet-glow), transparent 74%), var(--cabinet-glass);
+}
+.vpn-cabinet .cabinet-page-heading h1 { letter-spacing: -.035em; font-size: clamp(25px, 3.6vw, 36px); }
+.vpn-cabinet .cabinet-main :is(.cabinet-panel, .vpn-finance-panel, .profile-card, .ticket-list-panel, .ticket-chat-panel, .ticket-inbox, .hwid-panel, .remna-features, .service-connection-card) {
+  background: linear-gradient(145deg, var(--cabinet-glass), var(--ui-surface)) !important;
+}
+.vpn-cabinet .dashboard-funds {
+  background: radial-gradient(ellipse at top right, var(--cabinet-glow), transparent 75%), var(--ui-funds) !important;
+}
+.vpn-cabinet .dashboard-pay { background: var(--cabinet-cta); color: var(--cabinet-cta-text); }
+.vpn-cabinet .dashboard-pay:hover { filter: brightness(.94); }
+.vpn-cabinet .dashboard-deposits { padding: clamp(15px, 3vw, 24px); }
+.dashboard-deposits .panel-title p { color: var(--ui-muted); margin: 3px 0 0; font-size: 13px; }
+.dashboard-deposits__plot {
+  display: flex;
+  align-items: stretch;
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 0;
+  gap: clamp(4px, 2vw, 16px);
+}
+.dashboard-deposits__plot li {
+  display: grid;
+  grid-template-rows: auto 110px auto;
+  gap: 9px;
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.dashboard-deposits__plot strong { font-size: clamp(10px, 1.5vw, 14px); overflow-wrap: anywhere; }
+.dashboard-deposits__date { color: var(--ui-muted); font-size: 11px; }
+.dashboard-deposits__track { display: flex; align-items: flex-end; justify-content: center; background: var(--ui-surface-soft); border-radius: 8px; overflow: hidden; }
+.dashboard-deposits__track i { display: block; width: min(68%, 54px); background: linear-gradient(var(--ui-accent), var(--cabinet-cta)); border-radius: 6px 6px 0 0; }
+.vpn-cabinet :is(a, button, summary):focus-visible { outline: 2px solid var(--ui-accent); outline-offset: 2px; }
+@media (max-width: 640px) {
+  .vpn-cabinet .dashboard-deposits .panel-title { flex-wrap: wrap; }
+  .dashboard-deposits__plot li { grid-template-rows: auto 82px auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vpn-cabinet :is(a, button) { transition: none; }
+}
+
+.cabinet-news-heading { border-block-end: 1px solid var(--ui-border); padding-block-end: 16px; }

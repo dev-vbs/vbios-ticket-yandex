@@ -51,7 +51,7 @@ export default function HelpPage() {
   const download = safeLink(platform.download_url || app.download_url);
   const docs = safeLink(app.docs);
   return <Stack gap="lg" className="help-page help-centre">
-    <header className="help-heading"><div><Title order={1}>Помощь с подключением</Title><Text c="dimmed" mt={8}>Выберите приложение и устройство. Подключим вас шаг за шагом.</Text></div><Button component={Link} to="/services" variant="default" rightSection={<IconArrowRight size={16} />}>Мои услуги</Button></header>
+    <header className="help-heading cabinet-page-heading"><div><Title order={1}>Помощь с подключением</Title><Text c="dimmed" mt={8}>Выберите приложение и устройство. Подключим вас шаг за шагом.</Text></div><Button component={Link} to="/services" variant="default" rightSection={<IconArrowRight size={16} />}>Мои услуги</Button></header>
     {failed && <Alert color="orange" title="Не удалось обновить инструкции">Показана базовая инструкция HAPP.<Button size="xs" variant="subtle" onClick={() => setRevision(value => value + 1)} leftSection={<IconRefresh size={14} />}>Повторить</Button></Alert>}
     {loading ? <Stack aria-label="Загрузка инструкций"><Skeleton height={92} radius="lg" /><Skeleton height={320} radius="lg" /></Stack> : <>
       <Paper withBorder radius="lg" p="lg" className="help-selector"><Text fw={600} mb="sm">1. Выберите приложение</Text><Group gap="xs">{catalogue.map(item => <Button key={item.name} variant={item.name === app.name ? 'filled' : 'default'} aria-pressed={item.name === app.name} onClick={() => setSelected(item.name)} leftSection={item.name === app.name ? <IconCheck size={15} /> : undefined}>{item.name}</Button>)}</Group></Paper>

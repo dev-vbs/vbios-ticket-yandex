@@ -66,7 +66,7 @@ export default function NewsDetail() {
     <Button component={Link} to="/notifications" variant="subtle" leftSection={<IconArrowLeft size={16} />} w="fit-content">Все уведомления</Button>
     <article className="vpn-finance-panel" style={{ padding: 'clamp(20px, 4vw, 36px)' }}>
       <Stack gap="md">
-        <div><Title order={1}>{news.title || 'Новость vBios'}</Title><Text c="dimmed" size="sm" mt={6}>{news.created || ''}</Text></div>
+        <div className="cabinet-news-heading"><Title order={1}>{news.title || 'Новость vBios'}</Title><Text c="dimmed" size="sm" mt={6}>{news.created || ''}</Text></div>
         {image && <Image src={image} alt="" radius="md" maw={720} fit="cover" />}
         <Text style={{ whiteSpace: 'pre-wrap', lineHeight: 1.7 }}>{news.body || ''}</Text>
         <Group gap="sm" mt="sm">

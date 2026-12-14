@@ -979,7 +979,7 @@ export default function Tickets() {
       pb={isMobile ? 100 : 0}
     >
       <Group className="page-header" justify="space-between" align="center" wrap="nowrap">
-        <div><span className="cabinet-breadcrumb">vBios Access · центр поддержки</span><Text component="h1" className="page-header__title" fw={700}>{t('tickets.title')}</Text><p className="page-header__description">Вопросы по доступу, оплате и настройкам — в одной переписке.</p></div>
+        <div><Text component="h1" className="page-header__title" fw={700}>{t('tickets.title')}</Text><p className="page-header__description">Вопросы по доступу, оплате и настройкам — в одной переписке.</p></div>
         <Button className="ticket-hero-cta" leftSection={<IconPlus size={16} />} radius="xl" onClick={openCreate}>
           Начать диалог
         </Button>

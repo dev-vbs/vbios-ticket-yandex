@@ -14,7 +14,7 @@ import './CabinetDesign.css';
 
 const desktopItems = [
   { path: '/', label: 'Главная', icon: IconLayoutDashboard },
-  { path: '/services', label: 'Мой VPN', icon: IconShieldLock },
+  { path: '/services', label: 'Мои услуги', icon: IconShieldLock },
   { path: '/balance', label: 'Баланс', icon: IconWallet },
   { path: '/operations', label: 'Операции', icon: IconReceipt },
   { path: '/notifications', label: 'Уведомления', icon: IconBell },

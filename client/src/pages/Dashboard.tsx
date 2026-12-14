@@ -95,6 +95,8 @@ export default function Dashboard() {
     return () => { cancelled = true; window.clearInterval(timer); document.removeEventListener('visibilitychange', visible); };
   }, []);
   const activeServices = useMemo(() => services.filter((service) => service.status === 'ACTIVE' || service.status === 'active'), [services]);
+  const recentDeposits = payments.slice(0, 5).reverse();
+  const maxDeposit = Math.max(1, ...recentDeposits.map(paymentAmount));
   const hasBalance = Number(user?.balance || 0) > 0;
   const { hasNewTicketMessages } = useStore();
   const expiringServices = activeServices.filter((service) => expiry(service.expire));
@@ -136,7 +138,7 @@ export default function Dashboard() {
       {servicesAllowed && <section className="cabinet-panel dashboard-connections" aria-labelledby="connections-heading">
         <div className="panel-title"><h2 id="connections-heading">Мои подключения{servicesUpdated && <span className="dashboard-count">{activeServices.length}</span>}</h2><Link className="dashboard-text-action" to="/services?order=1"><IconPlus size={16} />Купить VPN</Link></div>
         {serviceError && <div role="alert" className="dashboard-inline-error">Не удалось обновить услуги.{servicesUpdated ? ' Показаны ранее загруженные данные.' : ' Нажмите «Обновить» для повторной попытки.'}</div>}
-        {loading && !servicesUpdated ? <div className="panel-placeholder" role="status">Загружаем подключения…</div> : !servicesUpdated ? null : activeServices.length === 0 ? <div className="dashboard-onboarding"><div className="dashboard-empty-icon"><IconServer size={26} /></div><h3>Подключите свой первый VPN</h3><p>Выберите тариф, пополните баланс и оформите услугу. Ссылка и инструкция появятся в разделе «Мой VPN».</p><ol><li>Выберите тариф</li><li>Оплатите услугу</li><li>Подключите устройство</li></ol><Link className="dashboard-start" to="/services?order=1">Выбрать тариф<IconArrowRight size={17} /></Link></div> : <div className="connection-list">{activeServices.slice(0, 4).map(service => <Link className="connection-row" key={service.user_service_id} to={`/services/${service.user_service_id}`}><div className="connection-status"><IconCircleCheck size={19} /></div><div className="connection-name"><strong>{service.service?.name || service.name || `Услуга #${service.user_service_id}`}</strong><span>Действует до {formatDate(service.expire)}</span></div><span className="status-live">Активна</span><IconArrowRight size={17} /></Link>)}</div>}
+        {loading && !servicesUpdated ? <div className="panel-placeholder" role="status">Загружаем подключения…</div> : !servicesUpdated ? null : activeServices.length === 0 ? <div className="dashboard-onboarding"><div className="dashboard-empty-icon"><IconServer size={26} /></div><h3>Подключите свой первый VPN</h3><p>Выберите тариф, пополните баланс и оформите услугу. Ссылка и инструкция появятся в разделе «Мои услуги».</p><ol><li>Выберите тариф</li><li>Оплатите услугу</li><li>Подключите устройство</li></ol><Link className="dashboard-start" to="/services?order=1">Выбрать тариф<IconArrowRight size={17} /></Link></div> : <div className="connection-list">{activeServices.slice(0, 4).map(service => <Link className="connection-row" key={service.user_service_id} to={`/services/${service.user_service_id}`}><div className="connection-status"><IconCircleCheck size={19} /></div><div className="connection-name"><strong>{service.service?.name || service.name || `Услуга #${service.user_service_id}`}</strong><span>Действует до {formatDate(service.expire)}</span></div><span className="status-live">Активна</span><IconArrowRight size={17} /></Link>)}</div>}
         {servicesUpdated && activeServices.length > 0 && <Link className="dashboard-section-footer" to="/services">Мои услуги<IconArrowRight size={16} /></Link>}
       </section>}
     </div>}
@@ -152,6 +154,23 @@ export default function Dashboard() {
     </section>}
 
     {monitor.enabled && <ServerMonitor monitor={monitor} />}
+    {operationsAllowed && paymentsUpdated && recentDeposits.length > 0 && (
+      <section className="cabinet-panel dashboard-deposits" aria-labelledby="deposits-heading">
+        <div className="panel-title">
+          <div><h2 id="deposits-heading">Динамика пополнений</h2><p>Последние {recentDeposits.length} операций · ₽</p></div>
+          <Link className="dashboard-text-action" to="/operations">История операций <IconArrowRight size={16} aria-hidden="true" /></Link>
+        </div>
+        <ol className="dashboard-deposits__plot">
+          {recentDeposits.map((payment, index) => (
+            <li key={index}>
+              <strong>{rubles(paymentAmount(payment))} ₽</strong>
+              <span className="dashboard-deposits__track" aria-hidden="true"><i style={{ height: (paymentAmount(payment) / maxDeposit) * 100 + "%" }} /></span>
+              <span className="dashboard-deposits__date">{formatDate(payment.created || payment.date)}</span>
+            </li>
+          ))}
+        </ol>
+      </section>
+    )}
     {operationsAllowed && <section className="cabinet-panel dashboard-payments" aria-labelledby="payments-heading">
       <div className="panel-title"><h2 id="payments-heading">Последние пополнения</h2><Link className="dashboard-text-action" to="/operations">Все операции<IconArrowRight size={16} /></Link></div>
       {paymentError && <div role="alert" className="dashboard-inline-error">Не удалось обновить платежи.{paymentsUpdated ? ' Показаны ранее загруженные данные.' : ' Нажмите «Обновить» для повторной попытки.'}</div>}

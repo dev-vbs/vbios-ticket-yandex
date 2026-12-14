@@ -83,7 +83,7 @@ export default function NotificationsPage() {
   const lowBalance = preferences.balance && relevant.some(s => Number(s.service?.cost) > Number(user?.balance ?? 0));
   const visibleRemna = remnaNotices.filter(n => n.kind === 'traffic' ? preferences.traffic : preferences.devices);
   const showReply = preferences.support && hasReply;
-  return <Stack gap="xl"><header><Title order={1}>Уведомления</Title><Text c="dimmed" mt="sm">Сроки услуг, новости из Telegram и ответы поддержки.</Text></header>
+  return <Stack gap="xl"><header className="cabinet-page-heading"><Title order={1}>Уведомления</Title><Text c="dimmed" mt="sm">Сроки услуг, новости из Telegram и ответы поддержки.</Text></header>
     <PushSettings />
     {broadcastsError && <Alert color="orange">Не удалось загрузить рассылки или сохранить настройку. Попробуйте ещё раз.<Button display="block" mt="sm" size="xs" onClick={() => void load()}>Повторить</Button></Alert>}
     <section className="vpn-finance-panel"><Group justify="space-between" align="flex-start"><div><Title order={3}>Рассылки в кабинете</Title><Text size="sm" c="dimmed" mt={5}>Новости из Telegram и spool будут видны в разделе уведомлений.</Text></div><Switch checked={broadcastsEnabled} disabled={broadcastsBusy} onChange={event => void changeBroadcasts(event.currentTarget.checked)} aria-label="Получать рассылки в личном кабинете" /></Group></section>

@@ -531,7 +531,7 @@ export default function Profile() {
     <Stack gap="lg" className="profile-page">
 
 
-      <header className="page-header"><Title className="page-header__title" order={1}>{t('profile.title')}</Title></header>
+      <header className="page-header cabinet-page-heading"><Title className="page-header__title" order={1}>{t('profile.title')}</Title></header>
 
 
 
