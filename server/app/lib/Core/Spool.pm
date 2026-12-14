@@ -203,7 +203,11 @@ sub process_one { # for spool.pl
     }
     switch_user( $task->{user_id } );
 
-    if ( my $usi = $task->{settings}->{user_service_id} ) {
+    # The native addon handler reconciles durable receipts even after order removal.
+    my $native_addon = ($task->{event}->{kind} // '') eq 'Remnawave'
+        && ($task->{event}->{method} // '') eq 'task_fulfill_addon';
+
+    if ( !$native_addon && (my $usi = $task->{settings}->{user_service_id}) ) {
         my $us = get_service('us', _id => $usi );
         unless ( $us ) {
             $spool->finish_task(

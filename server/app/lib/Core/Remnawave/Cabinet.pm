@@ -421,78 +421,84 @@ sub _recover_pending_addon {
     my ($locked)=$self->dbh->selectrow_array('SELECT GET_LOCK(?, 5)',undef,$lock);
     die 'Addon busy; retry task' unless $locked;
     my $result=eval {
-    my $desired=eval { decode_json($ledger->{desired} || '') };
-    die 'Invalid pending addon desired JSON' if $@;
-    $self->_validate_pending_addon_desired($desired);
-    my $id=$self->_remna_id($target);
-    die 'Pending addon Remnawave binding changed'
-        unless "$desired->{id}" eq "$id";
+        $ledger=$self->dbh->selectrow_hashref(
+            'SELECT * FROM remnawave_addon_ledger WHERE order_id=? AND user_id=?',undef,$order_id,$uid);
+        die 'Pending addon ledger changed' unless $ledger && $ledger->{target_id} == $target_id;
+        if ($ledger->{applied}) { {ok=>1,already_applied=>1}; }
+        else {
+            my $desired=eval { decode_json($ledger->{desired} || '') };
+            die 'Invalid pending addon desired JSON' if $@;
+            $self->_validate_pending_addon_desired($desired);
+            my $id=$self->_remna_id($target);
+            die 'Pending addon Remnawave binding changed'
+                unless "$desired->{id}" eq "$id";
 
-    my $updated=$self->_remna_response($self->_request(path=>"/api/users/$id"));
-    die 'Invalid user response' unless ref($updated) eq 'HASH';
-    my %patch=(id=>0+$id);
-    my %effective=%$desired;
-    $patch{hwidDeviceLimit}=0+$desired->{hwidDeviceLimit}
-        if exists $desired->{hwidDeviceLimit}
-            && (!defined($updated->{hwidDeviceLimit}) || $updated->{hwidDeviceLimit} != $desired->{hwidDeviceLimit});
-    $patch{trafficLimitBytes}=0+$desired->{trafficLimitBytes}
-        if exists $desired->{trafficLimitBytes}
-            && (!defined($updated->{trafficLimitBytes}) || $updated->{trafficLimitBytes} != $desired->{trafficLimitBytes});
-    # A replayed older order must never roll back a newer entitlement.  If a
-    # larger finite value is already upstream, retain it and only close the
-    # older receipt; the newer ledger remains the source of the larger value.
-    for my $field (qw(hwidDeviceLimit trafficLimitBytes)) {
-        next unless exists $desired->{$field};
-        if (defined($updated->{$field}) && !ref($updated->{$field})
-            && "$updated->{$field}" =~ /^\d+$/
-            && ($updated->{$field} == 0 || $updated->{$field} > $desired->{$field})) {
-            $effective{$field}=0+$updated->{$field};
-            delete $patch{$field};
+            my $updated=$self->_remna_response($self->_request(path=>"/api/users/$id"));
+            die 'Invalid user response' unless ref($updated) eq 'HASH';
+            my %patch=(id=>0+$id);
+            my %effective=%$desired;
+            $patch{hwidDeviceLimit}=0+$desired->{hwidDeviceLimit}
+                if exists $desired->{hwidDeviceLimit}
+                    && (!defined($updated->{hwidDeviceLimit}) || $updated->{hwidDeviceLimit} != $desired->{hwidDeviceLimit});
+            $patch{trafficLimitBytes}=0+$desired->{trafficLimitBytes}
+                if exists $desired->{trafficLimitBytes}
+                    && (!defined($updated->{trafficLimitBytes}) || $updated->{trafficLimitBytes} != $desired->{trafficLimitBytes});
+            # A replayed older order must never roll back a newer entitlement.  If a
+            # larger finite value is already upstream, retain it and only close the
+            # older receipt; the newer ledger remains the source of the larger value.
+            for my $field (qw(hwidDeviceLimit trafficLimitBytes)) {
+                next unless exists $desired->{$field};
+                if (defined($updated->{$field}) && !ref($updated->{$field})
+                    && "$updated->{$field}" =~ /^\d+$/
+                    && ($updated->{$field} == 0 || $updated->{$field} > $desired->{$field})) {
+                    $effective{$field}=0+$updated->{$field};
+                    delete $patch{$field};
+                }
+            }
+            if (exists $desired->{activeInternalSquads}) {
+                my %squads=map { (ref($_) ? $_->{uuid} : $_)=>1 } @{$updated->{activeInternalSquads} || []};
+                $squads{$_}=1 for @{$desired->{activeInternalSquads}};
+                $effective{activeInternalSquads}=[sort keys %squads];
+                my %current=map { (ref($_) ? $_->{uuid} : $_)=>1 } @{$updated->{activeInternalSquads} || []};
+                $patch{activeInternalSquads}=$effective{activeInternalSquads}
+                    if grep { !$current{$_} } @{$desired->{activeInternalSquads}};
+            }
+            if (keys %patch > 1) {
+                $self->_request(path=>'/api/users',method=>'patch',content=>{%patch});
+                $updated=$self->_remna_response($self->_request(path=>"/api/users/$id"));
+                die 'Update not confirmed' unless ref($updated) eq 'HASH';
+            }
+            for my $field (qw(hwidDeviceLimit trafficLimitBytes)) {
+                die 'Limit not confirmed'
+                    if exists($desired->{$field})
+                        && (!defined($updated->{$field})
+                            || ($updated->{$field} != 0 && $updated->{$field} < $desired->{$field}));
+                $effective{$field}=0+$updated->{$field}
+                    if exists($effective{$field}) && defined($updated->{$field})
+                        && ($updated->{$field} == 0 || $updated->{$field} > $effective{$field});
+            }
+            if ($desired->{activeInternalSquads}) {
+                my %got=map { (ref($_) ? $_->{uuid} : $_)=>1 } @{$updated->{activeInternalSquads} || []};
+                die 'Locations not confirmed' if grep { !$got{$_} } @{$desired->{activeInternalSquads}};
+            }
+            my $target_object=get_service('USObject',_id=>$target->{user_service_id});
+            die 'Target service unavailable' unless $target_object;
+            my $target_settings=decode_json($target->{settings} || '{}') || {};
+            $target_settings->{hwidDeviceLimit}=$effective{hwidDeviceLimit}
+                if exists $effective{hwidDeviceLimit};
+            $target_settings->{trafficLimitBytes}=$effective{trafficLimitBytes}
+                if exists $effective{trafficLimitBytes};
+            $target_settings->{activeInternalSquads}=$effective{activeInternalSquads}
+                if exists $desired->{activeInternalSquads};
+            die 'Unable to save service settings'
+                unless defined $target_object->set_settings($target_settings);
+            my $saved=$self->dbh->do(
+                'UPDATE remnawave_addon_ledger SET applied=1,applied_at=CURRENT_TIMESTAMP WHERE order_id=? AND user_id=?',
+                undef,$order_id,$self->user_id);
+            die 'Unable to confirm addon ledger' unless $saved;
+            $self->_cabinet_invalidate($target,$id);
+            {ok=>1,recovered=>1};
         }
-    }
-    if (exists $desired->{activeInternalSquads}) {
-        my %squads=map { (ref($_) ? $_->{uuid} : $_)=>1 } @{$updated->{activeInternalSquads} || []};
-        $squads{$_}=1 for @{$desired->{activeInternalSquads}};
-        $effective{activeInternalSquads}=[sort keys %squads];
-        my %current=map { (ref($_) ? $_->{uuid} : $_)=>1 } @{$updated->{activeInternalSquads} || []};
-        $patch{activeInternalSquads}=$effective{activeInternalSquads}
-            if grep { !$current{$_} } @{$desired->{activeInternalSquads}};
-    }
-    if (keys %patch > 1) {
-        $self->_request(path=>'/api/users',method=>'patch',content=>{%patch});
-        $updated=$self->_remna_response($self->_request(path=>"/api/users/$id"));
-        die 'Update not confirmed' unless ref($updated) eq 'HASH';
-    }
-    for my $field (qw(hwidDeviceLimit trafficLimitBytes)) {
-        die 'Limit not confirmed'
-            if exists($desired->{$field})
-                && (!defined($updated->{$field})
-                    || ($updated->{$field} != 0 && $updated->{$field} < $desired->{$field}));
-        $effective{$field}=0+$updated->{$field}
-            if exists($effective{$field}) && defined($updated->{$field})
-                && ($updated->{$field} == 0 || $updated->{$field} > $effective{$field});
-    }
-    if ($desired->{activeInternalSquads}) {
-        my %got=map { (ref($_) ? $_->{uuid} : $_)=>1 } @{$updated->{activeInternalSquads} || []};
-        die 'Locations not confirmed' if grep { !$got{$_} } @{$desired->{activeInternalSquads}};
-    }
-    my $target_object=get_service('USObject',_id=>$target->{user_service_id});
-    die 'Target service unavailable' unless $target_object;
-    my $target_settings=decode_json($target->{settings} || '{}') || {};
-    $target_settings->{hwidDeviceLimit}=$effective{hwidDeviceLimit}
-        if exists $effective{hwidDeviceLimit};
-    $target_settings->{trafficLimitBytes}=$effective{trafficLimitBytes}
-        if exists $effective{trafficLimitBytes};
-    $target_settings->{activeInternalSquads}=$effective{activeInternalSquads}
-        if exists $desired->{activeInternalSquads};
-    die 'Unable to save service settings'
-        unless defined $target_object->set_settings($target_settings);
-    my $saved=$self->dbh->do(
-        'UPDATE remnawave_addon_ledger SET applied=1,applied_at=CURRENT_TIMESTAMP WHERE order_id=? AND user_id=?',
-        undef,$order_id,$self->user_id);
-    die 'Unable to confirm addon ledger' unless $saved;
-    $self->_cabinet_invalidate($target,$id);
-    {ok=>1,recovered=>1};
     };
     my $error=$@;
     $self->dbh->selectrow_array('SELECT RELEASE_LOCK(?)',undef,$lock);
@@ -652,12 +658,12 @@ sub fulfill_addon {
         else {
             my ($pending)=$self->dbh->selectrow_array('SELECT order_id FROM remnawave_addon_ledger WHERE user_id=? AND target_id=? AND applied=0 AND order_id<>? LIMIT 1',undef,$self->user_id,$meta->{target},$order->{user_service_id});
             if ($pending) { {recover_pending_order=>0+$pending,target_id=>0+$meta->{target}}; }
+            elsif ($ledger) { {recover_current_order=>1}; }
             else {
                 my $def=decode_json($meta->{definition});
                 my $id=$self->_remna_id($target);
                 my $desired;
-                if ($ledger) { $desired=decode_json($ledger->{desired}); }
-                else {
+                {
                     my $u=$self->_remna_response($self->_request(path=>"/api/users/$id"));
                     die 'Invalid user' unless ref($u) eq 'HASH';
                     $desired={id=>$id};
@@ -678,29 +684,22 @@ sub fulfill_addon {
                     die 'Unable to persist addon ledger' unless $saved;
                 }
                 die 'Binding changed' unless ref($desired) eq 'HASH' && $desired->{id} == $id;
-                my $updated;
-                if ($ledger) {
-                    # A previous attempt may have committed Remnawave before the
-                    # local settings write failed. Reconcile without reapplying.
-                    $updated=$self->_remna_response($self->_request(path=>"/api/users/$id"));
-                } else {
-                    # Remnawave UsersController.updateUser accepts this exact
-                    # PATCH body (UpdateUserBodyDto): numeric id plus the
-                    # entitlement field. Do not send SHM-only metadata upstream.
-                    my %patch=(id=>0+$desired->{id});
-                    $patch{hwidDeviceLimit}=0+$desired->{hwidDeviceLimit}
-                        if exists $desired->{hwidDeviceLimit};
-                    $patch{trafficLimitBytes}=0+$desired->{trafficLimitBytes}
-                        if exists $desired->{trafficLimitBytes};
-                    $patch{activeInternalSquads}=$desired->{activeInternalSquads}
-                        if exists $desired->{activeInternalSquads};
-                    $self->_request(path=>'/api/users',method=>'patch',content=>{ %patch });
-                    # Confirm the persisted entitlement with the same
-                    # GET /api/users/{id} operation described by the OpenAPI
-                    # contract. A successful PATCH response alone is not proof
-                    # that the limit is visible/enforced yet.
-                    $updated=$self->_remna_response($self->_request(path=>"/api/users/$id"));
-                }
+                # Remnawave UsersController.updateUser accepts this exact
+                # PATCH body (UpdateUserBodyDto): numeric id plus the
+                # entitlement field. Do not send SHM-only metadata upstream.
+                my %patch=(id=>0+$desired->{id});
+                $patch{hwidDeviceLimit}=0+$desired->{hwidDeviceLimit}
+                    if exists $desired->{hwidDeviceLimit};
+                $patch{trafficLimitBytes}=0+$desired->{trafficLimitBytes}
+                    if exists $desired->{trafficLimitBytes};
+                $patch{activeInternalSquads}=$desired->{activeInternalSquads}
+                    if exists $desired->{activeInternalSquads};
+                $self->_request(path=>'/api/users',method=>'patch',content=>{ %patch });
+                # Confirm the persisted entitlement with the same
+                # GET /api/users/{id} operation described by the OpenAPI
+                # contract. A successful PATCH response alone is not proof
+                # that the limit is visible/enforced yet.
+                my $updated=$self->_remna_response($self->_request(path=>"/api/users/$id"));
                 die 'Update not confirmed' unless ref($updated) eq 'HASH';
                 for my $field (qw(hwidDeviceLimit trafficLimitBytes)) {
                     die 'Limit not confirmed' if exists($desired->{$field}) && ($updated->{$field} // -1)!=$desired->{$field};
@@ -733,6 +732,9 @@ sub fulfill_addon {
     my $error=$@;
     $self->dbh->selectrow_array('SELECT RELEASE_LOCK(?)',undef,$lock);
     die $error if $error;
+    if (ref($result) eq 'HASH' && $result->{recover_current_order}) {
+        return $self->_recover_pending_addon(order_id=>$order->{user_service_id},target_id=>$meta->{target});
+    }
     if (ref($result) eq 'HASH' && $result->{recover_pending_order}) {
         my $pending=$result->{recover_pending_order};
         my $recovered=eval {

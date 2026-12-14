@@ -202,7 +202,7 @@ eval { $client->fulfill_addon(order_id=>11) };
 like($@,qr/patch failed/,'upstream failure propagates to local task');
 my ($failed_task_status,$failed_task_answer)=$client->task_fulfill_addon(bless({settings=>{user_service_id=>11}},'FakeTask'));
 is($failed_task_status,0,'native spool handler keeps unconfirmed fulfillment in retryable failure state');
-like($failed_task_answer->{error},qr/confirmed|limit/i,'failed task reports confirmation error for spool history');
+like($failed_task_answer->{error},qr/patch failed/i,'failed task reports confirmation error for spool history');
 my $ledger=$ledger{11};
 is(JSON::PP::decode_json($ledger->{desired})->{trafficLimitBytes},1500,'absolute desired limit stored before external write');
 ok(!$ledger->{applied},'failed write not marked applied');
@@ -218,6 +218,14 @@ is($client->{user}{trafficLimitBytes},1500,'retry does not grant duplicate traff
 is($last_patch->{id},123,'Remnawave user update uses the API numeric id');
 is($last_patch->{trafficLimitBytes},1500,'Remnawave PATCH uses OpenAPI trafficLimitBytes field');
 ok(!exists($last_patch->{settings}),'SHM settings are not sent as unsupported Remnawave fields');
+# Retry an absolute receipt when the first write never reached Remnawave.
+$ledger{11}{applied}=0;
+$client->{user}={id=>123,trafficLimitBytes=>1000};
+my ($retry_status)=$client->task_fulfill_addon(bless({settings=>{user_service_id=>11}},'FakeTask'));
+is($retry_status,1,'spool retry succeeds after a PATCH that never applied');
+is($client->{user}{trafficLimitBytes},1500,'retry sends the original absolute traffic limit');
+ok($ledger{11}{applied},'successful retry closes the paid receipt');
+
 $count=scalar grep { ($_->{method} || '') eq 'patch' } @requests;
 $r=$client->fulfill_addon(order_id=>11);
 ok($r->{already_applied},'completed order recognized');
