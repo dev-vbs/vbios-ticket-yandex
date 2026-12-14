@@ -251,6 +251,28 @@ vBios предоставляет доступ к цифровым VPN-услуг
 
 {{ END }}
 
+{{# Число для расширения обрабатывается до анкеты и общего диспетчера. #}}
+{{ IF user.id && message.chat.type == 'private' && !callback_query.id && message.from.id }}
+  {{ addon_input_key = 'vbios:tg:addon-input:' _ user.id _ ':' _ message.from.id }}
+  {{ addon_input = cache.get_json(addon_input_key) }}
+  {{ IF addon_input.target }}
+    {{ IF message.text.match('^/') }}
+      {{ discarded = cache.delete(addon_input_key) }}
+    {{ ELSE }}
+      {{ addon_qty = message.text.trim || '' }}
+      {{ IF !addon_qty.match('^[1-9][0-9]{0,3}$') || addon_qty < addon_input.min || addon_qty > addon_input.max }}
+        {{ tg_api(sendMessage = { text = 'Введите целое число от ' _ addon_input.min _ ' до ' _ addon_input.max _ ' или отправьте /cancel.' }) }}
+        {{ STOP }}
+      {{ END }}
+      {{ discarded = cache.delete(addon_input_key) }}
+      {{ cmd = '/svc_addons' }}
+      {{ args = [addon_input.target, addon_input.index, addon_qty] }}
+      {{ PROCESS service_addon_options }}
+      {{ STOP }}
+    {{ END }}
+  {{ END }}
+{{ END }}
+
 {{# Ввод номера обрабатывается до анкеты и диспетчера команд. #}}
 {{ IF user.id && message.chat.type == 'private' && !callback_query.id && message.from.id && (user.settings.state == 'awaiting_phone' || user.settings.state == 'awaiting_phone_code') && !message.text.match('^/') }}
   {{ phone_input = message.text.trim || '' }}
@@ -1326,9 +1348,15 @@ ID кошелька: {{ payMethod.account_number }}
 
 
 
-{{ CASE ['/svc_addons', '/svc_addon_buy'] }}
+{{ CASE ['/svc_addons', '/svc_addon_buy', '/svc_addon_qty'] }}
 {{ IF !user.id || message.chat.type != 'private' || !callback_query.id }}{{ STOP }}{{ END }}
 {{ tg_api(answerCallbackQuery = { callback_query_id = callback_query.id }) }}
+{{ addon_input_key = 'vbios:tg:addon-input:' _ user.id _ ':' _ callback_query.from.id }}
+{{ discarded = cache.delete(addon_input_key) }}
+{{ PROCESS service_addon_options }}
+{{ STOP }}
+
+{{ BLOCK service_addon_options }}
 {{ IF !args.0.match('^[1-9][0-9]{0,9}$') }}{{ STOP }}{{ END }}
 {{ target = args.0 }}
 {{ owned = user.services.list_for_api('usi', target) }}
@@ -1364,12 +1392,30 @@ ID кошелька: {{ payMethod.account_number }}
       {{ END }}
     {{ END }}
   {{ END }}
+{{ ELSIF cmd == '/svc_addon_qty' }}
+  {{ IF !args.1.match('^[0-9]{1,6}$') }}{{ STOP }}{{ END }}
+  {{ offer = catalog.addons.item(args.1) }}
+  {{ TEXT = 'Расширение сейчас недоступно. Откройте список расширений заново.' }}
+  {{ IF offer.key && !offer.unavailable_reason && offer.max_quantity > offer.min_quantity }}
+    {{ pending = { target = target, index = args.1, key = offer.key, type = offer.type, service_id = offer.service_id, min = offer.min_quantity, max = offer.max_quantity } }}
+    {{ IF cache.set_json(addon_input_key, pending, 300) }}
+      {{ TEXT = 'Введите целое число от ' _ pending.min _ ' до ' _ pending.max _ '.' }}
+      {{ IF offer.type == 'devices' }}
+        {{ TEXT = TEXT _ ' Одна единица добавляет одно место для устройства.' }}
+      {{ ELSE }}
+        {{ unit_gib = offer.amount_per_unit / 1073741824 }}
+        {{ TEXT = TEXT _ ' Одна единица добавляет ' _ unit_gib _ ' ГиБ.' }}
+      {{ END }}
+    {{ ELSE }}
+      {{ TEXT = 'Ввод количества временно недоступен. Попробуйте позже.' }}
+    {{ END }}
+  {{ END }}
 {{ ELSIF args.1.defined }}
   {{ IF !args.1.match('^[0-9]{1,6}$') || !args.2.match('^[1-9][0-9]{0,3}$') }}{{ STOP }}{{ END }}
   {{ offer = catalog.addons.item(args.1) }}
   {{ qty = args.2 * 1 }}
   {{ TEXT = 'Расширение или количество недоступно. Откройте список заново.' }}
-  {{ IF offer.key && !offer.unavailable_reason && qty >= offer.min_quantity && qty <= offer.max_quantity }}
+  {{ IF offer.key && !offer.unavailable_reason && qty >= offer.min_quantity && qty <= offer.max_quantity && (!addon_input.target || (offer.key == addon_input.key && offer.type == addon_input.type && offer.service_id == addon_input.service_id)) }}
     {{ total = qty * offer.cost FILTER format('%.2f') }}
     {{ IF offer.type == 'devices' }}
       {{ amount = '+' _ qty _ ' к лимиту устройств' }}
@@ -1386,6 +1432,9 @@ ID кошелька: {{ payMethod.account_number }}
     {{ IF qty > offer.min_quantity }}{{ qty_buttons.push({ text = '−1', callback_data = qty_prefix _ (qty - 1) }) }}{{ END }}
     {{ IF qty < offer.max_quantity }}{{ qty_buttons.push({ text = '+1', callback_data = qty_prefix _ (qty + 1) }) }}{{ END }}
     {{ IF qty_buttons.size }}{{ buttons.push(qty_buttons) }}{{ END }}
+    {{ IF offer.max_quantity > offer.min_quantity }}
+      {{ buttons.push([{ text = '✏️ Ввести количество', callback_data = '/svc_addon_qty ' _ target _ ' ' _ args.1 }]) }}
+    {{ END }}
     {{ nonce = cache.increment(prefix _ 'seq', 3600) }}
     {{ IF nonce && cache.set_json(prefix _ nonce, { key = offer.key, type = offer.type, cost = offer.cost, amount = offer.amount_per_unit, service_id = offer.service_id, qty = qty }, 300) }}
       {{ buttons.push([{ text = 'Подтвердить заказ', callback_data = '/svc_addon_buy ' _ target _ ' ' _ nonce }]) }}
@@ -1406,7 +1455,7 @@ ID кошелька: {{ payMethod.account_number }}
 {{ END }}
 {{ buttons.push([{ text = '‹ К услуге', callback_data = '/service ' _ target }]) }}
 {{ tg_api(sendMessage = { text = TEXT, reply_markup = { inline_keyboard = buttons } }) }}
-{{ STOP }}
+{{ END }}
 
 {{ CASE [ '/service', '/active_service' ] }}
 {{ us = user.services.list_for_api('usi', args.0) }}
