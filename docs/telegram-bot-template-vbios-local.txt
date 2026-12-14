@@ -261,7 +261,16 @@ vBios предоставляет доступ к цифровым VPN-услуг
     {{ ELSE }}
       {{ addon_qty = message.text.trim || '' }}
       {{ IF !addon_qty.match('^[1-9][0-9]{0,3}$') || addon_qty < addon_input.min || addon_qty > addon_input.max }}
-        {{ tg_api(sendMessage = { text = 'Введите целое число от ' _ addon_input.min _ ' до ' _ addon_input.max _ ' или отправьте /cancel.' }) }}
+        {{ addon_input_icon = addon_input.type == 'devices' ? '📱' : '📊' }}
+        {{ addon_input_hint = BLOCK }}
+{{ addon_input_icon }} <b>Проверьте количество</b>
+Отправьте целое число от <b>{{ addon_input.min }}</b> до <b>{{ addon_input.max }}</b> одним сообщением.
+        {{ END }}
+        {{ tg_api(sendMessage = {
+            text = addon_input_hint.trim,
+            parse_mode = 'HTML',
+            reply_markup = { inline_keyboard = [[{ text = '↩️ Отменить ввод', callback_data = '/svc_addons ' _ addon_input.target }]] }
+        }) }}
         {{ STOP }}
       {{ END }}
       {{ discarded = cache.delete(addon_input_key) }}
