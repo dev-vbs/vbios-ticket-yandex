@@ -159,7 +159,7 @@ sub api_data_by_documents {
     return {} unless ref($cfg) eq 'HASH';
 
     my %documents;
-    for my $slug (qw(offer terms privacy consent refund)) {
+    for my $slug (qw(offer terms privacy consent refund agreement)) {
         my $doc = $cfg->{$slug};
         next unless ref($doc) eq 'HASH' && defined($doc->{title}) && !ref($doc->{title})
             && length($doc->{title}) && ref($doc->{sections}) eq 'ARRAY';

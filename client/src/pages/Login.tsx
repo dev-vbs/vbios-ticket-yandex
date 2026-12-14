@@ -21,12 +21,9 @@ import { useStore } from '../store/useStore';
 import { config } from '../config';
 import { useTelegramWebApp } from '../hooks/useTelegramWebApp';
 import LanguageSwitcher from '../components/LanguageSwitcher';
-import DocumentModal from '../components/DocumentModal';
+import { Link } from 'react-router-dom';
+import { useLegalDocuments } from '../hooks/useLegalDocuments';
 import { hasTelegramWebAppAutoAuth, hasTelegramWebAppAuth } from '../constants/webapp';
-
-function isPdf(value: string) {
-  return value.toLowerCase().endsWith('.pdf');
-}
 
 function base64UrlToArrayBuffer(base64url: string): ArrayBuffer {
   const base64 = base64url.replace(/-/g, '+').replace(/_/g, '/');
@@ -113,8 +110,6 @@ export default function Login() {
   const [newPasswordData, setNewPasswordData] = useState({ password: '', confirmPassword: '' });
   const [acceptedLegal, setAcceptedLegal] = useState(false);
   const [verifyingToken, setVerifyingToken] = useState(false);
-  const [docModalUrl, setDocModalUrl] = useState('');
-  const [docModalTitle, setDocModalTitle] = useState('');
   const { setUser, setTelegramPhoto } = useStore();
   const { t } = useTranslation();
   const securityBadges = Array.isArray(main.security_badges) && main.security_badges.length
@@ -157,14 +152,7 @@ export default function Login() {
   const autoAuthTriggeredRef = useRef(false);
   const autoAuthAttemptKey = 'tg_webapp_auto_auth_attempted';
   const autoAuthCooldownMs = 60 * 1000;
-  const legalLinks = [
-    { href: config.PRIVACY_POLICY_URL, label: t('common.privacyPolicy') },
-    { href: config.TERMS_OF_USE_URL, label: t('common.termsOfUse') },
-    { href: config.PUBLIC_OFFER_URL, label: t('common.publicOffer') },
-    { href: config.PERSONAL_DATA_CONSENT_URL, label: 'Согласие на обработку данных' },
-    { href: config.RETURN_POLICY_URL, label: 'Политика возврата' },
-    { href: config.USER_AGREEMENT_URL, label: t('common.userAgreement') },
-  ].filter((link) => Boolean(link.href));
+  const { entries: legalLinks, status: legalStatus, retry: retryLegal } = useLegalDocuments();
   const hasLegalLinks = legalLinks.length > 0;
 
   const fetchCaptcha = async () => {
@@ -329,6 +317,7 @@ export default function Login() {
     const { hasErrors } = form.validate();
     if (hasErrors) return;
 
+    if (legalStatus !== 'ready') return;
     if (hasLegalLinks && !acceptedLegal) {
       notifications.show({ title: t('common.error'), message: t('auth.acceptDocumentsRequired'), color: 'red' });
       return;
@@ -742,14 +731,14 @@ export default function Login() {
                       />
                     </Group>
                   )}
+                  {mode === 'register' && legalStatus !== 'ready' && (
+                    <Group gap="xs">
+                      <Text size="sm" role="status">{legalStatus === 'loading' ? 'Загружаем документы…' : 'Не удалось загрузить документы'}</Text>
+                      {legalStatus === 'error' && <Button type="button" variant="subtle" size="xs" onClick={retryLegal}>Повторить</Button>}
+                    </Group>
+                  )}
                   {mode === 'register' && hasLegalLinks && (
                     <>
-                      <DocumentModal
-                        opened={!!docModalUrl}
-                        onClose={() => setDocModalUrl('')}
-                        url={docModalUrl}
-                        title={docModalTitle}
-                      />
                       <Checkbox
                         checked={acceptedLegal}
                         onChange={(e) => setAcceptedLegal(e.currentTarget.checked)}
@@ -763,36 +752,9 @@ export default function Login() {
                                 size="sm"
                               >
                                 {index > 0 ? ', ' : ''}
-                                {isPdf(link.href) ? (
-                                  <Text
-                                    component="a"
-                                    href={link.href}
-                                    c="blue"
-                                    td="underline"
-                                    size="sm"
-                                    style={{ cursor: 'pointer' }}
-                                    onClick={(e) => {
-                                      e.preventDefault();
-                                      e.stopPropagation();
-                                      setDocModalTitle(link.label);
-                                      setDocModalUrl(link.href);
-                                    }}
-                                  >
-                                    {link.label}
-                                  </Text>
-                                ) : (
-                                  <Text
-                                    component="a"
-                                    href={link.href}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    c="blue"
-                                    td="underline"
-                                    size="sm"
-                                  >
-                                    {link.label}
-                                  </Text>
-                                )}
+                                <Text component={Link} to={link.href} target="_blank" rel="noopener noreferrer" c="blue" td="underline" size="sm">
+                                  {link.document.title}
+                                </Text>
                               </Text>
                             ))}
                           </Text>
@@ -804,7 +766,7 @@ export default function Login() {
                     type="submit"
                     leftSection={mode === 'login' ? <IconLogin size={18} /> : <IconUserPlus size={18} />}
                     loading={loading}
-                    disabled={mode === 'register' && hasLegalLinks && !acceptedLegal}
+                    disabled={mode === 'register' && (legalStatus !== 'ready' || (hasLegalLinks && !acceptedLegal))}
                   >
                     {mode === 'login' ? t('auth.login') : t('auth.register')}
                   </Button>

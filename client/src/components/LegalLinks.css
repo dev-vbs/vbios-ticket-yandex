@@ -41,3 +41,27 @@
   .login-legal { padding: 0 18px 24px; }
   .login-legal .legal-center__panel { padding: 18px; }
 }
+
+.legal-center__panel {
+  padding: clamp(16px, 3vw, 24px);
+  border: 1px solid #31495a;
+  background: radial-gradient(ellipse at top left, #174548 0%, transparent 68%), #101a2b;
+  color: #eef7ff;
+}
+.legal-center__heading .mantine-Text-root:first-child { color: #eef7ff; }
+.legal-center__heading > svg { color: #76dcc9; }
+.legal-center__status { color: #c0d2e2; }
+.legal-document {
+  min-height: 84px;
+  padding: 13px;
+  border-color: #ffffff26;
+  background: #ffffff0c;
+  backdrop-filter: blur(10px);
+}
+.legal-document:hover { border-color: #76dcc9; background: #76dcc91a; }
+.legal-document:focus-visible { outline-color: #76dcc9; }
+.legal-document__icon { color: #9bf0dc; background: #76dcc924; }
+.legal-document__copy b { color: #f2f9ff; font-size: 13px; }
+.legal-document__copy small, .legal-document__arrow { color: #c0d2e2; }
+.legal-document__copy small { font-size: 12px; }
+.legal-document__copy { overflow-wrap: anywhere; }
