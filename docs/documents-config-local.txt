@@ -85,4 +85,8 @@
 {{ END }}
 {{ IF !config.documents }}{{ created = user.srv('config').add(key = 'documents') }}{{ END }}
 {{ saved = user.srv('config').id('documents').set_json('value', documents) }}
-Документы подготовлены. Откройте config.documents, заполните реквизиты, укажите дату публикации и установите draft = 0 у проверенных документов.
+{{ IF saved.match('^[0-9]+$') }}
+{{ toJson({ ok = 1, config_key = 'documents', message = 'Документы подготовлены. Проверьте тексты и реквизиты в config.documents.' }) }}
+{{ ELSE }}
+{{ toJson({ ok = 0, config_key = 'documents', message = 'Не удалось сохранить config.documents. Проверьте журнал SHM.' }) }}
+{{ END }}
