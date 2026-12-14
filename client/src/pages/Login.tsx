@@ -588,7 +588,7 @@ export default function Login() {
         <LandingPlans main={main} onStart={() => { setMode(registerEnabled ? 'register' : 'login'); setAuthOpen(true); }} />
         <LandingSections main={main} nodes={monitor.nodes || []} onStart={() => { setMode(registerEnabled ? 'register' : 'login'); setAuthOpen(true); }} />
         </main>
-      <Modal opened={authOpen} onClose={() => setAuthOpen(false)} centered size={460} padding={0} withCloseButton title={mode === 'login' ? 'Личный кабинет' : 'Создать аккаунт'} className="welcome-auth-modal welcome-auth-modal-dark">
+      <Modal opened={authOpen} onClose={() => setAuthOpen(false)} centered size={460} padding={0} withCloseButton title={mode === 'login' ? 'Личный кабинет' : 'Создать аккаунт'} className="welcome-auth-modal">
       <Card className="auth-card" withBorder radius="md" p="xl" w={400}>
         <Stack gap="lg">
           <Group className="auth-topline" justify="space-between" align="center" wrap="nowrap">
