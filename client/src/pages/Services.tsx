@@ -2,7 +2,7 @@ import DataLoadStatus from '../components/DataLoadStatus';
 import { lazy, Suspense, useState, useEffect, useRef } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import { Card, Timeline, Text, Stack, Group, Badge, Button, Divider, ActionIcon, Loader, Center, Paper, Title, Menu, Code, Tooltip, Accordion, Box, Pagination, Alert, TextInput, Skeleton } from '@mantine/core';
-import { IconCopy, IconCheck, IconDownload, IconRefresh, IconTrash, IconPlus, IconPlayerStop, IconExchange, IconWallet, IconDeviceMobileCog, IconArrowLeft, IconArrowRight, IconSearch, IconCalendarTime, IconWifi, IconWifiOff } from '@tabler/icons-react';
+import { IconCopy, IconCheck, IconDownload, IconRefresh, IconTrash, IconPlus, IconPlayerStop, IconExchange, IconWallet, IconDeviceMobileCog, IconArrowLeft, IconArrowRight, IconSearch, IconCalendarTime, IconWifi, IconWifiOff, IconChartBar, IconShieldLock } from '@tabler/icons-react';
 import { IconQrcode } from '@tabler/icons-react';
 import { useDisclosure, useClipboard } from '@mantine/hooks';
 import { useTranslation } from 'react-i18next';
@@ -430,14 +430,13 @@ function ServiceDetail({ service, onDelete, onChangeTariff }: ServiceDetailProps
 
   return (
     <Stack gap="md">
-      <div>
-        <section>
-
-          <Stack gap="xs">
+      <div className="service-detail-panels">
+        <section aria-label="Сведения об услуге">
+          <Stack gap="sm">
             <Paper withBorder radius="lg" p="lg" className="service-primary-card">
               <Stack gap="md" className="service-detail-summary">
                 <Group justify="space-between" gap="md" className="service-detail-summary__heading">
-                  <div className="service-detail-summary__title"><Text size="xs" c="dimmed">Подписка · №{service.user_service_id}</Text><Title order={2}>{service.service.name}</Title><Text size="sm" c="dimmed">Управление подключением и доступом</Text></div>
+                  <div className="service-detail-summary__title"><Text size="xs" c="dimmed">Подписка · №{service.user_service_id}</Text><Title order={1}>{service.service.name}</Title></div>
                   <Badge color={statusColor} variant="light" size="sm" radius="sm">{statusLabel}</Badge>
                 </Group>
                 <Divider />
@@ -486,6 +485,13 @@ function ServiceDetail({ service, onDelete, onChangeTariff }: ServiceDetailProps
             )}
           </Stack>
         </section>
+        {(isProxy || (service.status === 'ACTIVE' && isVpnOrProxy)) && (
+          <nav className="service-detail-navigation" aria-label="Разделы услуги">
+            {service.status === 'ACTIVE' && isVpnOrProxy && <a href={`#service-connection-${service.user_service_id}`}><IconShieldLock size={18} aria-hidden="true" /> Подключение</a>}
+            {isProxy && <a href="#service-devices"><IconDeviceMobileCog size={18} aria-hidden="true" /> Устройства</a>}
+            {isProxy && <a href="#service-features"><IconChartBar size={18} aria-hidden="true" /> Трафик и расширения</a>}
+          </nav>
+        )}
         { service.status === 'ACTIVE' && isVpnOrProxy && (
             <Paper component="section" aria-labelledby={`service-connection-${service.user_service_id}`} withBorder p="lg" radius="md" className="service-connection-card">
               <Stack gap="md">
@@ -577,8 +583,8 @@ function ServiceDetail({ service, onDelete, onChangeTariff }: ServiceDetailProps
               </Stack>
             </Paper>
         )}
-      {isProxy && <HwidDevices key={service.user_service_id} serviceId={service.user_service_id} subscriptionUrl={subscriptionUrl} onAddSubscription={() => urlSchema ? void handleOpenUrlSchema() : handleConfigure()} />}
-      {isProxy && <Suspense fallback={null}><RemnawaveFeatures onChangeTariff={canChange && onChangeTariff ? () => onChangeTariff(service) : undefined} serviceId={service.user_service_id} onRotated={url => { setSubscriptionUrl(url); setConnectionReload(v => v + 1); }} /></Suspense>}
+      {isProxy && <div id="service-devices"><HwidDevices key={service.user_service_id} serviceId={service.user_service_id} subscriptionUrl={subscriptionUrl} onAddSubscription={() => urlSchema ? void handleOpenUrlSchema() : handleConfigure()} /></div>}
+      {isProxy && <div id="service-features"><Suspense fallback={<Text role="status">Загружаем управление подпиской…</Text>}><RemnawaveFeatures onChangeTariff={canChange && onChangeTariff ? () => onChangeTariff(service) : undefined} serviceId={service.user_service_id} onRotated={url => { setSubscriptionUrl(url); setConnectionReload(v => v + 1); }} /></Suspense></div>}
       </div>
       {paymentOpen && <Suspense fallback={<Text role="status">Открываем оплату…</Text>}><PayModal opened={paymentOpen} onClose={() => setPaymentOpen(false)} initialAmount={payAmount > 0 ? payAmount : service.service.cost} /></Suspense>}
 
@@ -905,7 +911,8 @@ export default function Services() {
   return (
     <Stack gap="lg" className="services-overview">
       <DataLoadStatus showRefresh={false} loading={refreshing} error={loadError && "Не удалось обновить услуги"} updatedAt={updatedAt} onRetry={() => void fetchServices()} />
-      <header className="services-header-card" aria-label="Управление услугами">
+      <header className="services-header-card" aria-labelledby="services-heading">
+        <div className="services-header-card__intro"><Title order={1} id="services-heading">Мои услуги</Title><Text size="sm" c="dimmed">Управляйте подписками, оплатой и подключением.</Text></div>
         {flatServices.length > 0 && <div className="services-summary" aria-label="Сводка по услугам">
           <div className="services-summary__item services-summary__item--active"><span className="services-summary__icon"><IconCheck size={17} /></span><div><Text size="xs" c="dimmed">Активные</Text><Text fw={750} size="lg">{flatServices.filter((item) => item.status === 'ACTIVE').length}</Text></div></div>
           <div className="services-summary__item services-summary__item--warning"><span className="services-summary__icon"><IconWallet size={17} /></span><div><Text size="xs" c="dimmed">Ожидают оплаты</Text><Text fw={750} size="lg">{flatServices.filter((item) => item.status === 'NOT PAID').length}</Text></div></div>

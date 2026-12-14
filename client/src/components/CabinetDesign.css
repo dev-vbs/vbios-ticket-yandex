@@ -156,7 +156,7 @@
 .vpn-cabinet .node-monitor__row { min-height: 66px; }
 .vpn-cabinet .node-monitor__live { font-size: 12px; }
 .vpn-cabinet .dashboard-bottomline { justify-content: space-between; padding: 4px; }
-.vpn-cabinet .services-header-card { background: transparent!important; padding: 0!important; border: 0; box-shadow: none; }
+
 .vpn-cabinet .service-overview-card { padding: 22px!important; }
 .vpn-cabinet .service-overview-card:hover { background: var(--ui-surface)!important; border-color: var(--ui-border-strong)!important; }
 .vpn-cabinet .services-summary { border: 0; padding: 0; gap: 12px; }
