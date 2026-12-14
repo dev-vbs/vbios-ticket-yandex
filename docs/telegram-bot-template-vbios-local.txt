@@ -218,9 +218,11 @@ vBios предоставляет доступ к цифровым VPN-услуг
 {{ TEXT = BLOCK }}
 📱 <b>Контактный номер</b>
 
-{{ IF user.phone }}Сохранённый номер: <code>{{ user.phone FILTER html }}</code>{{ ELSE }}Номер пока не указан.{{ END }}
-
-Укажите контактный номер. Он сохранится сразу, без SMS.
+{{ IF user.phone }}
+✅ Номер сохранён в профиле: <code>{{ user.phone FILTER html }}</code>
+{{ ELSE }}
+Номер пока не указан. Добавьте его с помощью кнопки ниже.
+{{ END }}
 {{ END }}
 
 {{ buttons = [] }}
@@ -288,7 +290,6 @@ vBios предоставляет доступ к цифровым VPN-услуг
   {{ phone_result = user.save_contact_phone(phone_input) }}
   {{ IF phone_result.ok }}
     {{ saved = user.set_settings({ 'state' => '' }) }}
-    {{ PROCESS phone_instructions }}
   {{ ELSIF phone_result.reason == 'invalid_phone' }}
     {{ tg_api(sendMessage = { text = 'Введите номер в формате +79998887766. Для отмены отправьте /cancel.' }) }}
   {{ ELSIF phone_result.reason == 'phone_in_use' }}
@@ -1015,6 +1016,8 @@ vBios предоставляет доступ к цифровым VPN-услуг
 
 Пожалуйста, введите номер в формате: <code>7XXXXXXXXXX</code>
 <i>Например: 79998887766</i>
+
+Статус сохранения можно посмотреть по команде /show_phone_instructions.
 {{ END }}
 
 {{ buttons = [] }}
@@ -1039,8 +1042,9 @@ vBios предоставляет доступ к цифровым VPN-услуг
 
 
 {{ CASE '/show_phone_instructions' }}
+{{ IF !user.id || ((callback_query.id || message.message_id || message.from.id) && message.chat.type != 'private') }}{{ STOP }}{{ END }}
 {{ IF callback_query.id }}{{ tg_api(answerCallbackQuery = { callback_query_id = callback_query.id }) }}{{ END }}
-{{ IF message.chat.type != 'private' }}{{ STOP }}{{ END }}
+{{ IF !message.chat.type && !user.phone }}{{ STOP }}{{ END }}
 {{ PROCESS phone_instructions }}
 
 {{# ── История платежей и проверка оплаты ── #}}
