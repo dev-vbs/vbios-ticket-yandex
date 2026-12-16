@@ -116,7 +116,7 @@ sub api_monitor {
             panel_reason => !$panel_nodes ? 'panel_unavailable' : !$node ? 'node_not_found' : undef,
             latency_ms => _icmp_latency_ms($ip),
         };
-        last if @public >= 30;
+        last if @public >= 100;
     }
     for my $node (@public) {
         my $state = $node->{status} ne 'unknown' ? $node->{status}

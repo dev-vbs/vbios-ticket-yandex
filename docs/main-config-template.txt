@@ -6,32 +6,40 @@
 
 {{ r = user.srv('config').id('main').set_json('value',
 {
-    name = 'vBios'
-    intro = 'Ваш сервис. Ваши правила.'
-    title = 'Ваши услуги.'
-    accent_title = 'Под вашим контролем.'
-    description = 'Выберите подписку, подключите свои устройства и занимайтесь тем, что важно. Управление, оплата и помощь — в одном удобном кабинете.'
-    primary_button = 'Выбрать подписку'
+    name = 'vBios Access'
+    logo_url = ''
+    support_url = ''
+    intro = 'ОТКРЫТЫЙ ДОСТУП К СЕТИ'
+    title = 'Свобода'
+    accent_title = 'быть онлайн.'
+    description = 'Подключайтесь к нужным онлайн-сервисам и управляйте подпиской, устройствами и оплатой в одном личном кабинете.'
+    primary_button = 'Открыть кабинет'
     login_button = 'У меня уже есть аккаунт'
     secondary_button = 'Войти'
-    compatibility = 'Для iPhone, Android, Windows и macOS'
+    compatibility = 'iPhone · Android · Windows · macOS'
+    nav_home = 'Главная'
+    nav_locations = 'Локации'
+    nav_catalog = 'Возможности'
+    nav_telegram = 'Telegram-бот'
+    nav_documents = 'Документы'
+    telegram_button = 'Перейти в Telegram'
     preview_label = 'Ваш личный кабинет'
     preview_title = 'От первого входа до подключения.'
     visual_caption = 'Всё под рукой — на телефоне и компьютере.'
     security_kicker = 'Защищённый удалённый доступ'
     security_title = 'Доступ к вашим сервисам — под контролем.'
-    security_description = 'Единый кабинет для управления доступом, устройствами и оплатой с прозрачным статусом каждой операции.'
+    security_description = 'Единый кабинет для управления доступом, устройствами и оплатой со статусом операций и заказов.'
     security_badges = [
-        { label = 'Passkey-ready' icon = 'fingerprint' }
-        { label = 'TLS 1.3' icon = 'lock' }
-        { label = 'Без хранения ключей' icon = 'shield' }
+        { label = 'Способы входа' icon = 'fingerprint' }
+        { label = 'Управление устройствами' icon = 'lock' }
+        { label = 'История операций' icon = 'shield' }
     ]
     security_card_title = 'vBios Access'
     security_card_status = 'ACTIVE'
     security_card_aria = 'Предпросмотр защищённого удалённого доступа'
     security_card_label = 'Состояние доступа'
-    security_card_value = 'Защищён'
-    security_card_change = 'Синхронизация выполнена'
+    security_card_value = 'В личном кабинете'
+    security_card_change = 'Проверьте актуальный статус подписки'
     security_network_title = 'Удалённый доступ'
     security_network_subtitle = 'Сервисы · Устройства · Поддержка'
     hero_cards = [
@@ -42,8 +50,8 @@
     nav_connection = 'Как начать'
     nav_questions = 'Вопросы'
     support_label = 'Поможем разобраться'
-    catalog_title = 'Меньше настроек. Больше ваших дел.'
-    catalog_description = 'Понятный путь от выбора подписки до ежедневного использования. Всё нужное уже собрано в кабинете.'
+    catalog_title = 'Всё нужное — в одном кабинете.'
+    catalog_description = 'Выбирайте подписку, управляйте подключёнными устройствами, проверяйте баланс и обращайтесь в поддержку.'
     catalog_button = 'Начать пользоваться'
     catalog = [
         {
@@ -65,8 +73,8 @@
     plans_source = 'shm'
     plans_currency = 'RUB'
     plans = []
-    geography_title = 'Знакомые локации. Понятный выбор.'
-    geography_description = 'Посмотрите состояние серверов в мониторинге выше. Доступные вам локации определяются выбранным тарифом.'
+    geography_title = 'Наши локации'
+    geography_description = 'Настроенные локации и результат последней проверки. Доступность зависит от выбранной подписки.'
     benefits_title = 'Удобно с первого дня.'
     benefits_description = 'Не нужно разбираться в устройстве сервиса — достаточно знать, что вы хотите сделать.'
     benefits = [
@@ -140,8 +148,8 @@
             description = 'Откройте поддержку в кабинете и задайте вопрос. Опишите устройство и шаг, на котором возникла трудность.'
         }
     ]
-    cta_title = 'Ваш следующий шаг — проще.'
-    cta_description = 'Откройте кабинет, выберите подписку и подключите первое устройство. Всё остальное будет под рукой.'
+    cta_title = 'Начните с личного кабинета.'
+    cta_description = 'Войдите или создайте аккаунт, чтобы посмотреть доступные подписки и условия подключения.'
     monitor_enabled = 1
     monitor_nodes = [
         {

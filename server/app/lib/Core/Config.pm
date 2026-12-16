@@ -130,7 +130,7 @@ sub api_data_by_main {
     my $cfg = $self->data_by_name('main');
     $cfg = {} unless ref($cfg) eq 'HASH';
     my %public;
-    for my $field (qw(name description logo_url support_url intro title accent_title primary_button login_button secondary_button compatibility visual_caption benefits_title benefits_description connection_title faq_title faq_description nav_benefits nav_connection nav_questions support_label login_title register_title monitor_enabled preview_label preview_title catalog_title catalog_description catalog_button plans_title plans_description plan_button geography_title geography_description cta_title cta_description)) {
+    for my $field (qw(name description logo_url support_url intro title accent_title primary_button login_button secondary_button compatibility visual_caption benefits_title benefits_description connection_title faq_title faq_description nav_home nav_locations nav_catalog nav_telegram nav_documents telegram_button nav_benefits nav_connection nav_questions support_label login_title register_title monitor_enabled preview_label preview_title catalog_title catalog_description catalog_button plans_title plans_description plan_button geography_title geography_description cta_title cta_description)) {
         $public{$field} = $cfg->{$field} if defined($cfg->{$field}) && !ref($cfg->{$field});
     }
     for my $field (qw(visual_steps hero_cards benefits steps faq documents monitor_nodes catalog plans)) {
@@ -141,7 +141,7 @@ sub api_data_by_main {
             my %entry = map { defined($item->{$_}) && !ref($item->{$_}) ? ($_ => $item->{$_}) : () }
                 ($field eq 'documents' ? qw(label url) : $field eq 'monitor_nodes' ? qw(uuid title description ping_ip ping_port ping_url) : $field eq 'plans' ? qw(title description price details) : qw(title description));
             push @items, \%entry;
-            last if @items >= 20;
+            last if @items >= ($field eq 'monitor_nodes' ? 100 : 20);
         }
         $public{$field} = \@items;
     }
