@@ -176,6 +176,32 @@ function countryLabel(country?: string): string {
   return country?.replace(/[\u{1F1E6}-\u{1F1FF}]{2}/u, '').trim() || '';
 }
 
+function countryFlagCode(country?: string): string | null {
+  const flag = countryFlag(country);
+  if (!flag) return null;
+
+  const codePoints = Array.from(flag, character => character.codePointAt(0)!);
+  if (codePoints.length !== 2 || codePoints.some(codePoint => codePoint < 127462 || codePoint > 127487)) return null;
+
+  return String.fromCodePoint(...codePoints.map(codePoint => codePoint - 127397)).toLowerCase();
+}
+
+function CountryFlagImage({ code, fallback }: { code: string; fallback: string }) {
+  const [imageFailed, setImageFailed] = useState(false);
+
+  if (imageFailed) return <span className="access-location__flag-fallback" aria-hidden="true">{fallback}</span>;
+
+  return <img
+    className="access-location__flag-image"
+    src={`https://flagcdn.com/${code}.svg`}
+    alt=""
+    width="24"
+    height="16"
+    loading="lazy"
+    onError={() => setImageFailed(true)}
+  />;
+}
+
 export default function Login() {
   const { loginEnabled, registerEnabled, emailRequired, captchaEnabled, telegramEnabled, telegramProfile, providers } = useAuthOptions();
   const [mode, setMode] = useState<'login' | 'register'>('login');
@@ -1031,9 +1057,10 @@ export default function Login() {
                 const state = monitorFresh ? node.status || 'unknown' : 'unknown';
                 const stateLabel = state === 'online' ? 'Доступна' : state === 'offline' ? 'Недоступна' : state === 'maintenance' ? 'Техработы' : 'Нет замера';
                 const flag = countryFlag(node.country);
+                const flagCode = countryFlagCode(node.country);
                 const locationCountry = countryLabel(node.country);
                 return <article className="access-location" key={node.id || node.name + index} data-state={state}>
-                  <span className="access-location__icon">{flag ? <span className="access-location__flag" aria-hidden="true">{flag}</span> : <IconWorld size={20} aria-hidden="true" />}</span>
+                  <span className="access-location__icon">{flag && flagCode ? <CountryFlagImage key={flagCode} code={flagCode} fallback={flag} /> : <IconWorld size={20} aria-hidden="true" />}</span>
                   <div className="access-location__body"><h3>{node.name}</h3><p>{locationCountry || 'Локация сервиса'}</p></div>
                   <span className="access-location__state"><i aria-hidden="true" />{stateLabel}</span>
                 </article>;
