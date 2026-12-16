@@ -1,13 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 232 232" role="img" aria-labelledby="title">
-  <title id="title">Знак vBios Access</title>
+  <title id="title">Знак открытой сети vBios Access</title>
   <defs>
-    <linearGradient id="portal" x1="62" y1="45" x2="171" y2="163" gradientUnits="userSpaceOnUse"><stop stop-color="#62E7D0"/><stop offset=".55" stop-color="#54B8F0"/><stop offset="1" stop-color="#8B8CFF"/></linearGradient>
-    <linearGradient id="route" x1="42" y1="181" x2="116" y2="117" gradientUnits="userSpaceOnUse"><stop stop-color="#7198FF"/><stop offset="1" stop-color="#69F0D0"/></linearGradient>
+    <linearGradient id="globe" x1="50" y1="54" x2="187" y2="177" gradientUnits="userSpaceOnUse"><stop stop-color="#61E8D0"/><stop offset=".52" stop-color="#54B8F0"/><stop offset="1" stop-color="#8B8CFF"/></linearGradient>
+    <linearGradient id="network" x1="61" y1="153" x2="175" y2="68" gradientUnits="userSpaceOnUse"><stop stop-color="#739BFF"/><stop offset="1" stop-color="#70F0D2"/></linearGradient>
     <filter id="softGlow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="3.5" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
   </defs>
   <rect width="232" height="232" rx="62" fill="#0B1423" stroke="#1D2C40" stroke-width="2"/>
-  <path d="M61 160v-55a55 55 0 0 1 110 0v55" fill="none" stroke="url(#portal)" stroke-width="11" stroke-linecap="round" filter="url(#softGlow)"/>
-  <path d="M42 181h51l23-23v-41" fill="none" stroke="url(#route)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="m105 129 11-12 11 12" fill="none" stroke="#71EBD1" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="42" cy="181" r="7" fill="#779DFF"/><circle cx="116" cy="117" r="4" fill="#E6FFF8"/>
+  <path d="M164 60a73 73 0 1 0 20 48" fill="none" stroke="url(#globe)" stroke-width="9" stroke-linecap="round" filter="url(#softGlow)"/>
+  <path d="M116 116 77 90m39 26 42-30m-42 30-38 42m38-42 39 15m-39-15v52" fill="none" stroke="url(#network)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="77" cy="90" r="7" fill="#73DCCF"/><circle cx="116" cy="116" r="8" fill="#E4FFF8"/><circle cx="158" cy="86" r="7" fill="#69BFEA"/>
+  <circle cx="78" cy="158" r="7" fill="#789CFF"/><circle cx="155" cy="131" r="7" fill="#70E9D2"/><circle cx="116" cy="168" r="7" fill="#789CFF"/>
+  <path d="M166 65 184 47m-13 1h13v13" fill="none" stroke="#70EBD1" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="186" cy="45" r="6" fill="#B6FFF0"/>
 </svg>
+
