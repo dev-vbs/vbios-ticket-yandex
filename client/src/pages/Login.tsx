@@ -673,10 +673,10 @@ export default function Login() {
     : [];
   const monitoredNodes = monitor.nodes || [];
   const nodes: NonNullable<typeof monitor.nodes> = configuredNodes.length
-    ? configuredNodes.map(configured => ({
+    ? configuredNodes.map((configured, index) => ({
       ...configured,
-      ...monitoredNodes.find(node => node.id && node.id === configured.id),
-    })).concat(monitoredNodes.filter(node => !configuredNodes.some(configured => configured.id && configured.id === node.id)))
+      ...monitoredNodes[index],
+    }))
     : monitoredNodes;
   const monitorEnabled = Boolean(monitor.enabled || main.monitor_enabled || nodes.length);
   const monitorFresh = monitor.state === 'ready' && !!monitor.checked_at && Date.now() / 1000 - monitor.checked_at <= 360;
