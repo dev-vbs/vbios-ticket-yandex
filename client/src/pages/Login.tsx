@@ -1105,13 +1105,13 @@ export default function Login() {
           <div className="access-feature-grid">
             {(Array.isArray(main.catalog) && main.catalog.length ? main.catalog : [
               { title: 'Безопасность доступа', description: 'Управляйте способами входа и смотрите актуальное состояние подключений.' },
-              { title: 'Баланс и платежи', description: 'Пополняйте баланс SHM, оплачивайте заказы и проверяйте историю операций.' },
+              { title: 'Баланс и платежи', description: 'Пополняйте баланс vBios, оплачивайте заказы и проверяйте историю операций.' },
               { title: 'Подписка и устройства', description: 'Следите за сроком услуги, лимитом HWID и дополнительным трафиком.' },
             ]).map((feature: { title: string; description: string }, index: number) => {
               const FeatureIcon = [IconShieldLock, IconWallet, IconDevices][index % 3];
               const featureDetails = [
                 ['Настройки доступа к услуге', 'Способы входа и защиты', 'Инструкции для устройств'],
-                ['Баланс и пополнение SHM', 'Оплата заказов', 'История платежей'],
+                ['Баланс и пополнение vBios', 'Оплата заказов', 'История платежей'],
                 ['Лимит устройств HWID', 'Дополнительный трафик', 'Продление подписки'],
               ][index % 3];
               const featureArt = ['/images/feature-security-art.webp', '/images/feature-locations-art.webp', '/images/feature-speed-art.webp'][index % 3];
@@ -1128,7 +1128,7 @@ export default function Login() {
                   {index === 1 ? (
                     <div className="access-wallet-visual" aria-hidden="true">
                       <div className="access-wallet-visual__card">
-                        <span><IconWallet size={18} />Баланс SHM</span>
+                        <span><IconWallet size={18} />Баланс vBios</span>
                         <strong>Пополнение · Оплата · История</strong>
                         <i />
                       </div>
