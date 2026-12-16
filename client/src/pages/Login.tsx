@@ -102,6 +102,7 @@ function WorldAccessVisual({ compact = false }: { compact?: boolean }) {
 export default function Login() {
   const { loginEnabled, registerEnabled, emailRequired, captchaEnabled, telegramEnabled, telegramProfile, providers } = useAuthOptions();
   const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [authOpen, setAuthOpen] = useState(() => new URLSearchParams(location.search).has('register'));
   useEffect(() => { if (!registerEnabled) setMode('login'); }, [registerEnabled]);
   useEffect(() => {
     const params = new URLSearchParams(location.search);
@@ -576,9 +577,7 @@ export default function Login() {
 
   const openCabinet = (nextMode: 'login' | 'register') => {
     setMode(nextMode);
-    window.requestAnimationFrame(() => {
-      document.getElementById('login-panel')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    });
+    setAuthOpen(true);
   };
   const begin = () => openCabinet(registerEnabled ? 'register' : 'login');
   const brand = main.name || (config.APP_NAME === 'SHM Client' ? 'vBios Access' : config.APP_NAME);
@@ -902,7 +901,6 @@ export default function Login() {
             <div className="access-world__note"><span className="access-world__note-icon"><IconWorld size={21} /></span><span><strong>vBios Access</strong><small>Сеть · Локации · Ваш кабинет</small></span></div>
           </div>
 
-          {authPanel}
         </section>
 
         {monitorEnabled && <section id="welcome-geography" className="access-locations" aria-labelledby="access-locations-title">
@@ -960,6 +958,17 @@ export default function Login() {
         <span className="access-footer__caption">{main.support_label || 'Управление подпиской и доступом'}</span>
       </footer>
 
+      <Modal
+        opened={authOpen}
+        onClose={() => setAuthOpen(false)}
+        title={mode === 'login' ? 'Вход в личный кабинет' : 'Создание аккаунта'}
+        centered
+        size={460}
+        padding={0}
+        className="welcome-auth-modal access-auth-modal"
+      >
+        {authPanel}
+      </Modal>
 
       <Modal
         opened={showOtp}

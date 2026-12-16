@@ -207,6 +207,34 @@
 .access-footer__caption { color: var(--welcome-muted); font-size: 11px; }
 .access-landing :is(a, button):focus-visible { outline: 2px solid var(--welcome-accent); outline-offset: 3px; }
 
+.access-auth-modal {
+  --welcome-bg: #050b10;
+  --welcome-surface: #09151c;
+  --welcome-raised: #0c1b23;
+  --welcome-text: #f3f8fa;
+  --welcome-muted: #91a8b3;
+  --welcome-border: #1b3540;
+  --welcome-accent: #45edbd;
+  color: var(--welcome-text);
+}
+.access-auth-modal .mantine-Modal-content {
+  overflow: hidden;
+  border: 1px solid var(--welcome-border);
+  border-radius: 22px;
+  background: radial-gradient(ellipse at 88% 0%, rgb(69 237 189 / 8%), transparent 45%), #071319;
+  box-shadow: 0 28px 90px rgb(0 0 0 / 48%);
+}
+.access-auth-modal .mantine-Modal-header { padding: 14px 18px; border-bottom: 1px solid var(--welcome-border); background: #09171d; }
+.access-auth-modal .mantine-Modal-title { color: var(--welcome-text); font-size: 14px; font-weight: 700; }
+.access-auth-modal .mantine-Modal-close { color: var(--welcome-muted); }
+.access-auth-modal .mantine-Modal-close:hover { background: #12262e; color: var(--welcome-accent); }
+.access-auth-modal .mantine-Modal-body { padding: 0; }
+.access-auth-modal .access-auth-panel { width: 100%; max-width: none; }
+.access-auth-modal .access-auth-panel .auth-card { border: 0 !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; }
+.access-auth-modal .access-auth-panel .auth-card::before,
+.access-auth-modal .access-auth-panel .auth-card::after { display: none; }
+.access-auth-modal .access-auth-panel .auth-topline { padding-right: 2px; }
+
 @media (max-width: 1250px) {
   .access-landing .welcome-wrap { width: min(100% - 44px, 1120px); }
   .access-hero { grid-template-columns: minmax(250px, .85fr) minmax(300px, 1.1fr); gap: 22px; }
@@ -257,6 +285,9 @@
   .access-map-card .access-world-visual { width: 135px; }
   .access-map-card__summary { min-width: 0; flex-wrap: wrap; gap: 2px 7px; }
   .access-final { align-items: stretch; flex-direction: column; }
+  .access-auth-modal .mantine-Modal-content { margin: 10px; border-radius: 18px; }
+  .access-auth-modal .mantine-Modal-header { padding: 12px 16px; }
+  .access-auth-modal .access-auth-panel .auth-card { padding: 19px !important; }
   .access-footer .welcome-brand { width: 100%; justify-content: center; margin: 0; }
   .access-footer nav { gap: 11px; }
 }
