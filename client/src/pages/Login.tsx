@@ -59,25 +59,12 @@ function ThemeToggle() {
 function WorldAccessVisual({ compact = false }: { compact?: boolean }) {
   return (
     <div className={compact ? 'access-world-visual is-compact' : 'access-world-visual'}>
-      {!compact && (
-        <div className="access-world__panel-heading">
-          <span className="access-world__panel-icon"><IconWorld size={18} aria-hidden="true" /></span>
-          <span className="access-world__panel-title"><strong>vBios Access</strong><small>Доступ к открытой сети</small></span>
-          <span className="access-world__panel-secure"><IconShieldLock size={16} aria-hidden="true" /> Защищённое соединение</span>
-        </div>
-      )}
       <img
         src={compact ? '/images/landing-map.webp' : '/images/landing-earth.webp'}
         alt={compact ? 'Карта настроенных локаций сети' : ''}
         loading={compact ? 'lazy' : 'eager'}
         fetchPriority={compact ? 'auto' : 'high'}
       />
-      {!compact && (
-        <div className="access-world__panel-footer">
-          <span>Подписка и параметры доступа — в личном кабинете</span>
-          <IconArrowRight size={16} aria-hidden="true" />
-        </div>
-      )}
     </div>
   );
 }
@@ -592,7 +579,20 @@ export default function Login() {
     .filter((price: number) => Number.isFinite(price) && price > 0);
   const startingPrice = planPrices.length ? Math.min(...planPrices) : null;
   const telegramBotName = config.TELEGRAM_BOT_NAME?.replace(/^@/, '');
-  const telegramBotUrl = telegramBotName ? 'https://t.me/' + telegramBotName : undefined;
+  const configuredTelegramUrl = typeof main.telegram_url === 'string' && /^https:\/\/t\.me\//i.test(main.telegram_url)
+    ? main.telegram_url
+    : undefined;
+  const telegramBotUrl = configuredTelegramUrl || (telegramBotName ? 'https://t.me/' + telegramBotName : undefined);
+  const heroCards: Array<{ title: string; description: string }> = Array.isArray(main.hero_cards) && main.hero_cards.length
+    ? main.hero_cards.filter((card: { title?: unknown; description?: unknown }) => typeof card?.title === 'string' && typeof card?.description === 'string')
+    : [
+      { title: 'Управление подпиской', description: 'Услуги, срок действия и оплата — в личном кабинете.' },
+      { title: 'Устройства и трафик', description: 'Проверяйте параметры услуги и доступные расширения.' },
+      { title: 'Настроенные локации', description: 'Точки подключения и их актуальный статус.' },
+      { title: 'История заказов', description: 'Смотрите состояние платежей и операций в кабинете.' },
+      { title: 'Поддержка', description: 'Создайте обращение и следите за ответами в одном месте.' },
+    ];
+  const heroIcons = [IconShieldLock, IconActivity, IconWorld, IconDevices, IconHeadset];
 
   const authPanel = (
       <aside id="login-panel" className="access-auth-panel" aria-label={mode === 'login' ? 'Форма входа' : 'Форма регистрации'}>
@@ -855,6 +855,7 @@ export default function Login() {
           {monitorEnabled && <a href="#welcome-geography">{main.nav_locations || 'Локации'}</a>}
           <a href="#welcome-catalog">{main.nav_catalog || 'Возможности'}</a>
           {telegramBotUrl && <a href={telegramBotUrl} target="_blank" rel="noopener noreferrer">{main.nav_telegram || 'Telegram-бот'}</a>}
+          <a href="#welcome-documents">{main.nav_documents || 'Документация'}</a>
         </nav>
         <Group className="access-header__actions" gap="sm" wrap="nowrap">
           <LanguageSwitcher />
@@ -890,27 +891,14 @@ export default function Login() {
             <WorldAccessVisual />
           </div>
 
-          <aside className="access-hero__metrics" aria-label="Состояние сервиса">
-            <article className="access-metric-card">
-              <span className="access-metric-card__icon"><IconShieldLock size={21} aria-hidden="true" /></span>
-              <span><strong>Личный кабинет</strong><small>Подписка, платежи и настройки</small></span>
-            </article>
-            <article className="access-metric-card">
-              <span className="access-metric-card__icon"><IconActivity size={21} aria-hidden="true" /></span>
-              <span><strong>{startingPrice !== null ? `От ${new Intl.NumberFormat('ru-RU').format(startingPrice)} ₽` : 'Каталог тарифов'}</strong><small>Выбор и продление подписки</small></span>
-            </article>
-            <article className="access-metric-card">
-              <span className="access-metric-card__icon"><IconWorld size={21} aria-hidden="true" /></span>
-              <span><strong>{nodes.length || '—'}</strong><small>Настроенных локаций</small></span>
-            </article>
-            <article className="access-metric-card">
-              <span className="access-metric-card__icon"><IconDevices size={21} aria-hidden="true" /></span>
-              <span><strong>Устройства</strong><small>Настройки и трафик подписки</small></span>
-            </article>
-            <article className="access-metric-card">
-              <span className="access-metric-card__icon"><IconHeadset size={21} aria-hidden="true" /></span>
-              <span><strong>Поддержка</strong><small>Обращения в личном кабинете</small></span>
-            </article>
+          <aside className="access-hero__metrics" aria-label={main.preview_label || 'Возможности личного кабинета'}>
+            {heroCards.map((card, index) => {
+              const MetricIcon = heroIcons[index % heroIcons.length];
+              return <article className="access-metric-card" key={`${card.title}-${index}`}>
+                <span className="access-metric-card__icon"><MetricIcon size={21} aria-hidden="true" /></span>
+                <span><strong>{card.title}</strong><small>{card.description}</small></span>
+              </article>;
+            })}
           </aside>
 
         </section>
@@ -952,7 +940,7 @@ export default function Login() {
         </section>}
 
         <section className="access-features" id="welcome-catalog" aria-labelledby="access-features-title">
-          <header><span className="access-section-label">vBios ACCESS</span><h2 id="access-features-title">{main.catalog_title || 'Всё нужное — в одном месте.'}</h2><p>{main.catalog_description || 'Управляйте подпиской, устройствами и оплатой в личном кабинете.'}</p></header>
+          <header><span className="access-section-label">{main.nav_benefits || 'vBios ACCESS'}</span><h2 id="access-features-title">{main.catalog_title || 'Всё нужное — в одном месте.'}</h2><p>{main.catalog_description || 'Управляйте подпиской, устройствами и оплатой в личном кабинете.'}</p></header>
           <div className="access-feature-grid">
             {(Array.isArray(main.catalog) && main.catalog.length ? main.catalog : [
               { title: 'Безопасность соединения', description: 'Зашифрованное подключение помогает защитить обмен данными между устройством и сетью.' },
@@ -993,7 +981,7 @@ export default function Login() {
           </a>
           <div className="access-footer__links">
             <div className="access-footer__documents">
-              <span className="access-footer__label">Документы</span>
+              <span className="access-footer__label">{main.footer_documents || 'Документы'}</span>
               <nav id="welcome-documents" aria-label="Документы vBios Access">
                 {legalLinks.map(link => <Link key={link.href} to={link.href}>{link.document.shortTitle || link.document.title}</Link>)}
                 {legalStatus === 'error' && <button type="button" onClick={retryLegal}>Не удалось загрузить · повторить</button>}

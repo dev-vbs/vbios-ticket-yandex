@@ -13,7 +13,7 @@
     title = 'Свобода'
     accent_title = 'быть онлайн.'
     description = 'Подключайтесь к нужным онлайн-сервисам и управляйте подпиской, устройствами и оплатой в одном личном кабинете.'
-    primary_button = 'Открыть кабинет'
+    primary_button = 'Выбрать подписку'
     login_button = 'У меня уже есть аккаунт'
     secondary_button = 'Войти'
     compatibility = 'iPhone · Android · Windows · macOS'
@@ -21,9 +21,11 @@
     nav_locations = 'Локации'
     nav_catalog = 'Возможности'
     nav_telegram = 'Telegram-бот'
-    nav_documents = 'Документы'
+    nav_documents = 'Документация'
+    footer_documents = 'Документы'
+    telegram_url = ''
     telegram_button = 'Перейти в Telegram'
-    preview_label = 'Ваш личный кабинет'
+    preview_label = 'Возможности личного кабинета'
     preview_title = 'От первого входа до подключения.'
     visual_caption = 'Всё под рукой — на телефоне и компьютере.'
     security_kicker = 'Защищённый удалённый доступ'
@@ -43,8 +45,11 @@
     security_network_title = 'Удалённый доступ'
     security_network_subtitle = 'Сервисы · Устройства · Поддержка'
     hero_cards = [
-        { title = 'Подписка для ваших устройств.' description = 'Выберите услугу и начните пользоваться.' }
-        { title = 'Состояние вашей сети.' description = 'Доступность серверов и история проверок.' }
+        { title = 'Управление подпиской' description = 'Услуги, срок действия и оплата — в личном кабинете.' }
+        { title = 'Устройства и трафик' description = 'Проверяйте параметры услуги и доступные расширения.' }
+        { title = 'Настроенные локации' description = 'Точки подключения и их актуальный статус.' }
+        { title = 'История заказов' description = 'Платежи и операции доступны в кабинете.' }
+        { title = 'Поддержка' description = 'Создайте обращение и следите за ответами.' }
     ]
     nav_benefits = 'Почему удобно'
     nav_connection = 'Как начать'
