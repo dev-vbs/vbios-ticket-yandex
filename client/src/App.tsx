@@ -20,7 +20,6 @@ const PayHistoryModal = lazy(() => import('./components/PayHistoryModal'));
 const PayModal = lazy(() => import('./components/PayModal'));
 const WithdrawHistoryModal = lazy(() => import('./components/WithdrawHistoryModal'));
 import { PWAInstallBanner } from './components/PWAInstallBanner';
-import { LegalLinks } from './components/LegalLinks';
 import { theme } from './theme';
 
 const colorSchemeManager = localStorageColorSchemeManager({ key: 'vbios-color-scheme-v2' });
@@ -204,7 +203,6 @@ function AppContent() {
       <Box style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
         <Box style={{ flex: 1 }}>
           <Login />
-          <div className="login-legal"><LegalLinks /></div>
         </Box>
       </Box>
     );

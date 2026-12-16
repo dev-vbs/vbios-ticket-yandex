@@ -1,14 +1,12 @@
-import { LandingPlans } from '../components/LandingSections';
-import ServerMonitor from '../components/ServerMonitor';
 import './Login.css';
 import './LoginAccess.css';
 import { useAuthOptions } from '../hooks/useAuthOptions';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Card, Text, Stack, Button, ActionIcon, TextInput, PasswordInput, Divider, Title, Modal, Group, Loader, useMantineColorScheme, useComputedColorScheme, Checkbox, Tooltip } from '@mantine/core';
 
 import { useForm, isEmail, hasLength } from '@mantine/form';
 import { useMediaQuery } from '@mantine/hooks';
-import { IconLogin, IconUserPlus, IconHeadset, IconFingerprint, IconShieldLock, IconBrandTelegram, IconMailForward, IconLock, IconMoon, IconSun, IconAt, IconKey, IconArrowRight, IconDevices, IconActivity, IconMapPin, IconWorld } from '@tabler/icons-react';
+import { IconLogin, IconUserPlus, IconHeadset, IconFingerprint, IconShieldLock, IconBrandTelegram, IconMailForward, IconLock, IconMoon, IconSun, IconAt, IconKey, IconArrowRight, IconDevices, IconActivity, IconWorld, IconCheck } from '@tabler/icons-react';
 import { notifications } from '@mantine/notifications';
 import { useTranslation } from 'react-i18next';
 import { auth, monitorApi, passkeyApi, userApi, telegramSessionId } from '../api/client';
@@ -59,44 +57,16 @@ function ThemeToggle() {
 }
 
 function WorldAccessVisual({ compact = false }: { compact?: boolean }) {
-  const idPrefix = useId().replace(/:/g, '');
-  return <div className={compact ? 'access-world-visual is-compact' : 'access-world-visual'}>
-    <svg viewBox="0 0 720 620" role="presentation" focusable="false">
-      <defs>
-        <radialGradient id={`${idPrefix}-earth`} cx="42%" cy="35%" r="66%"><stop stopColor="#153e50" /><stop offset=".58" stopColor="#0b1e2b" /><stop offset="1" stopColor="#050b11" /></radialGradient>
-        <linearGradient id={`${idPrefix}-land`} x1="180" y1="120" x2="540" y2="500" gradientUnits="userSpaceOnUse"><stop stopColor="#1a5260" /><stop offset="1" stopColor="#102b3a" /></linearGradient>
-        <linearGradient id={`${idPrefix}-route`} x1="180" y1="170" x2="540" y2="400" gradientUnits="userSpaceOnUse"><stop stopColor="#56eac8" /><stop offset="1" stopColor="#38aee6" /></linearGradient>
-        <clipPath id={`${idPrefix}-earth-clip`}><circle cx="360" cy="310" r="248" /></clipPath>
-        <filter id={`${idPrefix}-earth-shadow`} x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="15" /></filter>
-        <filter id={`${idPrefix}-route-glow`} x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5" result="blur" /><feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge></filter>
-      </defs>
-      <ellipse cx="360" cy="555" rx="190" ry="24" fill="#123340" opacity=".35" filter={`url(#${idPrefix}-earth-shadow)`} />
-      <circle cx="360" cy="310" r="250" fill={`url(#${idPrefix}-earth)`} stroke="#1a5260" strokeWidth="2" />
-      <g clipPath={`url(#${idPrefix}-earth-clip)`} fill="none" stroke="#2b7380" strokeOpacity=".34" strokeWidth="1.5">
-        <ellipse cx="360" cy="310" rx="210" ry="248" /><ellipse cx="360" cy="310" rx="110" ry="248" />
-        <ellipse cx="360" cy="310" rx="248" ry="88" /><ellipse cx="360" cy="310" rx="248" ry="168" />
-        <path d="M115 310h490M145 220h430M145 400h430" />
-      </g>
-      <g clipPath={`url(#${idPrefix}-earth-clip)`} fill={`url(#${idPrefix}-land)`} stroke="#3a9a9a" strokeOpacity=".44" strokeWidth="1.4">
-        <path d="m184 177 30-28 25 4 16 17 31 5 10 18-13 16-24 3-12 19-19 7-4 20-18 17-8 29-20 8-13-16 6-31-17-21 13-18-7-24 13-25z" />
-        <path d="m274 320 20-15 26 10 11 22-7 26-11 17-3 33-18 24-11 42-17-24 4-34-15-34 5-35-8-31z" />
-        <path d="m335 169 24-19 25 8 10 18 23 5 12 17-17 13-21-7-14 13-23-7-13-18-21-3z" />
-        <path d="m371 225 25-16 34 5 18 18 35 5 24 22-13 20-31-4-20 18-26-8-14 22-24-4-16-24-26-8-6-24 20-10z" />
-        <path d="m386 288 27-13 25 15 8 24-14 25-10 30-22 34-18-16-3-30-17-18 8-28-10-15z" />
-        <path d="m492 384 22-14 32 11 13 22-19 18-29-4-22-17z" />
-        <path d="m540 255 13-7 12 10-8 13-16-2z" />
-      </g>
-      <g clipPath={`url(#${idPrefix}-earth-clip)`} fill="none" stroke={`url(#${idPrefix}-route)`} strokeWidth="2.5" strokeOpacity=".88">
-        <path d="M222 228Q302 120 385 219T510 190" /><path d="M255 365Q337 275 431 341T538 278" /><path d="M302 177Q389 248 382 318T457 428" />
-      </g>
-      <g filter={`url(#${idPrefix}-route-glow)`} fill="#68f4d1">
-        <circle cx="222" cy="228" r="4" /><circle cx="385" cy="219" r="5" /><circle cx="510" cy="190" r="4" />
-        <circle cx="255" cy="365" r="4" /><circle cx="431" cy="341" r="5" /><circle cx="538" cy="278" r="4" />
-        <circle cx="302" cy="177" r="4" /><circle cx="382" cy="318" r="4" /><circle cx="457" cy="428" r="4" />
-      </g>
-      <circle cx="360" cy="310" r="251" fill="none" stroke="#55e3c8" strokeOpacity=".16" strokeWidth="12" />
-    </svg>
-  </div>;
+  return (
+    <div className={compact ? 'access-world-visual is-compact' : 'access-world-visual'}>
+      <img
+        src={compact ? '/images/landing-map.webp' : '/images/landing-earth.webp'}
+        alt={compact ? 'Карта настроенных локаций сети' : ''}
+        loading={compact ? 'lazy' : 'eager'}
+        fetchPriority={compact ? 'auto' : 'high'}
+      />
+    </div>
+  );
 }
 
 export default function Login() {
@@ -120,10 +90,13 @@ export default function Login() {
       if (pending || document.hidden) return;
       pending = true;
       void monitorApi.get().then(response => {
-        if (cancelled) return;
-        const value = response.data?.data ?? response.data;
-        setMonitor(Array.isArray(value) ? value[0] || {} : value || {});
-      }).catch(() => { if (!cancelled) setMonitor(previous => ({ enabled: previous.enabled, state: 'unknown', nodes: [] })); }).finally(() => { pending = false; });
+        if (!cancelled) {
+          const value = response.data?.data ?? response.data;
+          setMonitor(Array.isArray(value) ? value[0] || {} : value || {});
+        }
+      }).catch(() => {
+        if (!cancelled) setMonitor(previous => ({ enabled: previous.enabled, state: 'unknown', nodes: [] }));
+      }).finally(() => { pending = false; });
     };
     const handleVisibility = () => { if (document.visibilityState === 'visible') load(); };
     load();
@@ -600,6 +573,7 @@ export default function Login() {
     : monitoredNodes;
   const monitorEnabled = Boolean(monitor.enabled || main.monitor_enabled || nodes.length);
   const monitorFresh = monitor.state === 'ready' && !!monitor.checked_at && Date.now() / 1000 - monitor.checked_at <= 360;
+  const onlineNodeCount = monitorFresh ? nodes.filter(node => node.status === 'online').length : null;
   const planPrices = (Array.isArray(main.plans) ? main.plans : [])
     .map((plan: { price?: unknown }) => Number(String(plan.price ?? '').replace(/\s/g, '').replace(',', '.').replace(/[^0-9.]/g, '')))
     .filter((price: number) => Number.isFinite(price) && price > 0);
@@ -865,10 +839,9 @@ export default function Login() {
         </a>
         <nav aria-label="Главная навигация">
           <a className="is-active" href="#welcome-main">{main.nav_home || 'Главная'}</a>
-          <a href="#welcome-geography">{main.nav_locations || 'Локации'}</a>
+          {monitorEnabled && <a href="#welcome-geography">{main.nav_locations || 'Локации'}</a>}
           <a href="#welcome-catalog">{main.nav_catalog || 'Возможности'}</a>
           {telegramBotUrl && <a href={telegramBotUrl} target="_blank" rel="noopener noreferrer">{main.nav_telegram || 'Telegram-бот'}</a>}
-          {hasLegalLinks && <Link to={legalLinks[0].href}>{main.nav_documents || 'Документы'}</Link>}
         </nav>
         <Group className="access-header__actions" gap="sm" wrap="nowrap">
           <LanguageSwitcher />
@@ -881,12 +854,16 @@ export default function Login() {
         <section className="access-hero" aria-labelledby="access-title">
           <div className="access-hero__copy">
             <p className="access-kicker"><IconWorld size={16} aria-hidden="true" />{main.intro || 'ОТКРЫТЫЙ ДОСТУП К СЕТИ'}</p>
-            <h1 id="access-title">{main.title || 'Свобода'} <span>{main.accent_title || 'быть онлайн.'}</span></h1>
-            {startingPrice !== null && <p className="access-price"><span>Подписка от</span><strong>{new Intl.NumberFormat('ru-RU').format(startingPrice)} ₽</strong></p>}
-            <p className="access-lead">{main.description || config.APP_DESCRIPTION || 'Управляйте подпиской, подключайте устройства и проверяйте состояние сети в одном личном кабинете.'}</p>
+            <h1 id="access-title">
+              {main.title || 'Свобода'}{' '}
+              <span>{startingPrice !== null
+                ? `от ${new Intl.NumberFormat('ru-RU').format(startingPrice)} ₽`
+                : main.accent_title || 'быть онлайн.'}</span>
+            </h1>
+            <p className="access-lead">{main.description || config.APP_DESCRIPTION || 'Управляйте подпиской, подключайте устройства и проверяйте параметры тарифа в одном личном кабинете.'}</p>
             <Group className="access-hero__actions" gap="sm">
-              <Button size="lg" rightSection={<IconArrowRight size={19} />} onClick={begin}>{main.primary_button || (registerEnabled ? 'Выбрать подписку' : 'Открыть кабинет')}</Button>
-              <Button size="lg" variant="default" component="a" href="#welcome-geography">Все локации</Button>
+              <Button size="lg" style={{ backgroundColor: '#45edbd', color: '#05221c' }} rightSection={<IconArrowRight size={19} />} onClick={begin}>{main.primary_button || (registerEnabled ? 'Выбрать подписку' : 'Открыть кабинет')}</Button>
+              <Button size="lg" variant="default" component="a" href={monitorEnabled ? '#welcome-geography' : '#welcome-catalog'}>{monitorEnabled ? 'Наши локации' : 'Возможности сервиса'}</Button>
             </Group>
             <p className="access-compat"><IconDevices size={17} aria-hidden="true" />{main.compatibility || 'iPhone · Android · Windows · macOS'}</p>
             <div className="access-proof" aria-label="Возможности сервиса">
@@ -898,64 +875,123 @@ export default function Login() {
 
           <div className="access-world" aria-hidden="true">
             <WorldAccessVisual />
-            <div className="access-world__note"><span className="access-world__note-icon"><IconWorld size={21} /></span><span><strong>vBios Access</strong><small>Сеть · Локации · Ваш кабинет</small></span></div>
           </div>
+
+          <aside className="access-hero__metrics" aria-label="Состояние сервиса">
+            <article className="access-metric-card">
+              <span className="access-metric-card__icon"><IconShieldLock size={21} aria-hidden="true" /></span>
+              <span><strong>Личный кабинет</strong><small>Подписка, платежи и настройки</small></span>
+            </article>
+            <article className="access-metric-card">
+              <span className="access-metric-card__icon"><IconActivity size={21} aria-hidden="true" /></span>
+              <span><strong>{startingPrice !== null ? `От ${new Intl.NumberFormat('ru-RU').format(startingPrice)} ₽` : 'Каталог тарифов'}</strong><small>Выбор и продление подписки</small></span>
+            </article>
+            <article className="access-metric-card">
+              <span className="access-metric-card__icon"><IconWorld size={21} aria-hidden="true" /></span>
+              <span><strong>{nodes.length || '—'}</strong><small>Настроенных локаций</small></span>
+            </article>
+            <article className="access-metric-card">
+              <span className="access-metric-card__icon"><IconDevices size={21} aria-hidden="true" /></span>
+              <span><strong>Устройства</strong><small>Настройки и трафик подписки</small></span>
+            </article>
+            <article className="access-metric-card">
+              <span className="access-metric-card__icon"><IconHeadset size={21} aria-hidden="true" /></span>
+              <span><strong>Поддержка</strong><small>Обращения в личном кабинете</small></span>
+            </article>
+          </aside>
 
         </section>
 
         {monitorEnabled && <section id="welcome-geography" className="access-locations" aria-labelledby="access-locations-title">
           <header className="access-locations__heading">
-            <div><span className="access-section-label">СЕТЬ И ГЕОГРАФИЯ</span><h2 id="access-locations-title">{main.geography_title || 'Локации сети'}</h2><p>{main.geography_description || 'Все настроенные локации и их текущий статус мониторинга.'}</p></div>
-            <Link to="/status" className="access-locations__all">Полный мониторинг <IconArrowRight size={16} aria-hidden="true" /></Link>
+            <div>
+              <span className="access-section-label">СЕТЬ И ГЕОГРАФИЯ</span>
+              <h2 id="access-locations-title">{main.geography_title || 'Наши локации'}</h2>
+              <p>{main.geography_description || 'Настроенные локации и результат последней проверки. Доступность зависит от выбранной подписки.'}</p>
+            </div>
+            <Link to="/status" className="access-locations__all">Мониторинг <IconArrowRight size={16} aria-hidden="true" /></Link>
           </header>
           <div className="access-locations__layout">
-            <div className="access-location-grid" aria-label="Все настроенные локации">
+            <div className="access-location-grid" aria-label="Настроенные локации">
               {nodes.map((node, index) => {
                 const state = monitorFresh ? node.status || 'unknown' : 'unknown';
                 const stateLabel = state === 'online' ? 'Доступна' : state === 'offline' ? 'Недоступна' : state === 'maintenance' ? 'Техработы' : 'Нет замера';
                 return <article className="access-location" key={node.id || node.name + index} data-state={state}>
-                  <span className="access-location__icon"><IconMapPin size={20} aria-hidden="true" /></span>
+                  <span className="access-location__icon"><IconWorld size={20} aria-hidden="true" /></span>
                   <div className="access-location__body"><h3>{node.name}</h3><p>{node.country || 'Локация сервиса'}</p></div>
                   <span className="access-location__state"><i aria-hidden="true" />{stateLabel}</span>
                 </article>;
               })}
               {!nodes.length && <p className="access-location-empty">Локации появятся после настройки monitor_nodes в config.main.</p>}
             </div>
-            <aside className="access-map-card" aria-label="Сводка сетевых локаций">
-              <div className="access-map-card__header"><span><IconWorld size={18} aria-hidden="true" />Глобальная сеть</span><i data-state={monitorFresh ? 'online' : 'unknown'}>{monitorFresh ? 'Проверено' : 'Ожидает замера'}</i></div>
+            <aside className="access-map-card" aria-label="Карта настроенных локаций">
+              <div className="access-map-card__header">
+                <span><IconWorld size={18} aria-hidden="true" />Глобальное покрытие</span>
+                <i data-state={monitorFresh && onlineNodeCount ? 'online' : 'unknown'}>{monitorFresh && onlineNodeCount ? 'Онлайн' : monitorFresh ? 'Проверено' : 'Ожидает проверки'}</i>
+              </div>
               <WorldAccessVisual compact />
-              <div className="access-map-card__summary"><strong>{nodes.length}</strong><span>{nodes.length === 1 ? 'локация настроена' : 'локаций настроено'}</span></div>
+              <div className="access-map-card__summary">
+                <strong>{onlineNodeCount === null ? '—' : `${onlineNodeCount} / ${nodes.length}`}</strong>
+                <span>локаций доступны по проверке</span>
+              </div>
             </aside>
           </div>
         </section>}
-
-        <LandingPlans main={main} onStart={begin} />
-        {monitorEnabled && <section id="welcome-network" className="access-network" aria-label="Статус серверов"><ServerMonitor monitor={monitor} /></section>}
 
         <section className="access-features" id="welcome-catalog" aria-labelledby="access-features-title">
           <header><span className="access-section-label">vBios ACCESS</span><h2 id="access-features-title">{main.catalog_title || 'Всё нужное — в одном месте.'}</h2><p>{main.catalog_description || 'Управляйте подпиской, устройствами и оплатой в личном кабинете.'}</p></header>
           <div className="access-feature-grid">
             {(Array.isArray(main.catalog) && main.catalog.length ? main.catalog : [
-              { title: 'Управление подпиской', description: 'Срок действия, тариф и доступные действия собраны в карточке услуги.' },
-              { title: 'Устройства под контролем', description: 'Проверяйте лимиты и подключённые устройства в личном кабинете.' },
-              { title: 'Поддержка рядом', description: 'Создавайте обращение и продолжайте переписку в кабинете.' },
+              { title: 'Безопасность соединения', description: 'Зашифрованное подключение помогает защитить обмен данными между устройством и сетью.' },
+              { title: 'Локации подключения', description: 'Список узлов и результат последней проверки видны на этой странице.' },
+              { title: 'Подписка под контролем', description: 'Управляйте сроком действия, устройствами и дополнительным трафиком.' },
             ]).map((feature: { title: string; description: string }, index: number) => {
-              const FeatureIcon = [IconShieldLock, IconDevices, IconActivity][index % 3];
-              return <article className="access-feature-card" key={feature.title}><span className="access-feature-card__icon"><FeatureIcon size={27} aria-hidden="true" /></span><h3>{feature.title}</h3><p>{feature.description}</p></article>;
+              const FeatureIcon = [IconShieldLock, IconWorld, IconDevices][index % 3];
+              const featureDetails = [
+                ['Зашифрованное подключение', 'Настройки доступа к услуге', 'Инструкции для устройств'],
+                ['Настроенные точки подключения', 'Проверка доступности узлов', 'Доступ зависит от подписки'],
+                ['Лимит устройств HWID', 'Дополнительный трафик', 'История заказов и оплаты'],
+              ][index % 3];
+              const featureArt = ['/images/feature-security-art.webp', '/images/feature-locations-art.webp', '/images/feature-speed-art.webp'][index % 3];
+              return (
+                <article className="access-feature-card" key={feature.title}>
+                  <div className="access-feature-card__heading">
+                    <span className="access-feature-card__icon"><FeatureIcon size={27} aria-hidden="true" /></span>
+                    <h3>{feature.title}</h3>
+                  </div>
+                  <p>{feature.description}</p>
+                  <ul>
+                    {featureDetails.map(detail => <li key={detail}><IconCheck size={16} aria-hidden="true" />{detail}</li>)}
+                  </ul>
+                  <img className="access-feature-card__image" src={featureArt} alt="" loading="lazy" />
+                </article>
+              );
             })}
           </div>
         </section>
 
-        <section className="access-final"><div><span className="access-section-label">{brand}</span><h2>{main.cta_title || 'Подключение начинается в личном кабинете.'}</h2><p>{main.cta_description || 'Войдите, чтобы выбрать тариф, управлять устройствами и оплатой.'}</p></div><Button size="lg" rightSection={<IconArrowRight size={18} />} onClick={begin}>{main.primary_button || 'Открыть кабинет'}</Button></section>
       </main>
 
-      <footer className="access-footer welcome-wrap">
-        <a className="welcome-brand" href="#welcome-main">{brandLogo && <img src={brandLogo} alt="" />}<span>{brand}</span></a>
-        <nav aria-label="Документы и помощь">
-          {legalLinks.map(link => <Link key={link.href} to={link.href}>{link.document.shortTitle || link.document.title}</Link>)}
-          {supportLink && <a href={supportLink} target="_blank" rel="noopener noreferrer">Поддержка</a>}
-        </nav>
-        <span className="access-footer__caption">{main.support_label || 'Управление подпиской и доступом'}</span>
+      <footer className="access-footer">
+        <div className="access-footer__inner welcome-wrap">
+          <a className="welcome-brand" href="#welcome-main" aria-label={brand}>
+            {brandLogo && <img src={brandLogo} alt="" />}
+            <span>{brand}</span>
+          </a>
+          <div className="access-footer__links">
+            <div className="access-footer__documents">
+              <span className="access-footer__label">Документы</span>
+              <nav id="welcome-documents" aria-label="Документы vBios Access">
+                {legalLinks.map(link => <Link key={link.href} to={link.href}>{link.document.shortTitle || link.document.title}</Link>)}
+                {legalStatus === 'error' && <button type="button" onClick={retryLegal}>Не удалось загрузить · повторить</button>}
+              </nav>
+            </div>
+            <div className="access-footer__meta">
+              {supportLink && <a href={supportLink} target="_blank" rel="noopener noreferrer">Поддержка <IconArrowRight size={14} aria-hidden="true" /></a>}
+              <span>{main.support_label || 'Сделано для открытого интернета'}</span>
+            </div>
+          </div>
+        </div>
       </footer>
 
       <Modal
