@@ -19,7 +19,7 @@ server/app/sql/remnawave-addons.sql. В tariff_ids укажите ID основ�
     url = 'https://remna.damain.com'
     hwidDeviceLimit = 0
     storage_prefix = 'vpn_mrzb_'
-    name_prefix = 'user_'
+    name_prefix = 'vBios_srv_'
     time_zone = '+03:00'
     internal_squads = {}
     external_squad = ''
@@ -57,6 +57,9 @@ server/app/sql/remnawave-addons.sql. В tariff_ids укажите ID основ�
   {{ remna = config.remna }}
 {{ END }}
 
+{{# Префикс обязан совпадать с username, создаваемым основным шаблоном услуги. #}}
+{{# В актуальном примере Remnawave-пользователь имеет имя vBios_srv_1. #}}
+{{ remna.name_prefix = settings.name_prefix }}
 {{ IF !remna.url || remna.url == 'https://remna.damain.com' }}{{ remna.url = settings.url }}{{ END }}
 {{ IF !remna.api_token || remna.api_token == 'YOUR_API_TOKEN' }}{{ remna.api_token = settings.api_token }}{{ END }}
 
