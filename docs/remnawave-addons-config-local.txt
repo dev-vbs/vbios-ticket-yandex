@@ -1,27 +1,19 @@
 {{#
-vBios Access — подключение платных расширений Remnawave в SHM
+vBios Access — настройка платных расширений Remnawave в SHM
 
-Перед запуском шаблона создайте в админке SHM две отдельные услуги:
-1. Устройства: ID из settings.devices_service_id, категория remna_addon,
-   цена за единицу из settings.devices_unit_price, период 0, заказ разрешён.
-2. Трафик: ID из settings.traffic_service_id, категория remna_addon,
-   цена за 1 ГиБ из settings.traffic_unit_price, период 0, заказ разрешён.
-Не делайте эти услуги тарифами подписки и не добавляйте их как дочерние услуги.
+До запуска создайте в админке SHM две отдельные услуги:
+1. Устройства — цена за единицу, категория remna_addon, период 0, заказ разрешён.
+2. Трафик — цена за 1 ГиБ, категория remna_addon, период 0, заказ разрешён.
+Отключите составные услуги и автопродление. ID расширений не должны совпадать
+с ID основных тарифов. В tariff_ids укажите ID основных тарифов, доступных клиентам.
 
-До включения покупки импортируйте server/app/sql/remnawave-addons.sql в базу SHM.
-На сервере должны быть установлены модули Remnawave, которые принимают заказ,
-списывают баланс и применяют подтверждённый лимит через API.
-
-В settings.tariff_ids укажите ID основных платных тарифов, для которых доступны
-расширения. Поставьте соответствующий конечный hwidDeviceLimit и data_limit /
-trafficLimitBytes в основном тарифе Remnawave. Нулевое значение означает безлимит,
-поэтому расширять такой лимит нельзя. После изменения параметров запустите шаблон
-от имени администратора SHM. Он проверит услуги и сохранит только config.remna.addons.
-Остальные настройки Remnawave и ранее созданный addon_signing_key сохраняются.
+Импортируйте server/app/sql/remnawave-addons.sql в базу SHM. В основном тарифе
+Remnawave задайте конечные лимиты устройств и трафика. Ноль означает безлимит.
+После настройки измените параметры ниже и выполните шаблон через local.
+Проверки пригодности услуг выполняет серверная часть при показе/создании заказа.
 #}}
 
-{{# Измените значения ниже под ID и цены услуг в вашей базе SHM. #}}
-{{# Пример: цена за 1 устройство — 35 ₽, цена за 1 ГиБ — 75 ₽. #}}
+{{# Укажите фактические ID из каталога услуг SHM и цены из карточек услуг. #}}
 {{ settings = {
     devices_service_id = 6
     devices_unit_price = 35
@@ -34,146 +26,54 @@ trafficLimitBytes в основном тарифе Remnawave. Нулевое з�
     tariff_ids = [1, 2, 4]
 } }}
 
-{{ errors = [] }}
-{{ tariff_ids = [] }}
-{{ checked_tariff_ids = [] }}
-
 {{ IF !config.remna }}
-  {{ errors.push('Не найдена config.remna. Сначала настройте URL и API-токен Remnawave.') }}
-  {{ toJson({ ok = 0, message = 'Настройки расширений не сохранены.', errors = errors }) }}
+{{ toJson({ ok = 0, message = 'Сначала создайте и настройте config.remna с адресом API и токеном Remnawave.' }) }}
+{{ ELSIF !config.remna.url || !config.remna.api_token }}
+{{ toJson({ ok = 0, message = 'Заполните url и api_token в config.remna. Настройки не сохранены.' }) }}
+{{ ELSIF settings.devices_service_id < 1 || settings.traffic_service_id < 1 || settings.devices_service_id == settings.traffic_service_id }}
+{{ toJson({ ok = 0, message = 'Проверьте ID услуг расширений. Укажите два разных положительных ID. Настройки не сохранены.' }) }}
+{{ ELSIF settings.devices_unit_price <= 0 || settings.traffic_unit_price <= 0 }}
+{{ toJson({ ok = 0, message = 'Укажите положительную цену каждой SHM-услуги. Настройки не сохранены.' }) }}
+{{ ELSIF settings.devices_min_quantity < 1 || settings.devices_max_quantity < settings.devices_min_quantity || settings.devices_max_quantity > 1000 }}
+{{ toJson({ ok = 0, message = 'Проверьте диапазон количества устройств. Максимум — 1000. Настройки не сохранены.' }) }}
+{{ ELSIF settings.traffic_min_quantity < 1 || settings.traffic_max_quantity < settings.traffic_min_quantity || settings.traffic_max_quantity > 1000 }}
+{{ toJson({ ok = 0, message = 'Проверьте диапазон количества ГиБ. Максимум — 1000. Настройки не сохранены.' }) }}
+{{ ELSIF !settings.tariff_ids }}
+{{ toJson({ ok = 0, message = 'Добавьте ID основных тарифов в tariff_ids. Настройки не сохранены.' }) }}
 {{ ELSE }}
-  {{ IF !config.remna.url || !config.remna.api_token }}
-    {{ errors.push('В config.remna должны быть заполнены url и api_token.') }}
+  {{ remna = config.remna }}
+  {{# Создаётся автоматически только при первом запуске. Не меняйте уже сохранённый ключ. #}}
+  {{ IF !remna.addon_signing_key || remna.addon_signing_key == 'REPLACE_ME' || remna.addon_signing_key == 'YOUR_SIGNING_KEY' }}
+    {{ remna.addon_signing_key = misc.random_base64url(32) }}
   {{ END }}
-  {{ IF settings.devices_service_id < 1 || settings.traffic_service_id < 1 }}
-    {{ errors.push('Задайте реальные положительные ID услуг расширения.') }}
-  {{ END }}
-  {{ IF settings.devices_service_id == settings.traffic_service_id }}
-    {{ errors.push('ID услуг устройств и трафика должны различаться.') }}
-  {{ END }}
-  {{ IF settings.devices_unit_price <= 0 || settings.traffic_unit_price <= 0 }}
-    {{ errors.push('Укажите положительную цену за единицу для обеих услуг.') }}
-  {{ END }}
-  {{ IF settings.devices_min_quantity < 1 || settings.devices_max_quantity < settings.devices_min_quantity || settings.devices_max_quantity > 1000 }}
-    {{ errors.push('Проверьте диапазон количества устройств. Допустимый максимум — 1000.') }}
-  {{ END }}
-  {{ IF settings.traffic_min_quantity < 1 || settings.traffic_max_quantity < settings.traffic_min_quantity || settings.traffic_max_quantity > 1000 }}
-    {{ errors.push('Проверьте диапазон количества ГиБ. Допустимый максимум — 1000.') }}
-  {{ END }}
-  {{ IF !settings.tariff_ids || settings.tariff_ids.size == 0 }}
-    {{ errors.push('Добавьте ID основных тарифов в settings.tariff_ids.') }}
+  {{ remna.addons = [
+      {
+          key = 'devices'
+          title = 'Дополнительные устройства'
+          service_id = settings.devices_service_id
+          tariff_ids = settings.tariff_ids
+          type = 'devices'
+          amount_per_unit = 1
+          min_quantity = settings.devices_min_quantity
+          max_quantity = settings.devices_max_quantity
+          unit_label = 'устройство'
+      }
+      {
+          key = 'traffic'
+          title = 'Дополнительный трафик'
+          service_id = settings.traffic_service_id
+          tariff_ids = settings.tariff_ids
+          type = 'traffic'
+          amount_per_unit = 1073741824
+          min_quantity = settings.traffic_min_quantity
+          max_quantity = settings.traffic_max_quantity
+          unit_label = 'ГиБ'
+      }
+  ] }}
+  {{ saved = user.srv('config').id('remna').set_json('value', remna) }}
+  {{ IF saved }}
+    {{ toJson({ ok = 1, config_key = 'remna', addon_count = 2, message = 'Расширения сохранены. Цена берётся из соответствующих услуг SHM.' }) }}
   {{ ELSE }}
-    {{ FOR tariff_id IN settings.tariff_ids }}
-      {{ IF !tariff_id.match('^[1-9][0-9]*$') }}
-        {{ errors.push('Все элементы tariff_ids должны быть положительными числовыми ID.') }}
-      {{ ELSE }}
-        {{ duplicate_tariff_id = 0 }}
-        {{ FOR checked_id IN checked_tariff_ids }}
-          {{ IF checked_id == tariff_id }}{{ duplicate_tariff_id = 1 }}{{ END }}
-        {{ END }}
-        {{ IF duplicate_tariff_id }}
-          {{ errors.push('В settings.tariff_ids обнаружен повторяющийся ID.') }}
-        {{ ELSE }}
-          {{ IF tariff_id == settings.devices_service_id || tariff_id == settings.traffic_service_id }}
-            {{ errors.push('ID услуги расширения нельзя указывать среди основных tariff_ids.') }}
-          {{ ELSE }}
-            {{ tariff_service = user.srv('service').id(tariff_id) }}
-            {{ IF !tariff_service }}
-              {{ errors.push('Не найдена основная услуга SHM с ID ' _ tariff_id _ '.') }}
-            {{ ELSE }}
-              {{ tariff_ids.push(tariff_id) }}
-              {{ checked_tariff_ids.push(tariff_id) }}
-            {{ END }}
-          {{ END }}
-        {{ END }}
-      {{ END }}
-    {{ END }}
-  {{ END }}
-
-  {{ IF settings.devices_service_id > 0 }}
-    {{ devices_service = user.srv('service').id(settings.devices_service_id) }}
-    {{ IF !devices_service }}
-      {{ errors.push('Не найдена SHM-услуга устройств с ID ' _ settings.devices_service_id _ '.') }}
-    {{ ELSE }}
-      {{ devices_data = devices_service.get }}
-      {{ IF devices_data.category != 'remna_addon' }}
-        {{ errors.push('Для SHM-услуги устройств задайте category remna_addon.') }}
-      {{ END }}
-      {{ IF devices_service.get_period != 0 }}
-        {{ errors.push('Услуга устройств должна быть разовой: period = 0.') }}
-      {{ END }}
-      {{ IF devices_service.get_cost != settings.devices_unit_price }}
-        {{ errors.push('Цена SHM-услуги устройств должна совпадать с settings.devices_unit_price.') }}
-      {{ END }}
-      {{ IF !devices_service.price_list_check_allow_to_order }}
-        {{ errors.push('Разрешите заказ SHM-услуги устройств в прайс-листе.') }}
-      {{ END }}
-    {{ END }}
-  {{ END }}
-
-  {{ IF settings.traffic_service_id > 0 }}
-    {{ traffic_service = user.srv('service').id(settings.traffic_service_id) }}
-    {{ IF !traffic_service }}
-      {{ errors.push('Не найдена SHM-услуга трафика с ID ' _ settings.traffic_service_id _ '.') }}
-    {{ ELSE }}
-      {{ traffic_data = traffic_service.get }}
-      {{ IF traffic_data.category != 'remna_addon' }}
-        {{ errors.push('Для SHM-услуги трафика задайте category remna_addon.') }}
-      {{ END }}
-      {{ IF traffic_service.get_period != 0 }}
-        {{ errors.push('Услуга трафика должна быть разовой: period = 0.') }}
-      {{ END }}
-      {{ IF traffic_service.get_cost != settings.traffic_unit_price }}
-        {{ errors.push('Цена SHM-услуги трафика должна совпадать с settings.traffic_unit_price.') }}
-      {{ END }}
-      {{ IF !traffic_service.price_list_check_allow_to_order }}
-        {{ errors.push('Разрешите заказ SHM-услуги трафика в прайс-листе.') }}
-      {{ END }}
-    {{ END }}
-  {{ END }}
-
-  {{ IF !tariff_ids.size }}
-    {{ errors.push('Не осталось доступных корректных основных тарифов в tariff_ids.') }}
-  {{ END }}
-
-  {{ IF errors.size }}
-    {{ toJson({ ok = 0, message = 'Настройки расширений не сохранены.', errors = errors }) }}
-  {{ ELSE }}
-    {{ remna = config.remna }}
-    {{# Секрет создаётся только при первом запуске. Существующий ключ нельзя менять: #}}
-    {{# он используется для проверки подписанных заказов и журнала выдачи расширений. #}}
-    {{ IF !remna.addon_signing_key || remna.addon_signing_key.match('^REPLACE|^YOUR_|^CHANGE_') }}
-      {{ remna.addon_signing_key = misc.random_base64url(32) }}
-    {{ END }}
-    {{ remna.addons = [
-        {
-            key = 'devices'
-            title = 'Дополнительные устройства'
-            service_id = settings.devices_service_id
-            tariff_ids = tariff_ids
-            type = 'devices'
-            amount_per_unit = 1
-            min_quantity = settings.devices_min_quantity
-            max_quantity = settings.devices_max_quantity
-            unit_label = 'устройство'
-        }
-        {
-            key = 'traffic'
-            title = 'Дополнительный трафик'
-            service_id = settings.traffic_service_id
-            tariff_ids = tariff_ids
-            type = 'traffic'
-            amount_per_unit = 1073741824
-            min_quantity = settings.traffic_min_quantity
-            max_quantity = settings.traffic_max_quantity
-            unit_label = 'ГиБ'
-        }
-    ] }}
-    {{ saved = user.srv('config').id('remna').set_json('value', remna) }}
-    {{ IF saved.match('^[0-9]+$') }}
-      {{ toJson({ ok = 1, config_key = 'remna', addon_count = 2, message = 'Расширения настроены. Стоимость списывается по цене соответствующих услуг SHM.' }) }}
-    {{ ELSE }}
-      {{ toJson({ ok = 0, message = 'Не удалось сохранить config.remna. Проверьте журнал SHM.' }) }}
-    {{ END }}
+    {{ toJson({ ok = 0, message = 'Не удалось сохранить config.remna. Проверьте журнал SHM.' }) }}
   {{ END }}
 {{ END }}
