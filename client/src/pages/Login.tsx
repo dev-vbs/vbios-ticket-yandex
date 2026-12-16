@@ -6,7 +6,7 @@ import { Card, Text, Stack, Button, ActionIcon, TextInput, PasswordInput, Divide
 
 import { useForm, isEmail, hasLength } from '@mantine/form';
 import { useMediaQuery } from '@mantine/hooks';
-import { IconLogin, IconUserPlus, IconHeadset, IconFingerprint, IconShieldLock, IconBrandTelegram, IconMailForward, IconLock, IconMoon, IconSun, IconAt, IconKey, IconArrowRight, IconDevices, IconActivity, IconWorld, IconCheck } from '@tabler/icons-react';
+import { IconLogin, IconUserPlus, IconHeadset, IconFingerprint, IconShieldLock, IconBrandTelegram, IconMailForward, IconLock, IconMoon, IconSun, IconAt, IconKey, IconArrowRight, IconDevices, IconActivity, IconWorld, IconCheck, IconWallet, IconChartLine, IconArrowUpRight } from '@tabler/icons-react';
 import { notifications } from '@mantine/notifications';
 import { useTranslation } from 'react-i18next';
 import { auth, monitorApi, passkeyApi, userApi, telegramSessionId } from '../api/client';
@@ -56,15 +56,33 @@ function ThemeToggle() {
   );
 }
 
-function WorldAccessVisual({ compact = false }: { compact?: boolean }) {
+function WorldAccessVisual({ compact = false, main = {} }: { compact?: boolean; main?: Record<string, any> }) {
   return (
     <div className={compact ? 'access-world-visual is-compact' : 'access-world-visual'}>
+      {!compact && (
+        <div className="access-world__panel-heading">
+          <span className="access-world__panel-icon"><IconWorld size={18} aria-hidden="true" /></span>
+          <span className="access-world__panel-title">
+            <strong>{main.security_card_title || 'vBios Access'}</strong>
+            <small>{main.security_network_subtitle || 'Доступ к открытой сети'}</small>
+          </span>
+          <span className="access-world__panel-secure"><IconShieldLock size={16} aria-hidden="true" />{main.security_network_title || 'Защищённое соединение'}</span>
+        </div>
+      )}
       <img
         src={compact ? '/images/landing-map.webp' : '/images/landing-earth.webp'}
         alt={compact ? 'Карта настроенных локаций сети' : ''}
+        width={compact ? 494 : 960}
+        height={compact ? 184 : 576}
         loading={compact ? 'lazy' : 'eager'}
         fetchPriority={compact ? 'auto' : 'high'}
       />
+      {!compact && (
+        <div className="access-world__panel-footer">
+          <span>{main.visual_caption || main.security_card_change || 'Подписка и параметры доступа — в личном кабинете'}</span>
+          <IconArrowUpRight size={16} aria-hidden="true" />
+        </div>
+      )}
     </div>
   );
 }
@@ -574,6 +592,12 @@ export default function Login() {
   const monitorEnabled = Boolean(monitor.enabled || main.monitor_enabled || nodes.length);
   const monitorFresh = monitor.state === 'ready' && !!monitor.checked_at && Date.now() / 1000 - monitor.checked_at <= 360;
   const onlineNodeCount = monitorFresh ? nodes.filter(node => node.status === 'online').length : null;
+  const currentLatencies = monitorFresh
+    ? nodes
+      .map(node => node.latency_ms)
+      .filter((latency): latency is number => latency !== null && latency !== undefined && Number.isFinite(latency) && latency >= 0)
+    : [];
+  const maxLatency = Math.max(1, ...currentLatencies);
   const planPrices = (Array.isArray(main.plans) ? main.plans : [])
     .map((plan: { price?: unknown }) => Number(String(plan.price ?? '').replace(/\s/g, '').replace(',', '.').replace(/[^0-9.]/g, '')))
     .filter((price: number) => Number.isFinite(price) && price > 0);
@@ -881,14 +905,14 @@ export default function Login() {
             </Group>
             <p className="access-compat"><IconDevices size={17} aria-hidden="true" />{main.compatibility || 'iPhone · Android · Windows · macOS'}</p>
             <div className="access-proof" aria-label="Возможности сервиса">
-              <span><i aria-hidden="true" />Управление подпиской</span>
-              <span><i aria-hidden="true" />Устройства и трафик</span>
-              <span><i aria-hidden="true" />Поддержка в кабинете</span>
+              <span><IconCheck size={15} aria-hidden="true" />Оплата через баланс SHM</span>
+              <span><IconCheck size={15} aria-hidden="true" />Устройства и трафик</span>
+              <span><IconCheck size={15} aria-hidden="true" />Поддержка в кабинете</span>
             </div>
           </div>
 
           <div className="access-world" aria-hidden="true">
-            <WorldAccessVisual />
+            <WorldAccessVisual main={main} />
           </div>
 
           <aside className="access-hero__metrics" aria-label={main.preview_label || 'Возможности личного кабинета'}>
@@ -935,6 +959,25 @@ export default function Login() {
                 <strong>{onlineNodeCount === null ? '—' : `${onlineNodeCount} / ${nodes.length}`}</strong>
                 <span>локаций доступны по проверке</span>
               </div>
+              <div className="access-network-chart" aria-label="Последние измерения задержки по локациям">
+                <div className="access-network-chart__heading">
+                  <span><IconChartLine size={16} aria-hidden="true" />Задержка по узлам</span>
+                  <small>{monitorFresh ? 'Последняя проверка' : 'Нет свежего замера'}</small>
+                </div>
+                {nodes.length && currentLatencies.length ? (
+                  <div className="access-network-chart__bars">
+                    {nodes.filter((node): node is typeof node & { latency_ms: number } => node.latency_ms !== null && node.latency_ms !== undefined && Number.isFinite(node.latency_ms) && node.latency_ms >= 0).slice(0, 7).map(node => {
+                      const latency = node.latency_ms;
+                      const height = Math.max(10, Math.round((latency / maxLatency) * 56));
+                      return <div className="access-network-chart__bar" key={node.id || node.name}>
+                        <span style={{ height: `${height}px` }} />
+                        <small>{node.name}</small>
+                        <strong>{Math.round(latency)} ms</strong>
+                      </div>;
+                    })}
+                  </div>
+                ) : <p className="access-network-chart__empty">Показатели появятся после проверки узлов.</p>}
+              </div>
             </aside>
           </div>
         </section>}
@@ -943,15 +986,15 @@ export default function Login() {
           <header><span className="access-section-label">{main.nav_benefits || 'vBios ACCESS'}</span><h2 id="access-features-title">{main.catalog_title || 'Всё нужное — в одном месте.'}</h2><p>{main.catalog_description || 'Управляйте подпиской, устройствами и оплатой в личном кабинете.'}</p></header>
           <div className="access-feature-grid">
             {(Array.isArray(main.catalog) && main.catalog.length ? main.catalog : [
-              { title: 'Безопасность соединения', description: 'Зашифрованное подключение помогает защитить обмен данными между устройством и сетью.' },
-              { title: 'Локации подключения', description: 'Список узлов и результат последней проверки видны на этой странице.' },
-              { title: 'Подписка под контролем', description: 'Управляйте сроком действия, устройствами и дополнительным трафиком.' },
+              { title: 'Безопасность доступа', description: 'Управляйте способами входа и смотрите актуальное состояние подключений.' },
+              { title: 'Баланс и платежи', description: 'Пополняйте баланс SHM, оплачивайте заказы и проверяйте историю операций.' },
+              { title: 'Подписка и устройства', description: 'Следите за сроком услуги, лимитом HWID и дополнительным трафиком.' },
             ]).map((feature: { title: string; description: string }, index: number) => {
-              const FeatureIcon = [IconShieldLock, IconWorld, IconDevices][index % 3];
+              const FeatureIcon = [IconShieldLock, IconWallet, IconDevices][index % 3];
               const featureDetails = [
-                ['Зашифрованное подключение', 'Настройки доступа к услуге', 'Инструкции для устройств'],
-                ['Настроенные точки подключения', 'Проверка доступности узлов', 'Доступ зависит от подписки'],
-                ['Лимит устройств HWID', 'Дополнительный трафик', 'История заказов и оплаты'],
+                ['Настройки доступа к услуге', 'Способы входа и защиты', 'Инструкции для устройств'],
+                ['Баланс и пополнение SHM', 'Оплата заказов', 'История платежей'],
+                ['Лимит устройств HWID', 'Дополнительный трафик', 'Продление подписки'],
               ][index % 3];
               const featureArt = ['/images/feature-security-art.webp', '/images/feature-locations-art.webp', '/images/feature-speed-art.webp'][index % 3];
               return (
@@ -964,7 +1007,15 @@ export default function Login() {
                   <ul>
                     {featureDetails.map(detail => <li key={detail}><IconCheck size={16} aria-hidden="true" />{detail}</li>)}
                   </ul>
-                  <img className="access-feature-card__image" src={featureArt} alt="" loading="lazy" />
+                  {index === 1 ? (
+                    <div className="access-wallet-visual" aria-hidden="true">
+                      <div className="access-wallet-visual__card">
+                        <span><IconWallet size={18} />Баланс SHM</span>
+                        <strong>Пополнение · Оплата · История</strong>
+                        <i />
+                      </div>
+                    </div>
+                  ) : <img className="access-feature-card__image" src={featureArt} alt="" loading="lazy" />}
                 </article>
               );
             })}
