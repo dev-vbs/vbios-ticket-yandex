@@ -85,10 +85,22 @@
 .access-proof span { display: flex; align-items: center; gap: 6px; }
 .access-proof i { width: 6px; height: 6px; border-radius: 50%; background: var(--welcome-accent); box-shadow: 0 0 12px rgb(69 237 189 / 50%); }
 
-.access-world { position: relative; display: grid; min-width: 0; place-items: center; isolation: isolate; }
-.access-world::before { position: absolute; z-index: -1; width: 80%; aspect-ratio: 1; border-radius: 50%; background: rgb(28 147 156 / 13%); filter: blur(60px); content: ""; }
-.access-world-visual { width: min(100%, 560px); margin-inline: auto; }
-.access-world-visual img { display: block; width: 100%; height: auto; }
+.access-world { position: relative; display: grid; min-width: 0; place-items: center; perspective: 900px; }
+.access-world::before { position: absolute; z-index: 0; width: 74%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, rgb(31 177 157 / 24%), rgb(33 115 166 / 12%) 42%, transparent 72%); filter: blur(42px); content: ""; }
+.access-world::after { position: absolute; z-index: 0; width: 86%; aspect-ratio: 1.7; border: 1px solid rgb(92 229 203 / 19%); border-radius: 50%; background: radial-gradient(ellipse at center, transparent 61%, rgb(76 204 195 / 5%) 62%, transparent 69%); box-shadow: 0 0 28px rgb(41 165 161 / 9%), inset 0 0 22px rgb(48 155 163 / 8%); transform: rotate(-17deg) rotateX(58deg); content: ""; }
+.access-world-visual { position: relative; z-index: 1; width: min(100%, 600px); margin-inline: auto; }
+.access-world-visual:not(.is-compact) { overflow: hidden; padding: clamp(10px, 1.4vw, 16px); border: 1px solid rgb(129 195 201 / 23%); border-radius: 28px; background: radial-gradient(ellipse at 50% 0%, rgb(56 199 178 / 13%), transparent 53%), linear-gradient(145deg, rgb(17 37 46 / 96%), rgb(5 14 20 / 97%)); box-shadow: 0 28px 74px rgb(0 0 0 / 34%), inset 0 1px rgb(255 255 255 / 7%); }
+.access-world-visual img { display: block; width: 100%; height: auto; object-fit: contain; filter: saturate(1.12) contrast(1.06); }
+.access-world-visual:not(.is-compact) > img { border: 1px solid rgb(157 222 218 / 12%); border-radius: 19px; }
+.access-world__panel-heading { display: flex; min-width: 0; align-items: center; gap: 10px; padding: 1px 2px 12px; }
+.access-world__panel-icon { display: grid; width: 36px; height: 36px; flex: 0 0 auto; place-items: center; border: 1px solid rgb(69 237 189 / 20%); border-radius: 11px; background: rgb(69 237 189 / 8%); color: var(--welcome-accent); }
+.access-world__panel-title { display: grid; min-width: 0; gap: 2px; }
+.access-world__panel-title strong { color: var(--welcome-text); font-size: 13px; }
+.access-world__panel-title small { color: var(--welcome-muted); font-size: 11px; }
+.access-world__panel-secure { display: inline-flex; min-height: 34px; align-items: center; gap: 7px; margin-left: auto; padding: 0 10px; border: 1px solid rgb(98 148 156 / 21%); border-radius: 999px; background: rgb(3 13 18 / 48%); color: #bed1d4; font-size: 10px; white-space: nowrap; }
+.access-world__panel-secure svg { color: var(--welcome-accent); }
+.access-world__panel-footer { display: flex; min-height: 39px; align-items: end; justify-content: space-between; gap: 8px; padding: 10px 3px 0; color: var(--welcome-muted); font-size: 11px; }
+.access-world__panel-footer svg { flex: 0 0 auto; color: var(--welcome-accent); }
 .access-world-visual.is-compact { width: 100%; max-width: 320px; }
 .access-world-visual.is-compact img { border-radius: 4px; }
 .access-hero__metrics { display: grid; gap: 8px; }
@@ -224,6 +236,7 @@
   .access-hero h1 { max-width: 12ch; font-size: clamp(48px, 10vw, 76px); }
   .access-world { grid-row: 2; }
   .access-world-visual { max-width: 420px; }
+  .access-world::after { width: 78%; }
   .access-hero__metrics { grid-column: auto; grid-row: 3; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .access-feature-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
   .access-document-grid { grid-template-columns: minmax(0, 1fr); }
@@ -238,6 +251,13 @@
   .access-hero__actions { align-items: stretch; flex-direction: column; }
   .access-hero__actions > .mantine-Button-root { width: 100%; }
   .access-world-visual { width: 112%; max-width: 390px; margin-inline: -6%; }
+  .access-world::after { width: 82%; }
+  .access-world-visual:not(.is-compact) { padding: 10px; border-radius: 23px; }
+  .access-world__panel-heading { gap: 8px; padding-bottom: 9px; }
+  .access-world__panel-icon { width: 32px; height: 32px; }
+  .access-world__panel-secure { min-height: 30px; gap: 5px; padding-inline: 7px; font-size: 9px; }
+  .access-world__panel-secure svg { width: 14px; height: 14px; }
+  .access-world-visual:not(.is-compact) > img { border-radius: 15px; }
   .access-hero__metrics { grid-template-columns: minmax(0, 1fr); }
   .access-auth-panel .auth-card { padding: 19px !important; }
   .access-final { align-items: stretch; flex-direction: column; }
@@ -250,6 +270,7 @@
   .access-document-card__arrow { grid-column: 3; grid-row: 1; }
   .access-documents__state { align-items: flex-start; flex-direction: column; }
 }
+
 
 @media (prefers-reduced-motion: reduce) {
   .access-landing *, .access-landing *::before, .access-landing *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }

@@ -59,12 +59,25 @@ function ThemeToggle() {
 function WorldAccessVisual({ compact = false }: { compact?: boolean }) {
   return (
     <div className={compact ? 'access-world-visual is-compact' : 'access-world-visual'}>
+      {!compact && (
+        <div className="access-world__panel-heading">
+          <span className="access-world__panel-icon"><IconWorld size={18} aria-hidden="true" /></span>
+          <span className="access-world__panel-title"><strong>vBios Access</strong><small>Доступ к открытой сети</small></span>
+          <span className="access-world__panel-secure"><IconShieldLock size={16} aria-hidden="true" /> Защищённое соединение</span>
+        </div>
+      )}
       <img
         src={compact ? '/images/landing-map.webp' : '/images/landing-earth.webp'}
         alt={compact ? 'Карта настроенных локаций сети' : ''}
         loading={compact ? 'lazy' : 'eager'}
         fetchPriority={compact ? 'auto' : 'high'}
       />
+      {!compact && (
+        <div className="access-world__panel-footer">
+          <span>Подписка и параметры доступа — в личном кабинете</span>
+          <IconArrowRight size={16} aria-hidden="true" />
+        </div>
+      )}
     </div>
   );
 }
