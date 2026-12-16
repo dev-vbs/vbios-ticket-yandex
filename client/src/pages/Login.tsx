@@ -87,6 +87,95 @@ function WorldAccessVisual({ compact = false, main = {} }: { compact?: boolean; 
   );
 }
 
+const COUNTRY_FLAG_ALIASES: Record<string, string> = {
+  'ru': '🇷🇺', 'rf': '🇷🇺', 'рф': '🇷🇺', 'россия': '🇷🇺', 'russia': '🇷🇺', 'russian federation': '🇷🇺',
+  'de': '🇩🇪', 'германия': '🇩🇪', 'germany': '🇩🇪', 'deutschland': '🇩🇪',
+  'nl': '🇳🇱', 'нидерланды': '🇳🇱', 'голландия': '🇳🇱', 'netherlands': '🇳🇱', 'holland': '🇳🇱',
+  'fi': '🇫🇮', 'финляндия': '🇫🇮', 'finland': '🇫🇮',
+  'se': '🇸🇪', 'швеция': '🇸🇪', 'sweden': '🇸🇪',
+  'fr': '🇫🇷', 'франция': '🇫🇷', 'france': '🇫🇷',
+  'gb': '🇬🇧', 'uk': '🇬🇧', 'великобритания': '🇬🇧', 'англия': '🇬🇧', 'united kingdom': '🇬🇧', 'great britain': '🇬🇧',
+  'us': '🇺🇸', 'usa': '🇺🇸', 'сша': '🇺🇸', 'соединенные штаты': '🇺🇸', 'соединённые штаты': '🇺🇸', 'united states': '🇺🇸', 'america': '🇺🇸',
+  'ca': '🇨🇦', 'канада': '🇨🇦', 'canada': '🇨🇦',
+  'pl': '🇵🇱', 'польша': '🇵🇱', 'poland': '🇵🇱',
+  'ee': '🇪🇪', 'эстония': '🇪🇪', 'estonia': '🇪🇪',
+  'lv': '🇱🇻', 'латвия': '🇱🇻', 'latvia': '🇱🇻',
+  'lt': '🇱🇹', 'литва': '🇱🇹', 'lithuania': '🇱🇹',
+  'cz': '🇨🇿', 'чехия': '🇨🇿', 'czechia': '🇨🇿', 'czech republic': '🇨🇿',
+  'ch': '🇨🇭', 'швейцария': '🇨🇭', 'switzerland': '🇨🇭',
+  'at': '🇦🇹', 'австрия': '🇦🇹', 'austria': '🇦🇹',
+  'no': '🇳🇴', 'норвегия': '🇳🇴', 'norway': '🇳🇴',
+  'dk': '🇩🇰', 'дания': '🇩🇰', 'denmark': '🇩🇰',
+  'ie': '🇮🇪', 'ирландия': '🇮🇪', 'ireland': '🇮🇪',
+  'is': '🇮🇸', 'исландия': '🇮🇸', 'iceland': '🇮🇸',
+  'es': '🇪🇸', 'испания': '🇪🇸', 'spain': '🇪🇸',
+  'it': '🇮🇹', 'италия': '🇮🇹', 'italy': '🇮🇹',
+  'pt': '🇵🇹', 'португалия': '🇵🇹', 'portugal': '🇵🇹',
+  'gr': '🇬🇷', 'греция': '🇬🇷', 'greece': '🇬🇷',
+  'tr': '🇹🇷', 'турция': '🇹🇷', 'türkiye': '🇹🇷', 'turkey': '🇹🇷',
+  'ro': '🇷🇴', 'румыния': '🇷🇴', 'romania': '🇷🇴',
+  'bg': '🇧🇬', 'болгария': '🇧🇬', 'bulgaria': '🇧🇬',
+  'rs': '🇷🇸', 'сербия': '🇷🇸', 'serbia': '🇷🇸',
+  'hu': '🇭🇺', 'венгрия': '🇭🇺', 'hungary': '🇭🇺',
+  'ua': '🇺🇦', 'украина': '🇺🇦', 'ukraine': '🇺🇦',
+  'kz': '🇰🇿', 'казахстан': '🇰🇿', 'kazakhstan': '🇰🇿',
+  'ge': '🇬🇪', 'грузия': '🇬🇪', 'georgia': '🇬🇪',
+  'il': '🇮🇱', 'израиль': '🇮🇱', 'israel': '🇮🇱',
+  'ae': '🇦🇪', 'оаэ': '🇦🇪', 'объединенные арабские эмираты': '🇦🇪', 'объединённые арабские эмираты': '🇦🇪', 'uae': '🇦🇪', 'united arab emirates': '🇦🇪',
+  'in': '🇮🇳', 'индия': '🇮🇳', 'india': '🇮🇳',
+  'jp': '🇯🇵', 'япония': '🇯🇵', 'japan': '🇯🇵',
+  'sg': '🇸🇬', 'сингапур': '🇸🇬', 'singapore': '🇸🇬',
+  'hk': '🇭🇰', 'гонконг': '🇭🇰', 'hong kong': '🇭🇰',
+  'kr': '🇰🇷', 'южная корея': '🇰🇷', 'республика корея': '🇰🇷', 'south korea': '🇰🇷',
+  'cn': '🇨🇳', 'китай': '🇨🇳', 'china': '🇨🇳',
+  'cy': '🇨🇾', 'кипр': '🇨🇾', 'cyprus': '🇨🇾',
+  'md': '🇲🇩', 'молдова': '🇲🇩', 'молдавия': '🇲🇩', 'moldova': '🇲🇩',
+  'by': '🇧🇾', 'беларусь': '🇧🇾', 'белоруссия': '🇧🇾', 'belarus': '🇧🇾',
+  'am': '🇦🇲', 'армения': '🇦🇲', 'armenia': '🇦🇲',
+  'az': '🇦🇿', 'азербайджан': '🇦🇿', 'azerbaijan': '🇦🇿',
+  'uz': '🇺🇿', 'узбекистан': '🇺🇿', 'uzbekistan': '🇺🇿',
+  'kg': '🇰🇬', 'кыргызстан': '🇰🇬', 'киргизия': '🇰🇬', 'kyrgyzstan': '🇰🇬',
+  'th': '🇹🇭', 'таиланд': '🇹🇭', 'thailand': '🇹🇭',
+  'id': '🇮🇩', 'индонезия': '🇮🇩', 'indonesia': '🇮🇩',
+  'my': '🇲🇾', 'малайзия': '🇲🇾', 'malaysia': '🇲🇾',
+  'ph': '🇵🇭', 'филиппины': '🇵🇭', 'philippines': '🇵🇭',
+  'vn': '🇻🇳', 'вьетнам': '🇻🇳', 'vietnam': '🇻🇳',
+  'tw': '🇹🇼', 'тайвань': '🇹🇼', 'taiwan': '🇹🇼',
+  'mx': '🇲🇽', 'мексика': '🇲🇽', 'mexico': '🇲🇽',
+  'za': '🇿🇦', 'юар': '🇿🇦', 'южная африка': '🇿🇦', 'south africa': '🇿🇦',
+  'au': '🇦🇺', 'австралия': '🇦🇺', 'australia': '🇦🇺',
+  'br': '🇧🇷', 'бразилия': '🇧🇷', 'brazil': '🇧🇷',
+};
+
+function countryFlag(country?: string): string | null {
+  if (!country) return null;
+
+  const configuredFlag = country.match(/[\u{1F1E6}-\u{1F1FF}]{2}/u)?.[0];
+  if (configuredFlag) return configuredFlag;
+
+  const normalized = country.toLocaleLowerCase('ru-RU').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  const words = normalized.split(' ');
+  for (let start = 0; start < words.length; start += 1) {
+    for (const [alias, flag] of Object.entries(COUNTRY_FLAG_ALIASES)) {
+      const aliasWords = alias.split(' ');
+      if (words.slice(start, start + aliasWords.length).join(' ') === alias) {
+        return flag;
+      }
+    }
+  }
+
+  if (/^[a-z]{2}$/.test(normalized)) {
+    const [first, second] = normalized.toUpperCase().split('').map(letter => letter.codePointAt(0)! + 127397);
+    return String.fromCodePoint(first, second);
+  }
+
+  return null;
+}
+
+function countryLabel(country?: string): string {
+  return country?.replace(/[\u{1F1E6}-\u{1F1FF}]{2}/u, '').trim() || '';
+}
+
 export default function Login() {
   const { loginEnabled, registerEnabled, emailRequired, captchaEnabled, telegramEnabled, telegramProfile, providers } = useAuthOptions();
   const [mode, setMode] = useState<'login' | 'register'>('login');
@@ -941,9 +1030,11 @@ export default function Login() {
               {nodes.map((node, index) => {
                 const state = monitorFresh ? node.status || 'unknown' : 'unknown';
                 const stateLabel = state === 'online' ? 'Доступна' : state === 'offline' ? 'Недоступна' : state === 'maintenance' ? 'Техработы' : 'Нет замера';
+                const flag = countryFlag(node.country);
+                const locationCountry = countryLabel(node.country);
                 return <article className="access-location" key={node.id || node.name + index} data-state={state}>
-                  <span className="access-location__icon"><IconWorld size={20} aria-hidden="true" /></span>
-                  <div className="access-location__body"><h3>{node.name}</h3><p>{node.country || 'Локация сервиса'}</p></div>
+                  <span className="access-location__icon">{flag ? <span className="access-location__flag" aria-hidden="true">{flag}</span> : <IconWorld size={20} aria-hidden="true" />}</span>
+                  <div className="access-location__body"><h3>{node.name}</h3><p>{locationCountry || 'Локация сервиса'}</p></div>
                   <span className="access-location__state"><i aria-hidden="true" />{stateLabel}</span>
                 </article>;
               })}

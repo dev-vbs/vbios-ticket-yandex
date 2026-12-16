@@ -340,6 +340,7 @@
 }
 .access-location:hover { transform: translateY(-2px); border-color: rgb(88 240 199 / 43%); box-shadow: 0 12px 26px rgb(0 0 0 / 18%), 0 0 0 1px rgb(88 240 199 / 10%); }
 .access-location__icon { display: grid; width: 30px; height: 30px; place-items: center; color: var(--welcome-accent); }
+.access-location__flag { font-size: 21px; line-height: 1; filter: drop-shadow(0 2px 5px rgb(0 0 0 / 25%)); }
 .access-location__body { min-width: 0; }
 .access-location__body h3 { overflow-wrap: anywhere; font-size: 13px; font-weight: 700; line-height: 1.25; }
 .access-location__body p { margin-top: 2px; color: var(--welcome-muted); font-size: 11px; line-height: 1.35; }
