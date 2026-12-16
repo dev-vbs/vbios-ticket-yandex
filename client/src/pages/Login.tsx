@@ -994,7 +994,7 @@ export default function Login() {
             </Group>
             <p className="access-compat"><IconDevices size={17} aria-hidden="true" />{main.compatibility || 'iPhone · Android · Windows · macOS'}</p>
             <div className="access-proof" aria-label="Возможности сервиса">
-              <span><IconCheck size={15} aria-hidden="true" />Оплата через баланс SHM</span>
+              <span><IconCheck size={15} aria-hidden="true" />Оплата через баланс {brand}</span>
               <span><IconCheck size={15} aria-hidden="true" />Устройства и трафик</span>
               <span><IconCheck size={15} aria-hidden="true" />Поддержка в кабинете</span>
             </div>
