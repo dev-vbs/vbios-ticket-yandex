@@ -1,0 +1,44 @@
+{{# Запустить в SHM администратором через transport local. Замените UUID примеров на UUID нод из Remnawave. #}}
+{{# Страна в description определяет изображение флага на странице «Наши локации». #}}
+
+{{ monitor_settings = {
+    nodes = [
+        {
+            uuid = 'REPLACE_WITH_RUSSIA_NODE_UUID'
+            title = 'Москва'
+            description = 'Россия'
+        }
+        {
+            uuid = 'REPLACE_WITH_GERMANY_NODE_UUID'
+            title = 'Франкфурт'
+            description = 'Германия'
+        }
+        {
+            uuid = 'REPLACE_WITH_FINLAND_NODE_UUID'
+            title = 'Хельсинки'
+            description = 'Финляндия'
+        }
+    ]
+} }}
+
+{{ invalid_nodes = 0 }}
+{{ FOR node IN monitor_settings.nodes }}
+    {{ IF !node.uuid.match('^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$') }}
+        {{ invalid_nodes = 1 }}
+    {{ END }}
+{{ END }}
+
+{{ IF invalid_nodes }}
+Не сохранено. Замените все REPLACE_WITH_* на реальные UUID нод Remnawave и запустите шаблон снова.
+{{ ELSE }}
+    {{ main = config.main || {} }}
+    {{ IF !config.main }}
+        {{ r = user.srv('config').add(key = 'main') }}
+    {{ END }}
+
+    {{ main.monitor_enabled = 1 }}
+    {{ main.monitor_nodes = monitor_settings.nodes }}
+    {{ r = user.srv('config').id('main').set_json('value', main) }}
+
+Мониторинг сохранён. Карточки локаций будут показывать флаг по стране из description.
+{{ END }}
