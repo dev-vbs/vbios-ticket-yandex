@@ -32,6 +32,9 @@ use Core::Remnawave::Cabinet;
     sub data_by_name { {addon_signing_key=>'a' x 40,addons=>$main::configured_addons || []} }
     package FakeOrder;
     sub is_paid { $main::paid }
+    sub get_status { $main::order_status || 'ACTIVE' }
+    sub lock { 1 }
+    sub delete_force { $main::order_removed++; return 1 }
     sub id { 88 }
     sub user_id { 7 }
     sub srv { return $main::services{$_[1]} }
@@ -203,6 +206,7 @@ like($@,qr/patch failed/,'upstream failure propagates to local task');
 my ($failed_task_status,$failed_task_answer)=$client->task_fulfill_addon(bless({settings=>{user_service_id=>11}},'FakeTask'));
 is($failed_task_status,0,'native spool handler keeps unconfirmed fulfillment in retryable failure state');
 like($failed_task_answer->{error},qr/patch failed/i,'failed task reports confirmation error for spool history');
+ok(!$main::order_removed,'order is kept while the expansion is unconfirmed');
 my $ledger=$ledger{11};
 is(JSON::PP::decode_json($ledger->{desired})->{trafficLimitBytes},1500,'absolute desired limit stored before external write');
 ok(!$ledger->{applied},'failed write not marked applied');
@@ -214,6 +218,13 @@ ok($r->{ok},'retry completes paid fulfillment');
 my ($task_status,$task_answer)=$client->task_fulfill_addon(bless({settings=>{user_service_id=>11}},'FakeTask'));
 is($task_status,1,'native spool handler maps confirmed fulfillment to task success');
 like($task_answer->{result},qr/confirmed/i,'native task returns an actionable success result');
+is($main::order_removed,1,'confirmed add-on order is removed');
+{
+    local $main::order_status='PROGRESS';
+    my ($status)=$client->task_fulfill_addon(bless({settings=>{user_service_id=>11}},'FakeTask'));
+    is($status,0,'removal is retried while activation is still in progress');
+    is($main::order_removed,1,'order in progress is not removed');
+}
 is($client->{user}{trafficLimitBytes},1500,'retry does not grant duplicate traffic');
 is($last_patch->{id},123,'Remnawave user update uses the API numeric id');
 is($last_patch->{trafficLimitBytes},1500,'Remnawave PATCH uses OpenAPI trafficLimitBytes field');
