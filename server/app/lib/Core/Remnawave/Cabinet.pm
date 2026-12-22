@@ -20,9 +20,28 @@ sub task_fulfill_addon {
         $error =~ s/[\r\n]+/ /g;
         return (FAIL,{error=>substr($error,0,300)});
     }
+    # The entitlement is confirmed: remove the one-time add-on order by its ID.
+    # A failure retries this task; the ledger prevents a second entitlement.
+    unless (eval { $self->_remove_addon_order($order_id) }) {
+        my $error=$@ || 'Addon applied, but the order is not removed yet';
+        $error =~ s/[\r\n]+/ /g;
+        return (FAIL,{error=>substr($error,0,300)});
+    }
     return (SUCCESS,{result=>$result->{already_applied}
-        ? 'Expansion was already confirmed; no duplicate entitlement was applied'
-        : 'Remnawave confirmed the expansion and SHM settings were synchronized'});
+        ? 'Expansion was already confirmed; the add-on order is removed'
+        : 'Remnawave confirmed the expansion; the add-on order is removed'});
+}
+
+sub _remove_addon_order {
+    my ($self,$order_id)=@_;
+    my $us=get_service('USObject',_id=>$order_id);
+    return 1 unless $us && $us->get_status ne STATUS_REMOVED;
+    # Only add-on orders may be removed here, never the main subscription.
+    my $settings=$us->settings;
+    return 0 unless ref($settings) eq 'HASH' && ref($settings->{remna_addon}) eq 'HASH';
+    # PROGRESS means an activation command is still running: retry later.
+    return 0 unless $us->get_status eq STATUS_ACTIVE && $us->lock;
+    return $us->delete_force ? 1 : 0;
 }
 
 # Queue fulfillment from the SHM service lifecycle after billing confirms a
