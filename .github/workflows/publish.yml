@@ -53,7 +53,7 @@ jobs:
           node --test client/push-image.test.mjs
           node --test .github/scripts/notify.test.cjs
       - name: Check ticket delivery and responder selection
-        run: prove help-apps-test.t media-multipart-test.t media-private-copy-test.t ticket-delivery-test.t support-caption-test.t oidc-cabinet-test.t security-boundaries-test.t telegram-notification-test.t telegram-binding-test.t telegram-oidc-identity-test.t telegram-widget-binding-test.t telegram-oidc-verification-test.t
+        run: prove help-apps-test.t media-multipart-test.t media-private-copy-test.t ticket-delivery-test.t ticket-list-test.t support-caption-test.t oidc-cabinet-test.t security-boundaries-test.t telegram-notification-test.t telegram-binding-test.t telegram-oidc-identity-test.t telegram-widget-binding-test.t telegram-oidc-verification-test.t
       - name: Check Telegram phone verification flow
         run: prove server/app/t/unit/services/user_phone_verification.t
       - name: Check Remnawave customer access and paid fulfillment
@@ -63,6 +63,7 @@ jobs:
           PERL5LIB: server/app/lib:server/app/conf
         run: >-
           prove server/app/t/unit/pay/forecast.t
+          server/app/t/unit/sql/data_write_guards.t
           server/app/t/unit/sql/spool_connection.t
           server/app/t/unit/transport/telegram_status.t
           server/app/t/unit/user/autopayment.t

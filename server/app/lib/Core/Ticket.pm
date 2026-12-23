@@ -24,13 +24,50 @@ sub _messages {
     for my $m (@$rows) { $m->{media}=$self->dbh->selectall_arrayref('SELECT m.id,m.name,m.mime_type,m.size,m.created FROM ticket_media m JOIN ticket_message_media x ON x.media_id=m.id WHERE x.message_id=? ORDER BY m.id',{Slice=>{}},$m->{message_id}) }
     return $rows;
 }
+sub _messages_for_tickets {
+    my ($self, $tickets) = @_;
+    return unless @$tickets;
+
+    my @ticket_ids = map { $_->{ticket_id} } @$tickets;
+    my $placeholders = join ',', ('?') x @ticket_ids;
+    my $messages = $self->dbh->selectall_arrayref(
+        "SELECT * FROM ticket_messages WHERE ticket_id IN ($placeholders) ORDER BY message_id",
+        { Slice => {} },
+        @ticket_ids,
+    );
+    my %messages_by_id;
+    my %tickets_by_id = map { $_->{ticket_id} => $_ } @$tickets;
+
+    for my $ticket (@$tickets) {
+        $ticket->{messages} = [];
+    }
+    for my $message (@$messages) {
+        $message->{media} = [];
+        push @{$tickets_by_id{$message->{ticket_id}}{messages}}, $message;
+        $messages_by_id{$message->{message_id}} = $message;
+    }
+
+    return unless @$messages;
+
+    my $media = $self->dbh->selectall_arrayref(
+        "SELECT x.message_id,m.id,m.name,m.mime_type,m.size,m.created FROM ticket_media m JOIN ticket_message_media x ON x.media_id=m.id JOIN ticket_messages tm ON tm.message_id=x.message_id WHERE tm.ticket_id IN ($placeholders) ORDER BY x.message_id,m.id",
+        { Slice => {} },
+        @ticket_ids,
+    );
+    for my $attachment (@$media) {
+        push @{$messages_by_id{$attachment->{message_id}}{media}}, $attachment;
+        delete $attachment->{message_id};
+    }
+}
 sub _result { my ($self,$id,$full)=@_; my $r=$self->_row($id)||{}; $r->{messages}=$self->_messages($id) if $full; return $r }
 sub _input { my ($self,%a)=@_; return (%a ? %a : %{$self->res||{}}) }
 
 sub api_list {
     my ($self,%a)=@_; my $uid=$self->user_id; my $status=$a{status};
-    my $sql='SELECT t.*,p.responder FROM tickets t LEFT JOIN ticket_preferences p ON p.ticket_id=t.ticket_id WHERE user_id=?'; my @p=($uid); if (defined $status && length $status) { $sql.=' AND status=?'; push @p,$status } $sql.=' ORDER BY updated DESC LIMIT 100';
-    my $rows=$self->dbh->selectall_arrayref($sql,{Slice=>{}},@p); $_->{messages}=$self->_messages($_->{ticket_id}) for @$rows; return wantarray ? @$rows : $rows;
+    my $sql='SELECT t.*,p.responder FROM tickets t LEFT JOIN ticket_preferences p ON p.ticket_id=t.ticket_id WHERE t.user_id=?'; my @p=($uid); if (defined $status && length $status) { $sql.=' AND t.status=?'; push @p,$status } $sql.=' ORDER BY t.updated DESC LIMIT 100';
+    my $rows=$self->dbh->selectall_arrayref($sql,{Slice=>{}},@p);
+    $self->_messages_for_tickets($rows);
+    return wantarray ? @$rows : $rows;
 }
 sub api_get { my ($self,%a)=@_; my $id=$a{ticket_id}||$a{id}; my $row=$self->_row($id); die 'ticket not found' unless $row && $row->{user_id} == $self->user_id; return $self->_result($id,1) }
 sub api_create {

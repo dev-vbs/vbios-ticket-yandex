@@ -646,6 +646,8 @@ sub _set {
     my ( $where, @bind ) = $sql->where( delete $args{where} );
 
     my @keys = sort keys %args;
+    die 'No fields to update' unless @keys;
+    die 'UPDATE requires a WHERE condition' unless length $where;
     my @values = @args{@keys};
     my $data = join(',', map( "`$_`=?", @keys ) );
 
@@ -658,6 +660,7 @@ sub _delete {
         check_args => 0,
         @_,
     );
+    my $check_args = $args{check_args};
 
     $args{table} ||= $self->table;
     my $table = delete $args{table};
@@ -667,6 +670,7 @@ sub _delete {
     my $sql = SQL::Abstract->new;
     quote_where_keys( $args{where} );
     my ( $where, @bind ) = $sql->where( $args{where} );
+    die 'DELETE requires a WHERE condition' if $check_args && !length $where;
 
     return $self->do("DELETE FROM $table $where", @bind );
 
