@@ -454,6 +454,17 @@ function ServiceDetail({ service, onDelete, onChangeTariff }: ServiceDetailProps
                   </>
                 )}
                 {needsRenewal ? <Button fullWidth onClick={() => setPaymentOpen(true)}>Продлить</Button> : isNotPaid ? <Button fullWidth onClick={() => setPaymentOpen(true)}>Оплатить</Button> : null}
+                {service.status === 'ACTIVE' && isVpnOrProxy && (
+                  <Button
+                    component="a"
+                    href={`#service-connection-${service.user_service_id}`}
+                    fullWidth
+                    leftSection={<IconDeviceMobileCog size={17} />}
+                    variant="light"
+                  >
+                    Перейти к подключению
+                  </Button>
+                )}
               </Stack>
             </Paper>
             {service.next && (
