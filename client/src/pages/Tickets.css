@@ -508,3 +508,289 @@
 @media(prefers-reduced-motion:reduce) {
   .ticket-create *, .ticket-create *::before, .ticket-create *::after { scroll-behavior: auto!important; transition-duration: .01ms!important; animation-duration: .01ms!important; }
 }
+
+/* vBios Access glass surfaces: inbox, ticket detail, history, and composer. */
+.tickets-page,
+.ticket-mobile-chat,
+.ticket-history {
+  --ticket-bg: #071219;
+  --ticket-panel: #0d1b24;
+  --ticket-raised: #122630;
+  --ticket-line: rgba(155, 190, 204, .16);
+  --ticket-text: #eef7f8;
+  --ticket-muted: #9bb0b8;
+  --ticket-mint: #63e4c3;
+  --ticket-mint-soft: rgba(83, 227, 194, .11);
+}
+
+.tickets-page {
+  max-width: 1200px;
+  gap: 22px;
+}
+
+.tickets-page .page-header {
+  gap: 20px;
+  padding: 4px 2px;
+}
+
+.tickets-page .page-header__title {
+  margin: 0;
+  font-size: clamp(27px, 3vw, 36px);
+  letter-spacing: -.04em;
+}
+
+.tickets-page .page-header__description {
+  margin-top: 7px;
+  color: var(--ui-muted, var(--ticket-muted));
+  line-height: 1.55;
+}
+
+.tickets-page .mantine-Button-root {
+  min-height: 44px;
+  border-radius: 13px;
+  font-weight: 650;
+  transition: transform 160ms ease, border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
+}
+
+.tickets-page .mantine-Button-root[data-variant="filled"] {
+  box-shadow: 0 8px 24px rgba(50, 211, 174, .16);
+}
+
+.tickets-page .mantine-Button-root[data-variant="filled"]:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 12px 28px rgba(50, 211, 174, .22);
+}
+
+.ticket-hero-cta {
+  min-width: 170px;
+}
+
+.ticket-inbox {
+  border-color: var(--ticket-line) !important;
+  background:
+    radial-gradient(ellipse at 10% 0%, rgba(48, 211, 176, .10), transparent 39%),
+    radial-gradient(ellipse at 100% 100%, rgba(38, 140, 157, .08), transparent 42%),
+    linear-gradient(145deg, rgba(13, 27, 36, .97), rgba(7, 17, 25, .98)) !important;
+  box-shadow: 0 24px 70px rgba(1, 8, 12, .38), inset 0 1px rgba(255, 255, 255, .025) !important;
+}
+
+.ticket-inbox__top {
+  min-height: 88px;
+  padding: 18px 22px;
+  border-color: var(--ticket-line);
+  background: rgba(15, 31, 40, .74);
+  backdrop-filter: blur(16px);
+}
+
+.ticket-inbox__mark,
+.ticket-welcome__icon {
+  color: var(--ticket-mint) !important;
+  border-color: rgba(99, 228, 195, .24) !important;
+  background: rgba(83, 227, 194, .10) !important;
+  box-shadow: 0 10px 30px rgba(53, 203, 171, .09);
+}
+
+.ticket-inbox__identity .mantine-Text-root:first-child {
+  color: var(--ticket-text);
+  font-size: 15px;
+  letter-spacing: -.01em;
+}
+
+.ticket-inbox__identity .mantine-Text-root:last-child {
+  color: var(--ticket-muted) !important;
+  font-size: 12px;
+}
+
+.ticket-inbox__top .mantine-Button-root {
+  min-height: 44px;
+  border-color: var(--ticket-line);
+  color: var(--ticket-text);
+  background: rgba(22, 42, 52, .82);
+}
+
+.ticket-inbox__top .mantine-Button-root:hover,
+.ticket-history .ticket-list-item:hover {
+  border-color: rgba(99, 228, 195, .42) !important;
+  background: rgba(32, 67, 72, .62) !important;
+}
+
+.ticket-inbox__top .mantine-Button-root[data-variant="filled"] {
+  border-color: transparent;
+  color: #06201a;
+  background: linear-gradient(135deg, #74edce, #45d2b2);
+  box-shadow: 0 8px 24px rgba(50, 211, 174, .18);
+}
+
+.ticket-inbox__body {
+  padding: clamp(16px, 2.2vw, 26px);
+}
+
+.ticket-inbox .ticket-conversation__header {
+  padding-bottom: 17px;
+  border-color: var(--ticket-line);
+}
+
+.ticket-inbox .ticket-chat-title .mantine-Text-root:last-child {
+  color: var(--ticket-text) !important;
+  font-size: 17px;
+  letter-spacing: -.015em;
+}
+
+.ticket-inbox .ticket-conversation .mantine-ScrollArea-root {
+  border-color: var(--ticket-line);
+  background: rgba(5, 15, 22, .57);
+}
+
+.ticket-inbox .ticket-message {
+  border-radius: 17px !important;
+  line-height: 1.62;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .12);
+}
+
+.ticket-inbox .ticket-message--admin {
+  border-color: rgba(155, 190, 204, .18) !important;
+  color: var(--ticket-text);
+  background: linear-gradient(145deg, rgba(22, 43, 53, .96), rgba(16, 32, 42, .96)) !important;
+}
+
+.ticket-inbox .ticket-message--user {
+  border-color: rgba(99, 228, 195, .25) !important;
+  color: #effcf9;
+  background: linear-gradient(145deg, rgba(21, 73, 68, .78), rgba(17, 54, 56, .82)) !important;
+}
+
+.ticket-inbox .ticket-message .mantine-Text-root { color: inherit; }
+.ticket-inbox .ticket-message-link { color: #79ebcf; }
+
+.ticket-inbox .ticket-operator-row {
+  border: 1px solid rgba(99, 228, 195, .18);
+  border-radius: 14px;
+  background: rgba(45, 129, 112, .10);
+}
+
+.ticket-inbox .ticket-operator-row > .mantine-Text-root::before {
+  background: var(--ticket-mint);
+  box-shadow: 0 0 0 4px rgba(99, 228, 195, .10);
+}
+
+.ticket-inbox .ticket-reply-box {
+  padding-top: 16px;
+  border-color: var(--ticket-line);
+}
+
+.ticket-inbox .ticket-reply-box .mantine-Textarea-input {
+  min-height: 52px;
+  border-color: var(--ticket-line);
+  border-radius: 14px;
+  color: var(--ticket-text);
+  background: rgba(5, 15, 22, .78);
+}
+
+.ticket-inbox .ticket-reply-box .mantine-Textarea-input:focus {
+  border-color: rgba(99, 228, 195, .72);
+  box-shadow: 0 0 0 3px rgba(83, 227, 194, .12);
+}
+
+.ticket-welcome__trust { color: var(--ticket-muted); }
+.ticket-welcome__trust svg { color: var(--ticket-mint); }
+
+.ticket-history .mantine-Modal-content,
+.ticket-history .mantine-Modal-header,
+.ticket-history__body {
+  color: var(--ticket-text);
+  border-color: var(--ticket-line);
+  background: linear-gradient(145deg, #0d1b24, #08131b);
+}
+
+.ticket-history .mantine-Input-input {
+  border-color: var(--ticket-line);
+  border-radius: 13px;
+  color: var(--ticket-text);
+  background: rgba(5, 15, 22, .76);
+}
+
+.ticket-history__label { color: var(--ticket-mint); }
+
+.ticket-history .ticket-list-item {
+  min-height: 82px;
+  border: 1px solid var(--ticket-line) !important;
+  border-radius: 15px !important;
+  background: linear-gradient(145deg, rgba(16, 34, 44, .96), rgba(11, 24, 32, .96)) !important;
+  transition: transform 150ms ease, border-color 150ms ease, background-color 150ms ease;
+}
+
+.ticket-history .ticket-list-item:hover,
+.ticket-history .ticket-list-item--selected {
+  border-color: rgba(99, 228, 195, .42) !important;
+  background: linear-gradient(145deg, rgba(20, 52, 55, .96), rgba(13, 35, 41, .96)) !important;
+}
+
+.ticket-history .ticket-list-item--selected { box-shadow: inset 3px 0 var(--ticket-mint); }
+.ticket-history .ticket-list-item .mantine-Text-root { color: var(--ticket-text); }
+.ticket-history .ticket-list-item .mantine-Text-root:last-child { color: var(--ticket-muted); }
+.ticket-history .mantine-Modal-close { min-width: 44px; min-height: 44px; color: var(--ticket-muted); }
+.ticket-history .mantine-Modal-close:hover { background: rgba(255, 255, 255, .07); }
+
+.ticket-mobile-chat {
+  color: var(--ticket-text);
+  border: 1px solid var(--ticket-line);
+  background: linear-gradient(145deg, #0d1b24, #08131b);
+}
+
+.ticket-mobile-chat .mantine-Modal-header {
+  color: var(--ticket-text);
+  border-color: var(--ticket-line);
+  background: rgba(15, 31, 40, .92);
+}
+
+.ticket-mobile-chat .ticket-conversation .mantine-ScrollArea-root { background: rgba(5, 15, 22, .57); }
+.ticket-mobile-chat .ticket-message--admin { border-color: var(--ticket-line) !important; background: #122630 !important; }
+.ticket-mobile-chat .ticket-message--user { border-color: rgba(99, 228, 195, .25) !important; background: rgba(21, 73, 68, .78) !important; }
+
+.ticket-create {
+  --create-violet: #63e4c3;
+  --create-mint: #63e4c3;
+  border-color: rgba(120, 180, 184, .22);
+  background:
+    radial-gradient(ellipse at 9% 0%, rgba(44, 190, 163, .14), transparent 38%),
+    linear-gradient(145deg, #0d1b24fa, #071219fc);
+}
+
+.ticket-create .mantine-Modal-header { border-color: var(--ticket-line); background: rgba(15, 31, 40, .91); }
+.ticket-create-heading__icon,
+.ticket-create-hero__icon { color: #9af2dc; border-color: rgba(99, 228, 195, .27); background: linear-gradient(145deg, rgba(61, 192, 165, .22), rgba(41, 126, 139, .16)); }
+.ticket-create-hero { border-color: rgba(99, 228, 195, .16); background: radial-gradient(ellipse at 5% 0%, rgba(70, 211, 180, .12), transparent 58%), linear-gradient(120deg, rgba(18, 43, 49, .94), rgba(12, 29, 38, .88)); }
+.ticket-create-steps b { border-color: rgba(99, 228, 195, .28); color: #9af2dc; background: rgba(83, 227, 194, .10); }
+.ticket-create-note { border-color: rgba(99, 228, 195, .6); background: linear-gradient(90deg, rgba(83, 227, 194, .12), transparent); }
+.ticket-create .mantine-Input-input:focus,
+.ticket-create .mantine-Textarea-input:focus { border-color: #63e4c3; box-shadow: 0 0 0 3px rgba(83, 227, 194, .14); }
+.ticket-create-select__option:hover,
+.ticket-create-select__option[data-combobox-selected] { background: rgba(83, 227, 194, .16); }
+.ticket-create__attachments > .mantine-Group-root:first-of-type { color: #9af2dc; }
+.ticket-create__attachments > .mantine-Button-root:hover { border-color: #63e4c3; }
+.ticket-create__actions .mantine-Button-root[data-variant="filled"] { color: #06201a; background: linear-gradient(135deg, #74edce, #45d2b2); box-shadow: 0 8px 26px rgba(50, 211, 174, .18); }
+
+.tickets-page :is(button, a, textarea, input, [tabindex]):focus-visible,
+.ticket-history :is(button, a, input, [tabindex]):focus-visible,
+.ticket-mobile-chat :is(button, a, textarea, input, [tabindex]):focus-visible,
+.ticket-create :is(button, a, textarea, input, [tabindex]):focus-visible {
+  outline: 2px solid #83efd3 !important;
+  outline-offset: 3px;
+}
+
+@media (max-width: 768px) {
+  .tickets-page { gap: 16px; }
+  .tickets-page .page-header { align-items: flex-start; flex-wrap: wrap; }
+  .ticket-hero-cta { width: 100%; }
+  .ticket-inbox { min-height: calc(100dvh - 220px); }
+  .ticket-inbox__top { padding: 15px; }
+  .ticket-inbox__body { padding: 12px; }
+  .ticket-inbox .ticket-message { max-width: 94% !important; }
+  .ticket-inbox .ticket-composer-actions .mantine-Button-root { min-height: 44px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tickets-page .mantine-Button-root,
+  .ticket-history .ticket-list-item { transition: none; }
+  .tickets-page .mantine-Button-root[data-variant="filled"]:hover { transform: none; }
+}
