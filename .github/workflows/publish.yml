@@ -30,7 +30,19 @@ jobs:
         with:
           fetch-depth: 0
       - name: Install Perl test dependencies
-        run: sudo apt-get update && sudo apt-get install -y libjson-perl libwww-perl liburi-perl
+        run: >-
+          sudo apt-get update && sudo apt-get install -y
+          libjson-perl libwww-perl liburi-perl libdbi-perl libdbd-mysql-perl
+          libtest-deep-perl libtest-mocktime-perl libsql-abstract-perl
+          libredis-perl libfcgi-perl libcgi-pm-perl libtime-parsedate-perl
+          libdate-calc-perl libdata-validate-domain-perl libdata-validate-email-perl
+          libdata-validate-ip-perl libdigest-hmac-perl libscalar-util-numeric-perl
+          libtemplate-perl libtemplate-plugin-dbi-perl libtie-dbi-perl
+          libemail-sender-perl librouter-simple-perl libcryptx-perl
+          libcpanel-json-xs-perl libpackage-stash-xs-perl libref-util-xs-perl
+          libtype-tiny-xs-perl libbytes-random-secure-perl libcrypt-jwt-perl
+          libmime-base32-perl libmime-tools-perl libmath-random-secure-perl
+          libauthen-sasl-perl libio-socket-ssl-perl libnet-ssleay-perl
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -46,6 +58,16 @@ jobs:
         run: prove server/app/t/unit/services/user_phone_verification.t
       - name: Check Remnawave customer access and paid fulfillment
         run: prove remnawave-operations-test.t remnawave-cabinet-test.t
+      - name: Check SHM 3.12 core regressions
+        env:
+          PERL5LIB: server/app/lib:server/app/conf
+        run: >-
+          prove server/app/t/unit/pay/forecast.t
+          server/app/t/unit/sql/spool_connection.t
+          server/app/t/unit/transport/telegram_status.t
+          server/app/t/unit/user/autopayment.t
+          server/app/t/integration/analytics/report.t
+          server/app/t/integration/spool/dedicated_connection.t
   build:
     needs: test
     runs-on: ubuntu-latest
@@ -108,9 +130,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           release_file="$(mktemp)"
-          # vBios is currently based on SHM 3.10.0. Do not inherit an older
-          # GitHub "latest release" tag (for example 3.9.0) as backend version.
-          base_version="3.10.0"
+          # vBios is currently based on SHM 3.12.0. Do not inherit an older
+          # GitHub "latest release" tag as backend version.
+          base_version="3.12.0"
           status="$(curl --silent --show-error --retry 2 --max-time 15 \
             -H "Authorization: Bearer $GH_TOKEN" \
             -H 'Accept: application/vnd.github+json' \
@@ -135,7 +157,7 @@ jobs:
 
           jq -n --arg version "$version-${GITHUB_SHA:0:12}" \
             --arg commitSha "$GITHUB_SHA" --arg releaseUrl "$release_url" \
-            '{version: $version, schemaVersion: "3.10.0", commitSha: $commitSha, releaseUrl: $releaseUrl}' \
+            '{version: $version, schemaVersion: "3.12.0", commitSha: $commitSha, releaseUrl: $releaseUrl}' \
             > server/app/version.json
           cat server/app/version.json
       - name: Normalize registry owner
