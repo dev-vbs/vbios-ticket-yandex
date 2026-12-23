@@ -1,9 +1,10 @@
-import { IconArrowsUpDown, IconCalendar } from '@tabler/icons-react'
 import { Box, Group, SimpleGrid, Stack, Text, ThemeIcon } from '@mantine/core'
+import { IconArrowsUpDown, IconCalendar } from '@tabler/icons-react'
+
+import { useTranslation } from '@shared/hooks'
+import { formatDate } from '@shared/utils/config-parser'
 
 import { useSubscription } from '@entities/subscription-info-store'
-import { formatDate } from '@shared/utils/config-parser'
-import { useTranslation } from '@shared/hooks'
 
 import classes from './subscription-info-cards.module.css'
 
@@ -25,9 +26,10 @@ interface CardItemProps {
     icon: React.ReactNode
     label: string
     value: string
+    progress?: number
 }
 
-const CardItem = ({ icon, label, value, color }: CardItemProps) => {
+const CardItem = ({ icon, label, value, color, progress }: CardItemProps) => {
     return (
         <Box className={classes.cardItem}>
             <Group gap="xs" wrap="nowrap">
@@ -52,11 +54,28 @@ const CardItem = ({ icon, label, value, color }: CardItemProps) => {
                     >
                         {label}
                     </Text>
-                    <Text c="var(--mantine-color-text)" className={classes.value} fw={600} size="sm">
+                    <Text
+                        c="var(--mantine-color-text)"
+                        className={classes.value}
+                        fw={600}
+                        size="sm"
+                    >
                         {value}
                     </Text>
                 </Stack>
             </Group>
+            {progress !== undefined && (
+                <Box
+                    aria-label={`${label}: ${progress}%`}
+                    aria-valuemax={100}
+                    aria-valuemin={0}
+                    aria-valuenow={progress}
+                    className={classes.trafficProgress}
+                    role="progressbar"
+                >
+                    <span style={{ width: `${progress}%` }} />
+                </Box>
+            )}
         </Box>
     )
 }
@@ -75,6 +94,14 @@ export const SubscriptionInfoCardsWidget = ({ isMobile: _ }: IProps) => {
         user.trafficLimit === '0'
             ? `${user.trafficUsed} / ∞`
             : `${user.trafficUsed} / ${user.trafficLimit}`
+    const trafficUsedBytes = Number(user.trafficUsedBytes)
+    const trafficLimitBytes = Number(user.trafficLimitBytes)
+    const trafficProgress =
+        Number.isFinite(trafficUsedBytes) &&
+        Number.isFinite(trafficLimitBytes) &&
+        trafficLimitBytes > 0
+            ? Math.min(100, Math.max(0, Math.round((trafficUsedBytes / trafficLimitBytes) * 100)))
+            : undefined
 
     return (
         <SimpleGrid cols={{ base: 2 }} spacing="xs" verticalSpacing="xs">
@@ -86,9 +113,10 @@ export const SubscriptionInfoCardsWidget = ({ isMobile: _ }: IProps) => {
             />
 
             <CardItem
-                color="cyan"
+                color="teal"
                 icon={<IconArrowsUpDown size={18} />}
                 label={t(baseTranslations.bandwidth)}
+                progress={trafficProgress}
                 value={bandwidthValue}
             />
         </SimpleGrid>

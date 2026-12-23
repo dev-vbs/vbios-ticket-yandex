@@ -20,6 +20,10 @@ body {
   color: var(--mantine-color-text);
 }
 
+body {
+  overflow-x: clip;
+}
+
 body,
 p,
 button,
@@ -434,11 +438,6 @@ textarea {
   letter-spacing: -0.035em;
 }
 
-.subscription-summary .mantine-SimpleGrid-root {
-  grid-template-columns: minmax(0, 1fr);
-  gap: 10px;
-}
-
 .subscription-summary > .mantine-Button-root {
   min-height: 46px;
   margin-top: 20px;
@@ -678,6 +677,10 @@ textarea {
   .subscription-summary {
     padding: 20px !important;
     border-radius: 18px;
+  }
+
+  .subscription-summary .mantine-SimpleGrid-root {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .subscription-workspace {
