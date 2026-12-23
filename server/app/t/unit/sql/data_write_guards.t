@@ -9,9 +9,25 @@ BEGIN {
     package Core::Base;
     sub import {}
     package Core::Utils;
-    sub import {}
+    sub now { return }
+    sub decode_json { return }
+    sub dots_str_to_sql { return }
+    sub import {
+        no strict 'refs';
+        my $caller = caller;
+        for my $name (@_[1 .. $#_]) {
+            *{"${caller}::$name"} = \&{$name};
+        }
+    }
     package Core::System::ServiceManager;
-    sub import {}
+    sub get_service { return }
+    sub logger { return }
+    sub import {
+        no strict 'refs';
+        my $caller = caller;
+        *{"${caller}::get_service"} = \&get_service;
+        *{"${caller}::logger"} = \&logger;
+    }
 }
 
 use Core::Sql::Data;
