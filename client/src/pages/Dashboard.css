@@ -108,3 +108,195 @@
   .dashboard-onboarding ol { text-align: left; flex-direction: column; gap: 10px; }
 }
 .dashboard-news-banner{display:grid;grid-template-columns:1fr auto;gap:5px 16px;margin:18px 0;padding:18px 20px;border:1px solid rgba(89,224,190,.35);border-radius:16px;background:linear-gradient(120deg,rgba(31,81,91,.7),rgba(24,38,57,.92));color:var(--ui-text);text-decoration:none;position:relative;overflow:hidden;transition:transform .18s ease,border-color .18s ease}.dashboard-news-banner:hover{transform:translateY(-2px);border-color:#59e0be}.dashboard-news-banner strong,.dashboard-news-banner>span{grid-column:1}.dashboard-news-banner strong{font-size:17px}.dashboard-news-banner>span:not(.dashboard-news-banner__eyebrow){font-size:13px;color:var(--ui-muted);line-height:1.5}.dashboard-news-banner__eyebrow{font-size:11px!important;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#6ee7c8!important}.dashboard-news-banner>svg{grid-column:2;grid-row:1 / span 3;align-self:center;color:#6ee7c8}@media(max-width:600px){.dashboard-news-banner{margin:14px 0;padding:16px}.dashboard-news-banner strong{font-size:15px}}
+
+/* Dashboard refresh: clear priorities, glass surfaces, and accessible controls. */
+.vpn-cabinet .dashboard-overview {
+  gap: clamp(18px, 2.2vw, 25px);
+}
+
+.vpn-cabinet .dashboard-overview::before { display: none; }
+
+.vpn-cabinet .dashboard-overview .cabinet-header {
+  position: relative;
+  overflow: hidden;
+  align-items: center;
+  padding: clamp(20px, 3vw, 30px);
+  border: 1px solid var(--ui-border);
+  border-radius: 23px;
+  background:
+    radial-gradient(ellipse at 100% 0%, color-mix(in srgb, var(--ui-accent) 15%, transparent), transparent 50%),
+    linear-gradient(145deg, var(--cabinet-glass), var(--ui-surface));
+  box-shadow: 0 18px 46px color-mix(in srgb, var(--ui-text) 6%, transparent);
+}
+
+.vpn-cabinet .dashboard-overview .cabinet-header h1 {
+  font-size: clamp(27px, 3.4vw, 36px);
+  letter-spacing: -.045em;
+}
+
+.vpn-cabinet .dashboard-overview .cabinet-header p {
+  max-width: 54ch;
+  margin-top: 8px;
+  line-height: 1.6;
+}
+
+.vpn-cabinet .dashboard-overview .refresh-button {
+  min-height: 44px;
+  padding-inline: 15px;
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--ui-surface) 88%, transparent);
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+
+.vpn-cabinet .dashboard-overview .refresh-button:hover:not(:disabled) {
+  border-color: var(--ui-accent);
+  background: var(--ui-surface-hover);
+}
+
+.vpn-cabinet .dashboard-primary {
+  grid-template-columns: minmax(0, 1fr) minmax(270px, 310px);
+  gap: clamp(16px, 2vw, 22px);
+}
+
+.vpn-cabinet .dashboard-connections,
+.vpn-cabinet .dashboard-overview .dashboard-funds,
+.vpn-cabinet .dashboard-overview .cabinet-panel {
+  border: 1px solid var(--ui-border);
+  border-radius: 22px;
+  box-shadow: 0 16px 42px color-mix(in srgb, var(--ui-text) 5%, transparent);
+}
+
+.vpn-cabinet .dashboard-connections {
+  min-height: 290px;
+  background:
+    radial-gradient(ellipse at 100% 0%, color-mix(in srgb, var(--ui-accent) 8%, transparent), transparent 47%),
+    var(--ui-surface);
+}
+
+.vpn-cabinet .dashboard-overview .dashboard-funds {
+  position: relative;
+  overflow: hidden;
+  padding: clamp(20px, 2.4vw, 27px);
+  background:
+    radial-gradient(ellipse at 100% 0%, color-mix(in srgb, var(--ui-accent) 20%, transparent), transparent 55%),
+    linear-gradient(145deg, var(--ui-funds), var(--ui-surface)) !important;
+}
+
+.vpn-cabinet .dashboard-overview .dashboard-section-label svg { color: var(--ui-accent-strong); }
+.vpn-cabinet .dashboard-overview .dashboard-amount { font-size: clamp(35px, 4vw, 44px); letter-spacing: -.055em; }
+
+.vpn-cabinet .dashboard-overview .dashboard-pay,
+.vpn-cabinet .dashboard-overview .dashboard-start {
+  min-height: 48px;
+  border-radius: 13px;
+  color: var(--cabinet-cta-text);
+  background: linear-gradient(135deg, var(--cabinet-cta), color-mix(in srgb, var(--cabinet-cta) 78%, var(--ui-accent)));
+  box-shadow: 0 9px 25px color-mix(in srgb, var(--ui-accent) 14%, transparent);
+}
+
+.vpn-cabinet .dashboard-overview .dashboard-pay:hover,
+.vpn-cabinet .dashboard-overview .dashboard-start:hover {
+  filter: brightness(1.06);
+}
+
+.vpn-cabinet .dashboard-overview .panel-title h2 { font-size: 19px; letter-spacing: -.025em; }
+
+.vpn-cabinet .dashboard-overview .connection-row {
+  min-height: 82px;
+  padding-block: 15px;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.vpn-cabinet .dashboard-overview .connection-row:hover {
+  background: color-mix(in srgb, var(--ui-accent-soft) 50%, transparent);
+}
+
+.vpn-cabinet .dashboard-overview .connection-status,
+.vpn-cabinet .dashboard-overview .dashboard-empty-icon {
+  border: 1px solid color-mix(in srgb, var(--ui-success) 20%, transparent);
+  background: color-mix(in srgb, var(--ui-success-soft) 75%, var(--ui-surface));
+}
+
+.vpn-cabinet .dashboard-overview .dashboard-stats {
+  gap: 12px;
+  padding: 0;
+  border: 0;
+}
+
+.vpn-cabinet .dashboard-overview .dashboard-stat {
+  min-height: 92px;
+  padding: 16px 18px;
+  border: 1px solid var(--ui-border);
+  border-radius: 17px;
+  background: linear-gradient(145deg, var(--ui-surface), color-mix(in srgb, var(--ui-surface) 85%, var(--ui-accent-soft)));
+  transition: transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.vpn-cabinet .dashboard-overview .dashboard-stat:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--ui-accent) 60%, var(--ui-border));
+  box-shadow: 0 12px 28px color-mix(in srgb, var(--ui-accent) 9%, transparent);
+}
+
+.vpn-cabinet .dashboard-overview .dashboard-stat strong { font-size: 28px; }
+.vpn-cabinet .dashboard-overview .dashboard-stat__hint { display: block; color: var(--ui-muted); }
+
+.vpn-cabinet .dashboard-overview .cabinet-shortcuts {
+  overflow: hidden;
+  border-color: var(--ui-border);
+  border-radius: 20px;
+  background: linear-gradient(145deg, var(--cabinet-glass), var(--ui-surface));
+}
+
+.vpn-cabinet .dashboard-overview .cabinet-shortcuts a {
+  min-height: 82px;
+  transition: background-color 150ms ease;
+}
+
+.vpn-cabinet .dashboard-overview .cabinet-shortcuts a:hover {
+  background: color-mix(in srgb, var(--ui-accent-soft) 58%, transparent);
+}
+
+.vpn-cabinet .dashboard-overview .cabinet-shortcuts a > svg:first-child { color: var(--ui-accent-strong); }
+
+.vpn-cabinet .dashboard-overview .dashboard-deposits__track {
+  border: 1px solid var(--ui-border);
+  background: color-mix(in srgb, var(--ui-surface-soft) 82%, transparent);
+}
+
+.vpn-cabinet .dashboard-overview .dashboard-deposits__track i {
+  background: linear-gradient(180deg, var(--ui-accent), var(--cabinet-cta));
+}
+
+.vpn-cabinet .dashboard-overview .dashboard-alerts { border-radius: 16px; }
+.vpn-cabinet .dashboard-overview .dashboard-news-banner { border-radius: 18px; }
+.vpn-cabinet .dashboard-news-banner__eyebrow { display: inline-flex; align-items: center; gap: 7px; }
+
+.vpn-cabinet .dashboard-overview :is(a, button):focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 3px;
+}
+
+@media (max-width: 900px) {
+  .vpn-cabinet .dashboard-primary { grid-template-columns: minmax(0, 1fr); }
+  .vpn-cabinet .dashboard-overview .dashboard-funds { grid-column: 1; grid-row: 2; }
+}
+
+@media (max-width: 640px) {
+  .vpn-cabinet .dashboard-overview { gap: 18px; }
+  .vpn-cabinet .dashboard-overview .cabinet-header { gap: 12px; padding: 20px; }
+  .vpn-cabinet .dashboard-overview .refresh-button { width: 44px; height: 44px; padding: 0; }
+  .vpn-cabinet .dashboard-overview .dashboard-stats { gap: 8px; }
+  .vpn-cabinet .dashboard-overview .dashboard-stat { min-height: 82px; padding: 12px; gap: 6px; }
+  .vpn-cabinet .dashboard-overview .dashboard-stat strong { font-size: 23px; }
+  .vpn-cabinet .dashboard-overview .dashboard-stat__label { font-size: 10px; line-height: 1.35; }
+  .vpn-cabinet .dashboard-overview .dashboard-stat__hint { display: none; }
+  .vpn-cabinet .dashboard-overview .cabinet-shortcuts { grid-template-columns: 1fr; }
+  .vpn-cabinet .dashboard-overview .cabinet-shortcuts a + a { border-top: 1px solid var(--ui-border); border-left: 0; }
+  .vpn-cabinet .dashboard-overview .dashboard-deposits__plot li { grid-template-rows: auto 82px auto; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vpn-cabinet .dashboard-overview :is(.dashboard-stat, .connection-row, .cabinet-shortcuts a) { transition: none; }
+  .vpn-cabinet .dashboard-overview .dashboard-stat:hover { transform: none; }
+}

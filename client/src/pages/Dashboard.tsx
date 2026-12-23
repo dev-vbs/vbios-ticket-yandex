@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { notifications } from '@mantine/notifications';
 import { api, monitorApi, userApi } from '../api/client';
 import { canOpenCabinetPage, useStore } from '../store/useStore';
-import { IconAlertCircle, IconArrowRight, IconCalendarEvent, IconCircleCheck, IconCreditCard, IconRefresh, IconServer, IconWallet, IconPlus, IconHeadset, IconShieldLock, IconHelpCircle } from '@tabler/icons-react';
+import { IconAlertCircle, IconArrowRight, IconBellRinging, IconCalendarEvent, IconCircleCheck, IconCreditCard, IconRefresh, IconServer, IconWallet, IconPlus, IconHeadset, IconShieldLock, IconHelpCircle } from '@tabler/icons-react';
 const PayModal = lazy(() => import('../components/PayModal'));
 import './Dashboard.css';
 
@@ -120,7 +120,7 @@ export default function Dashboard() {
       <IconArrowRight size={18} aria-hidden="true" />
     </Link>}
     {newsAllowed && latestNews && <Link className="dashboard-news-banner" to={`/news/${latestNews.id}`} aria-label="Открыть новость">
-      <span className="dashboard-news-banner__eyebrow">📣 Внимание · объявление</span>
+      <span className="dashboard-news-banner__eyebrow"><IconBellRinging size={14} aria-hidden="true" /> Объявление</span>
       <strong>{latestNews.title || 'Новое объявление'}</strong>
       <span>{(latestNews.body || '').replace(/\s+/g, ' ').slice(0, 180)}{(latestNews.body || '').length > 180 ? '…' : ''}</span>
       <IconArrowRight size={18} />
@@ -136,9 +136,9 @@ export default function Dashboard() {
         {forecastError && <p role="status" className="dashboard-inline-error">Не удалось обновить расчёт. Повторите обновление.</p>}
       </section>}
       {servicesAllowed && <section className="cabinet-panel dashboard-connections" aria-labelledby="connections-heading">
-        <div className="panel-title"><h2 id="connections-heading">Мои подключения{servicesUpdated && <span className="dashboard-count">{activeServices.length}</span>}</h2><Link className="dashboard-text-action" to="/services?order=1"><IconPlus size={16} />Купить VPN</Link></div>
+        <div className="panel-title"><h2 id="connections-heading">Мои подключения{servicesUpdated && <span className="dashboard-count">{activeServices.length}</span>}</h2><Link className="dashboard-text-action" to="/services?order=1"><IconPlus size={16} />Заказать услугу</Link></div>
         {serviceError && <div role="alert" className="dashboard-inline-error">Не удалось обновить услуги.{servicesUpdated ? ' Показаны ранее загруженные данные.' : ' Нажмите «Обновить» для повторной попытки.'}</div>}
-        {loading && !servicesUpdated ? <div className="panel-placeholder" role="status">Загружаем подключения…</div> : !servicesUpdated ? null : activeServices.length === 0 ? <div className="dashboard-onboarding"><div className="dashboard-empty-icon"><IconServer size={26} /></div><h3>Подключите свой первый VPN</h3><p>Выберите тариф, пополните баланс и оформите услугу. Ссылка и инструкция появятся в разделе «Мои услуги».</p><ol><li>Выберите тариф</li><li>Оплатите услугу</li><li>Подключите устройство</li></ol><Link className="dashboard-start" to="/services?order=1">Выбрать тариф<IconArrowRight size={17} /></Link></div> : <div className="connection-list">{activeServices.slice(0, 4).map(service => <Link className="connection-row" key={service.user_service_id} to={`/services/${service.user_service_id}`}><div className="connection-status"><IconCircleCheck size={19} /></div><div className="connection-name"><strong>{service.service?.name || service.name || `Услуга #${service.user_service_id}`}</strong><span>Действует до {formatDate(service.expire)}</span></div><span className="status-live">Активна</span><IconArrowRight size={17} /></Link>)}</div>}
+        {loading && !servicesUpdated ? <div className="panel-placeholder" role="status">Загружаем подключения…</div> : !servicesUpdated ? null : activeServices.length === 0 ? <div className="dashboard-onboarding"><div className="dashboard-empty-icon"><IconServer size={26} /></div><h3>Подключите первую услугу</h3><p>Выберите тариф и оформите заказ. Ссылка и инструкция появятся в разделе «Мои услуги».</p><ol><li>Выберите тариф</li><li>Оплатите заказ</li><li>Подключите устройство</li></ol><Link className="dashboard-start" to="/services?order=1">Выбрать тариф<IconArrowRight size={17} /></Link></div> : <div className="connection-list">{activeServices.slice(0, 4).map(service => <Link className="connection-row" key={service.user_service_id} to={`/services/${service.user_service_id}`}><div className="connection-status"><IconCircleCheck size={19} /></div><div className="connection-name"><strong>{service.service?.name || service.name || `Услуга #${service.user_service_id}`}</strong><span>Действует до {formatDate(service.expire)}</span></div><span className="status-live">Активна</span><IconArrowRight size={17} /></Link>)}</div>}
         {servicesUpdated && activeServices.length > 0 && <Link className="dashboard-section-footer" to="/services">Мои услуги<IconArrowRight size={16} /></Link>}
       </section>}
     </div>}
@@ -148,7 +148,7 @@ export default function Dashboard() {
       {ticketsAllowed && <Link to="/tickets"><IconHeadset size={22} /><span><strong>Получить помощь</strong><small>Напишите нам, если нужна поддержка</small></span><IconArrowRight size={18} /></Link>}
     </section>
     {servicesAllowed && <section className="dashboard-stats" aria-label="Сводка по аккаунту">
-      <Link to="/services" className="dashboard-stat"><span className="dashboard-stat__label">Активные услуги</span><strong>{!servicesUpdated ? '—' : activeServices.length}</strong><span className="dashboard-stat__hint">управление VPN</span></Link>
+      <Link to="/services" className="dashboard-stat"><span className="dashboard-stat__label">Активные услуги</span><strong>{!servicesUpdated ? '—' : activeServices.length}</strong><span className="dashboard-stat__hint">управление подписками</span></Link>
       <Link to="/services" className="dashboard-stat dashboard-stat--warning"><span className="dashboard-stat__label">Истекают скоро</span><strong>{!servicesUpdated ? '—' : expiringServices.length}</strong><span className="dashboard-stat__hint">требуют внимания</span></Link>
       <Link to="/services" className="dashboard-stat dashboard-stat--muted"><span className="dashboard-stat__label">Приостановлены</span><strong>{!servicesUpdated ? '—' : blockedServices.length}</strong><span className="dashboard-stat__hint">проверить услуги</span></Link>
     </section>}
