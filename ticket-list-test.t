@@ -56,7 +56,7 @@ my $tickets = Core::Ticket::api_list(bless({ db => $db }, 'TicketListFixture'));
 
 is(scalar @$tickets, 2, 'list returns the user tickets');
 is(scalar @{$db->{queries}}, 3, 'ticket, message, and attachment data load in three queries');
-is_deeply([map { $_->{ticket_id} } @{$db->{queries}[0][1]}], [7], 'ticket list remains scoped to the current user');
+is_deeply($db->{queries}[0][1], [7], 'ticket list remains scoped to the current user');
 is_deeply([map { $_->{ticket_id} } @{$tickets->[0]{messages}}], [20, 20], 'first ticket receives its own messages');
 is_deeply([map { $_->{ticket_id} } @{$tickets->[1]{messages}}], [21], 'second ticket receives its own messages');
 is_deeply([map { $_->{id} } @{$tickets->[0]{messages}[0]{media}}], [501, 502], 'multiple attachments remain attached to one message');
