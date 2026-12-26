@@ -231,13 +231,6 @@ sub task_send {
         %server = $server->get;
     }
 
-    logger->info('Telegram task_send invoked', {
-        task_id   => $task->id,
-        event     => $task->event,
-        settings  => $task->settings,
-        cmd       => $task->settings->{cmd},
-    });
-    
     my %settings = (
         %{ $server{settings} || {} },
         %{ $task->event_settings },
