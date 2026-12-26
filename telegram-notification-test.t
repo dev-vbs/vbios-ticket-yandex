@@ -37,13 +37,23 @@ die $@ if $@;
 our $cache = bless {}, 'TestCache';
 my $transport = bless {}, 'TestTransport';
 my $args = ['Услуга активирована 🔔'];
+
+# Deduplication of retried spool notifications was removed from bot():
+# every invocation (including repeats of the same cmd + args) must reach
+# the template and be sent to Telegram.
 is $transport->bot('telegram_bot', 'notification:activate', $args), 1,
-    'Unicode notification reaches the template';
-is_deeply $transport->bot('telegram_bot', 'notification:activate', $args),
-    { message => 'duplicate notification suppressed' },
-    'duplicate Unicode notification is suppressed';
-is $transport->bot('telegram_bot', 'notification:activate', ['Услуга продлена']), 2,
+    'first Unicode notification reaches the template';
+
+is $transport->bot('telegram_bot', 'notification:activate', $args), 2,
+    'duplicate Unicode notification also reaches the template (dedup removed)';
+
+is $transport->bot('telegram_bot', 'notification:activate', ['Услуга продлена']), 3,
     'different Unicode notification reaches the template';
+
+# The Redis NX dedup block must be gone; otherwise spool retries silently
+# swallow events.
+ok($source !~ /\Qtelegram:notification:\E/,
+    'notification deduplication block has been removed from Telegram.pm');
 
 open my $telegram_fh, '<:encoding(UTF-8)', 'server/app/lib/Core/Transport/Telegram.pm' or die $!;
 my $telegram_source = do { local $/; <$telegram_fh> };
