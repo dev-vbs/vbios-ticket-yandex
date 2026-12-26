@@ -245,10 +245,7 @@ sub task_send {
     }
 
     my $tpl_settings_tg = $template->settings->{telegram} || {};
-    # Telegram templates may call tg_api() while they are being rendered.
-    # Load the selected profile now (token + user chat_id), not only later in
-    # send(), which runs after rendering and is bypassed by direct tg_api calls.
-    $self->profile( $tpl_settings_tg->{profile} ) if $tpl_settings_tg->{profile};
+    $self->{profile} = $tpl_settings_tg->{profile} if $tpl_settings_tg->{profile};
 
     # Override chat_id if present (for backward compatible)
     $self->{chat_id} = $tpl_settings_tg->{chat_id} if $tpl_settings_tg->{chat_id};
@@ -271,9 +268,7 @@ sub task_send {
         } or logger->error('Не удалось сохранить рассылку в MySQL: ' . ($@ || 'unknown database error'));
     }
 
-    my @profiles = $self->user_profiles();
-    my $has_telegram = scalar @profiles;
-    
+    my $has_telegram = scalar $self->user_profiles();
     unless ($has_telegram || $push_enabled) {
         return SUCCESS, {
             error => "Пользователь ещё не добавил этого бота",
@@ -425,13 +420,12 @@ sub send {
             next;
         }
 
-        my $tg_status = $self->user_tg_settings->{status} // '';
-        if ( $tg_status eq 'kicked' || $tg_status eq 'left' ) {
+        if ( $self->user_tg_settings->{status} eq 'kicked' || $self->user_tg_settings->{status} eq 'left' ) {
             push @ret, { msg => "Пользователь заблокировал Telegram bot", profile => $profile };
             next;
         }
 
-        if ( $tg_status eq 'chat_not_found' ) {
+        if ( $self->user_tg_settings->{status} eq 'chat_not_found' ) {
             push @ret, { msg => "Чат с ботом не найден: пользователь ещё не запустил бота", profile => $profile };
             next;
         }
@@ -475,11 +469,6 @@ sub send {
             );
         }
 
-        unless ( $response && blessed($response) && $response->can('decoded_content') ) {
-            push @ret, { error => 'empty Telegram response', profile => $profile };
-            next;
-        }
-
         my $message = decode_json( $response->decoded_content );
         if ( $response->is_success ) {
             $sent_to{$destination} = 1;
@@ -496,7 +485,7 @@ sub send {
                 message => 'error',
                 profile => $profile,
                 response => $message,
-                request => eval { decode_json( $response->request->content ) },
+                request => decode_json( $response->request->content ),
                 error => $message,
                 error_info => {
                     code => $response->code,
@@ -529,6 +518,27 @@ sub bot {
         logger->debug('Telegram delivery skipped: chat_id is not linked') if $ENV{SHM_LOG_TELEGRAM_SKIPS};
         return undef;
     }
+
+    # Event notifications can be queued more than once by a retried spool
+    # task. Keep one delivery per user, profile, command and arguments during
+    # the retry window. Interactive menu commands remain unaffected.
+    if ( defined $cmd && $cmd =~ /\Anotification[:_]/i ) {
+        my $args_key = ref($args) eq 'ARRAY' ? join(',', map { defined $_ ? "$_" : '' } @$args) : '';
+        my $identity = join(':', $self->user->id || 0, $self->profile_name || '', $cmd, $args_key);
+        my $digest = unpack('H*', sha256(encode_utf8($identity)));
+        my $key = 'telegram:notification:' . $digest;
+        my $redis = cache->redis;
+        my $claimed = $redis->set($key, 1, 'NX', 'EX', 90);
+        unless ($claimed) {
+            return { message => 'duplicate notification suppressed' } if $redis->get($key);
+            logger->warning('Telegram notification deduplication unavailable');
+        }
+    }
+
+    return $self->exec_template(
+        cmd => $cmd,
+        args => $args,
+    );
 }
 
 sub template {
@@ -643,9 +653,7 @@ sub http {
     );
 
     unless ( $self->token && ( $args{chat_id} || $args{data}{chat_id} ) ) {
-        # A missing destination is a configuration/recipient issue, not a
-        # Telegram API transport failure. Keep it visible without ERROR noise.
-        logger->warning('Telegram API call skipped: token or chat_id not defined');
+        logger->error('token or chat_id not defined');
         return {};
     }
 
@@ -708,20 +716,17 @@ sub set_profile_status_by_error {
     my $self = shift;
     my $response = shift;
 
-    my $code = $response->code;
-    my $body = $response->decoded_content;
+    my $message = $response->decoded_content;
     my $status;
 
-    if ( $code == 403 && $body =~ /(?:bot was blocked|user is deactivated)/i ) {
+    if ( $response->code == 403 && $message =~ /(?:bot was blocked|user is deactivated)/i ) {
+        # пользователь заблокировал бота
         $status = 'kicked';
-    } elsif ( $code == 400 || $code == 403 ) {
-        my $error = $body =~ /\A\s*\{/ ? decode_json( $body ) : undef;
-        my $description = ref $error eq 'HASH' ? ( $error->{description} // '' ) : $body;
-
-        if ( $description =~ /\A\s*(?:(?:Bad Request|Forbidden):\s*)?USER_IS_BLOCKED\s*\z/i ) {
-            $status = 'kicked';
-        } elsif ( $code == 400 && ref $error eq 'HASH' && $description =~ /chat not found/i ) {
-            # Чата ещё нет, например после регистрации через Telegram Login Widget.
+    } elsif ( $response->code == 400 ) {
+        my $error = decode_json( $message ) || {};
+        # чата не существует: пользователь ещё не запускал этого бота
+        # (например, регистрация через Telegram Login Widget или внешний API)
+        if ( ( $error->{description} // '' ) =~ /chat not found/i ) {
             $status = 'chat_not_found';
         }
     }
@@ -925,7 +930,7 @@ sub verify_telegram_secret {
     }
 
     my $secret_token = parse_headers->{'x_telegram_bot_api_secret_token'};
-    return defined($secret_token) && $secret_token eq $expected_token;
+    return $secret_token eq $expected_token;
 }
 
 # Validates that a return_url is safe to redirect to.
@@ -1512,6 +1517,8 @@ sub process_message {
     }
 
     return {};
+    # Reply directly for only first response
+    return get_last_object( $response );
 }
 
 # Ordinary text in the private bot chat uses a persistent ticket conversation.
@@ -1525,11 +1532,6 @@ sub ticket_main_chat {
     my $msg=$self->message || {};
     my $text=$msg->{text} || '';
     return 0 unless length($text) && $text !~ m{^/} && !$msg->{reply_to_message};
-    my $settings=$user->settings || {};
-    return 0 if ($settings->{state} || '') eq 'awaiting_cabinet_email'
-        || ($settings->{email_return_cmd} || '') eq '/forgot_password';
-    # Earlier bot templates kept the pending registration address in cache only.
-    return 0 if $self->cache->get('vbios:recovery-email:' . $user->id);
     my $chat=$msg->{chat}{id};
     return 0 unless $chat && $chat =~ /^[1-9][0-9]*$/;
     my $message_id=$msg->{message_id};
@@ -1560,7 +1562,7 @@ sub ticket_main_chat {
             my ($sent)=$self->dbh->selectrow_array('SELECT 1 FROM ticket_telegram_links WHERE profile=? AND chat_id=? AND ticket_id=? AND telegram_message_id=?',undef,$self->profile_name,$chat,$id,-$answer->{message_id});
             unless ($sent) {
                 my $response=$self->http('sendMessage',data=>{chat_id=>$chat,text=>$answer->{message}});
-                my $body=decode_json($response->decoded_content);
+                my $body=JSON::decode_json($response->decoded_content);
                 die 'AI private delivery failed' unless $body->{ok};
                 $self->dbh->do('INSERT IGNORE INTO ticket_telegram_links(profile,chat_id,telegram_message_id,ticket_id,user_id) VALUES(?,?,?,?,?)',undef,$self->profile_name,$chat,-$answer->{message_id},$id,$user->id);
                 $self->dbh->commit;
@@ -1606,10 +1608,7 @@ sub ticket_group_update {
         my $member_response = eval { $self->http('getChatMember', data => {
             chat_id => $admin_chat, user_id => $actor,
         }) };
-        my $member = {};
-        if ( $member_response && blessed($member_response) && $member_response->can('decoded_content') ) {
-            $member = eval { decode_json($member_response->decoded_content) } || {};
-        }
+        my $member = eval { JSON::decode_json($member_response->decoded_content) } || {};
         unless ($member->{ok} && ($member->{result}{status} || '') =~ /^(?:creator|administrator)$/) {
             $self->http('answerCallbackQuery', data => { callback_query_id => $cb->{id}, text => 'Только для администратора группы.' }) if $close_id;
             $self->http('sendMessage', data => { chat_id => $admin_chat, message_thread_id => $thread,
@@ -1634,7 +1633,7 @@ sub ticket_group_update {
                 chat_id => $destination,
                 text => '✅ Обращение #'.$row->{ticket_id}." закрыто поддержкой.\n\nЕсли вопрос остался, создайте новое обращение в личном кабинете.",
             });
-            my $result = decode_json($response->decoded_content);
+            my $result = JSON::decode_json($response->decoded_content);
             die 'Telegram closure notification failed' unless $result->{ok};
             1;
         };
