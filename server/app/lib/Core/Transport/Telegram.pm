@@ -511,20 +511,10 @@ sub bot {
         return undef;
     }
 
-    # Deduplicate notifications retried by the spool worker. Interactive bot
-    # commands are intentionally unaffected.
-    if ( defined $cmd && $cmd =~ /\Anotification[:_]/i ) {
-        my $args_key = ref($args) eq 'ARRAY' ? join(',', map { defined $_ ? "$_" : '' } @$args) : '';
-        my $identity = join(':', $self->user->id || 0, $self->profile_name || '', $cmd, $args_key);
-        my $digest = unpack('H*', sha256(encode_utf8($identity)));
-        my $key = 'telegram:notification:' . $digest;
-        my $redis = cache->redis;
-        my $claimed = $redis->set($key, 1, 'NX', 'EX', 90);
-        unless ($claimed) {
-            return { message => 'duplicate notification suppressed' } if $redis->get($key);
-            logger->warning('Telegram notification deduplication unavailable');
-        }
-    }
+    # NOTE: deduplication of retried spool notifications was removed here.
+    # All events, including repeated spool deliveries, are now forwarded to
+    # the template and sent to Telegram. If you ever need to suppress
+    # duplicates again, restore the Redis NX block here.
 
     return $self->exec_template(
         cmd => $cmd,
