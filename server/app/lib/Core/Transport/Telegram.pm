@@ -5,7 +5,6 @@ use parent 'Core::Base';
 use v5.14;
 use utf8;
 use Core::Base;
-use Core::Auth::Base ();
 use Core::Const;
 use SHM qw( validate_session );
 use Core::System::ServiceManager qw( get_service logger );
@@ -245,7 +244,10 @@ sub task_send {
     }
 
     my $tpl_settings_tg = $template->settings->{telegram} || {};
-    $self->{profile} = $tpl_settings_tg->{profile} if $tpl_settings_tg->{profile};
+    # Telegram templates may call tg_api() while they are being rendered.
+    # Load the selected profile now (token + user chat_id), not only later in
+    # send(), which runs after rendering and is bypassed by direct tg_api calls.
+    $self->profile( $tpl_settings_tg->{profile} ) if $tpl_settings_tg->{profile};
 
     # Override chat_id if present (for backward compatible)
     $self->{chat_id} = $tpl_settings_tg->{chat_id} if $tpl_settings_tg->{chat_id};
@@ -404,10 +406,7 @@ sub send {
     my @profiles = $self->profile_name
         ? ( $self->profile_name )
         : $self->user_profiles();
-    my %sent_to;
-    my $chat_override = $self->{chat_id} if $self->profile_name;
-    for my $profile ( sort @profiles ) {
-        $self->{chat_id} = $chat_override;
+    for my $profile ( @profiles ) {
         $self->profile( $profile );
 
         unless ( $self->{chat_id} ) {
@@ -429,11 +428,6 @@ sub send {
             push @ret, { msg => "Чат с ботом не найден: пользователь ещё не запустил бота", profile => $profile };
             next;
         }
-
-        # Old and named profiles can refer to the same Telegram bot and chat.
-        # Keep distinct bots and destinations independent.
-        my $destination = join ':', $self->token, $settings{chat_id} || $self->chat_id;
-        next if $sent_to{$destination};
 
         my $response;
         if ( ref $data ) {
@@ -471,7 +465,6 @@ sub send {
 
         my $message = decode_json( $response->decoded_content );
         if ( $response->is_success ) {
-            $sent_to{$destination} = 1;
             logger->info( $message );
             push @ret, {
                 message => 'successful',
@@ -513,15 +506,13 @@ sub bot {
 
     unless ( $self->chat_id ) {
         # Webhooks and background events may target users without a linked
-        # Telegram chat. This is an expected delivery skip, not a transport
-        # failure and must not make the webhook request fail.
+        # Telegram chat. This is an expected delivery skip, not a transport error.
         logger->debug('Telegram delivery skipped: chat_id is not linked') if $ENV{SHM_LOG_TELEGRAM_SKIPS};
         return undef;
     }
 
-    # Event notifications can be queued more than once by a retried spool
-    # task. Keep one delivery per user, profile, command and arguments during
-    # the retry window. Interactive menu commands remain unaffected.
+    # Deduplicate notifications retried by the spool worker. Interactive bot
+    # commands are intentionally unaffected.
     if ( defined $cmd && $cmd =~ /\Anotification[:_]/i ) {
         my $args_key = ref($args) eq 'ARRAY' ? join(',', map { defined $_ ? "$_" : '' } @$args) : '';
         my $identity = join(':', $self->user->id || 0, $self->profile_name || '', $cmd, $args_key);
@@ -652,7 +643,7 @@ sub http {
         @_,
     );
 
-    unless ( $self->token && ( $args{chat_id} || $args{data}{chat_id} ) ) {
+    unless ( $self->token && $self->chat_id ) {
         logger->error('token or chat_id not defined');
         return {};
     }
@@ -716,17 +707,20 @@ sub set_profile_status_by_error {
     my $self = shift;
     my $response = shift;
 
-    my $message = $response->decoded_content;
+    my $code = $response->code;
+    my $body = $response->decoded_content;
     my $status;
 
-    if ( $response->code == 403 && $message =~ /(?:bot was blocked|user is deactivated)/i ) {
-        # пользователь заблокировал бота
+    if ( $code == 403 && $body =~ /(?:bot was blocked|user is deactivated)/i ) {
         $status = 'kicked';
-    } elsif ( $response->code == 400 ) {
-        my $error = decode_json( $message ) || {};
-        # чата не существует: пользователь ещё не запускал этого бота
-        # (например, регистрация через Telegram Login Widget или внешний API)
-        if ( ( $error->{description} // '' ) =~ /chat not found/i ) {
+    } elsif ( $code == 400 || $code == 403 ) {
+        my $error = $body =~ /\A\s*\{/ ? decode_json( $body ) : undef;
+        my $description = ref $error eq 'HASH' ? ( $error->{description} // '' ) : $body;
+
+        if ( $description =~ /\A\s*(?:(?:Bad Request|Forbidden):\s*)?USER_IS_BLOCKED\s*\z/i ) {
+            $status = 'kicked';
+        } elsif ( $code == 400 && ref $error eq 'HASH' && $description =~ /chat not found/i ) {
+            # Чата ещё нет, например после регистрации через Telegram Login Widget.
             $status = 'chat_not_found';
         }
     }
@@ -774,39 +768,6 @@ sub sendMessage {
     );
 }
 
-# Bot API 10.4 methods. Keep these thin wrappers so callers can use the new
-# Telegram primitives while the common HTTP client continues to handle JSON,
-# retries and authentication consistently.
-sub sendWidget {
-    my $self = shift;
-    my %args = @_;
-    return $self->http('sendWidget', data => \%args);
-}
-
-sub sendSharedWidget {
-    my $self = shift;
-    my %args = @_;
-    return $self->http('sendSharedWidget', data => \%args);
-}
-
-sub answerWidgetQuery {
-    my $self = shift;
-    my %args = @_;
-    return $self->http('answerWidgetQuery', data => \%args);
-}
-
-sub editMessageWidgetData {
-    my $self = shift;
-    my %args = @_;
-    return $self->http('editMessageWidgetData', data => \%args);
-}
-
-sub editSharedWidgetData {
-    my $self = shift;
-    my %args = @_;
-    return $self->http('editSharedWidgetData', data => \%args);
-}
-
 sub deleteMessage {
     my $self = shift;
     my %args = (
@@ -826,16 +787,6 @@ sub find_user_by_tg {
     my $tg_user = shift;
 
     return $self->user->logins->id( $tg_user->{id}, ['telegram'] );
-}
-
-# Reuse legacy numeric logins created by older bot versions and attach the
-# canonical Telegram alias instead of creating a second account.
-sub find_user_by_tg_or_legacy_login {
-    my $self = shift;
-    my $tg_user = shift;
-    my $login = $self->find_user_by_tg($tg_user);
-    return $login if $login;
-    return $self->user->logins->id($tg_user->{id}, ['login']);
 }
 
 sub get_shm_login {
@@ -939,14 +890,45 @@ sub is_safe_return_url {
     my $self = shift;
     my $url  = shift;
 
-    return Core::Utils::safe_return_url($url);
+    return 0 unless defined $url && $url ne '';
+
+    # Reject dangerous schemes regardless of host
+    return 0 if $url =~ m{^(javascript|data|vbscript):}i;
+
+    # Relative URLs are always safe
+    return 1 if $url =~ m{^/[^/]};
+
+    # Only allow http/https absolute URLs
+    return 0 unless $url =~ m{^https?://}i;
+
+    my $host = $ENV{HTTP_X_FORWARDED_HOST} || $ENV{HTTP_HOST};
+
+    # If no server host is known (e.g. CLI/test), accept any http/https URL
+    return 1 unless $host;
+
+    # Enforce same-host in production
+    if ( $url =~ m{^https?://([^/?#]+)}i ) {
+        my $url_host = $1;
+        $url_host =~ s/:\d+$//;  # strip port
+        $host     =~ s/:\d+$//;
+        return lc($url_host) eq lc($host);
+    }
+
+    return 0;
 }
 
 sub telegram_web_callback_url {
     my $self = shift;
 
-    my $origin = Core::Utils::public_origin() || return undef;
-    return $origin . '/shm/v1/telegram/web/callback';
+    my $scheme = $ENV{HTTP_X_FORWARDED_PROTO}
+        || $ENV{REQUEST_SCHEME}
+        || ( ($ENV{HTTPS} || '') =~ /^(1|on)$/i ? 'https' : 'http' );
+
+    my $host = $ENV{HTTP_X_FORWARDED_HOST}
+        || $ENV{HTTP_HOST}
+        || 'localhost';
+
+    return sprintf('%s://%s/shm/v1/telegram/web/callback', $scheme, $host);
 }
 
 sub telegram_oidc_state_cache_key {
@@ -971,37 +953,10 @@ sub telegram_oidc_init {
         @_,
     );
 
-    $args{profile} ||= 'telegram_bot';
-
-    # OIDC must request openid even when a caller supplies a custom scope.
-    my %scopes = map { $_ => 1 } grep { length } split /\s+/, ($args{scope} || '');
-    $scopes{openid} = 1;
-    $scopes{profile} = 1; # Telegram Bot API user id is `id`, not OIDC `sub`.
-    $args{scope} = join ' ', sort keys %scopes;
-
-    if ( $args{bind_to_profile} ) {
-        my %headers = parse_headers;
-        $args{session_id} ||= $headers{HTTP_SESSION_ID};
-        my $session = validate_session( session_id => $args{session_id} );
-        unless ( $session ) {
-            report->status(401);
-            report->error('A valid session is required to bind a Telegram account');
-            return undef;
-        }
-        # Freeze the authenticated session in state before leaving the cabinet.
-        $args{session_id} ||= Core::Utils::get_cookies('session_id');
-    }
-
-    my $redirect_uri = $self->telegram_web_callback_url;
-    if ((defined $args{redirect_uri} && $args{redirect_uri} ne $redirect_uri)
-        || ($args{return_url} && !Core::Utils::safe_return_url($args{return_url}))) {
-        report->status(400);
-        report->error('Invalid redirect URL');
-        return undef;
-    }
+    my $redirect_uri = $args{redirect_uri} || $self->telegram_web_callback_url;
     my $client_id = $self->telegram_oidc_client_id( profile => $args{profile} );
 
-    unless ( $client_id || ($args{widget_binding} && $args{bind_to_profile}) ) {
+    unless ( $client_id ) {
         report->error('Telegram OIDC client_id is not configured');
         return undef;
     }
@@ -1021,18 +976,17 @@ sub telegram_oidc_init {
         register_if_not_exists => $args{register_if_not_exists} ? 1 : 0,
         bind_to_profile => $args{bind_to_profile} ? 1 : 0,
         bind_only_if_new => $args{bind_only_if_new} ? 1 : 0,
-        widget_binding => ($args{widget_binding} && $args{bind_to_profile}) ? 1 : 0,
         ( defined $args{session_id} ? ( session_id => $args{session_id} ) : () ),
         ( $args{partner_id} ? ( partner_id => $args{partner_id} ) : () ),
     };
 
-    Core::Auth::Base::save_browser_state($self, $ctx, 'tg_oidc_state', $args{ttl});
+    cache->set_json( $self->telegram_oidc_state_cache_key($state), $ctx, $args{ttl} );
 
     use URI::Escape qw( uri_escape );
     my $auth_url = sprintf(
         '%s/auth?client_id=%s&redirect_uri=%s&response_type=code&scope=%s&state=%s&nonce=%s&code_challenge=%s&code_challenge_method=S256',
         $self->telegram_oauth_server,
-        uri_escape($client_id || ''),
+        uri_escape($client_id),
         uri_escape($redirect_uri),
         uri_escape($args{scope}),
         uri_escape($state),
@@ -1041,7 +995,7 @@ sub telegram_oidc_init {
     );
 
     return {
-        auth_url => $ctx->{widget_binding} ? undef : $auth_url,
+        auth_url => $auth_url,
         state => $state,
         nonce => $nonce,
         code_challenge => $code_challenge,
@@ -1090,7 +1044,7 @@ sub telegram_oidc_client_id {
         @_,
     );
 
-    my $profile = $args{profile} || 'telegram_bot';
+    my $profile = $args{profile};
     my $config = $self->config;
     my $profile_cfg = $config->{$profile} || {};
 
@@ -1111,7 +1065,7 @@ sub telegram_oidc_client_secret {
         @_,
     );
 
-    my $profile = $args{profile} || 'telegram_bot';
+    my $profile = $args{profile};
     my $config = $self->config;
     my $profile_cfg = $config->{$profile} || {};
 
@@ -1194,7 +1148,6 @@ sub telegram_oidc_exchange_code {
 
 sub telegram_oidc_jwks {
     my $self = shift;
-    my %args = @_;
 
     state $cache = {
         fetched_at => 0,
@@ -1202,30 +1155,21 @@ sub telegram_oidc_jwks {
     };
 
     my $ttl = 3600;
-    if ( !$args{refresh} && time - $cache->{fetched_at} < $ttl && ref $cache->{keys} eq 'ARRAY' && @{ $cache->{keys} } ) {
+    if ( time - $cache->{fetched_at} < $ttl && ref $cache->{keys} eq 'ARRAY' && @{ $cache->{keys} } ) {
         return $cache->{keys};
     }
 
     my $response = $self->http_transport->http(
         method => 'get',
         url => $self->telegram_oauth_server . '/.well-known/jwks.json',
-        # Preserve response bytes: generic text conversion can leave a stale
-        # Content-Encoding header and cause decoded_content to decode twice.
-        binary => 1,
-        headers => { Accept => 'application/json', 'Accept-Encoding' => 'identity' },
     );
     unless ( $response->is_success ) {
         report->error('Telegram OIDC jwks request failed');
         return [];
     }
 
-    my $json = eval { $response->json_content };
-    if (ref($json) ne 'HASH') {
-        # Telegram may omit Content-Type through a proxy. Parse the body
-        # directly as JSON instead of rejecting a valid JWKS response.
-        $json = eval { decode_json($response->decoded_content) };
-    }
-    my $keys = ref($json) eq 'HASH' ? $json->{keys} : undef;
+    my $json = decode_json( $response->decoded_content ) || {};
+    my $keys = $json->{keys};
 
     unless ( ref $keys eq 'ARRAY' && @$keys ) {
         report->error('Telegram OIDC jwks response is invalid');
@@ -1251,11 +1195,7 @@ sub verify_telegram_oidc_id_token {
     return undef unless $id_token;
 
     my ($header_b64) = split /\./, $id_token;
-    my $header = eval { decode_json( decode_base64url( $header_b64 ) ) };
-    unless (ref $header eq 'HASH') {
-        report->error('Telegram OIDC id_token is malformed');
-        return undef;
-    }
+    my $header = decode_json( decode_base64url( $header_b64 ) ) || {};
     my $kid = $header->{kid};
 
     my $client_id = $self->telegram_oidc_client_id( profile => $args{profile} );
@@ -1314,14 +1254,6 @@ sub verify_telegram_oidc_id_token {
     }
 
     my $now = time;
-    # Telegram normally omits nbf. Validate it only when it is supplied;
-    # Crypt::JWT verify_nbf=1 requires its presence as well.
-    if (exists $claims->{nbf}
-        && (!defined $claims->{nbf} || ref $claims->{nbf}
-            || $claims->{nbf} !~ /\A[0-9]+\z/ || $claims->{nbf} > $now)) {
-        report->error('Telegram OIDC id_token is not active yet');
-        return undef;
-    }
     if ( !$claims->{exp} || $claims->{exp} < $now ) {
         report->error('Telegram OIDC id_token is expired');
         return undef;
@@ -1398,18 +1330,6 @@ sub process_message {
         }
     }
 
-    if ( defined $args{update_id} && $args{update_id} =~ /\A[0-9]+\z/ ) {
-        my $key = 'telegram:update:' . unpack('H*', sha256($self->token)) . ':' . $args{update_id};
-        my $redis = cache->redis;
-        my $claimed = $redis->set($key, 1, 'NX', 'EX', 172800);
-        unless ( $claimed ) {
-            return { msg => 'Telegram update already received' } if $redis->get($key);
-            report->status(503);
-            report->add_error('Telegram update cache unavailable');
-            return undef;
-        }
-    }
-
     my $user = $self->auth();
 
     if ( my $data = $self->get_pre_checkout_query ) {
@@ -1461,8 +1381,6 @@ sub process_message {
         return {};
     }
 
-    # Forum topics in the configured admin group are the backend for user tickets.
-    # They are handled before the normal private-chat bot flow.
     if (($self->message->{chat}->{type} || '') eq 'supergroup' || ($self->message->{chat}->{type} || '') eq 'group') {
         return $self->ticket_group_update;
     }
@@ -1498,7 +1416,7 @@ sub process_message {
     }
 
     $self->send_user_avatar($user, $self->message->{chat}{id})
-        if $user && ($cmd eq '/start');
+        if $user && $cmd eq '/start';
 
     if ($user && !$user->is_blocked && $self->ticket_main_chat($user)) {
         return {};
@@ -1521,7 +1439,6 @@ sub process_message {
     return get_last_object( $response );
 }
 
-# Ordinary text in the private bot chat uses a persistent ticket conversation.
 sub ticket_main_chat {
     my ($self,$user)=@_;
     my $cfg=cfg('ticket') || {};
@@ -1532,6 +1449,11 @@ sub ticket_main_chat {
     my $msg=$self->message || {};
     my $text=$msg->{text} || '';
     return 0 unless length($text) && $text !~ m{^/} && !$msg->{reply_to_message};
+    my $settings=$user->settings || {};
+    return 0 if ($settings->{state} || '') eq 'awaiting_cabinet_email'
+        || ($settings->{email_return_cmd} || '') eq '/forgot_password';
+    # Earlier bot templates kept the pending registration address in cache only.
+    return 0 if $self->cache->get('vbios:recovery-email:' . $user->id);
     my $chat=$msg->{chat}{id};
     return 0 unless $chat && $chat =~ /^[1-9][0-9]*$/;
     my $message_id=$msg->{message_id};
@@ -1562,7 +1484,7 @@ sub ticket_main_chat {
             my ($sent)=$self->dbh->selectrow_array('SELECT 1 FROM ticket_telegram_links WHERE profile=? AND chat_id=? AND ticket_id=? AND telegram_message_id=?',undef,$self->profile_name,$chat,$id,-$answer->{message_id});
             unless ($sent) {
                 my $response=$self->http('sendMessage',data=>{chat_id=>$chat,text=>$answer->{message}});
-                my $body=JSON::decode_json($response->decoded_content);
+                my $body=decode_json($response->decoded_content);
                 die 'AI private delivery failed' unless $body->{ok};
                 $self->dbh->do('INSERT IGNORE INTO ticket_telegram_links(profile,chat_id,telegram_message_id,ticket_id,user_id) VALUES(?,?,?,?,?)',undef,$self->profile_name,$chat,-$answer->{message_id},$id,$user->id);
                 $self->dbh->commit;
@@ -1608,7 +1530,10 @@ sub ticket_group_update {
         my $member_response = eval { $self->http('getChatMember', data => {
             chat_id => $admin_chat, user_id => $actor,
         }) };
-        my $member = eval { JSON::decode_json($member_response->decoded_content) } || {};
+        my $member = {};
+        if ( $member_response && blessed($member_response) && $member_response->can('decoded_content') ) {
+            $member = eval { decode_json($member_response->decoded_content) } || {};
+        }
         unless ($member->{ok} && ($member->{result}{status} || '') =~ /^(?:creator|administrator)$/) {
             $self->http('answerCallbackQuery', data => { callback_query_id => $cb->{id}, text => 'Только для администратора группы.' }) if $close_id;
             $self->http('sendMessage', data => { chat_id => $admin_chat, message_thread_id => $thread,
@@ -1633,7 +1558,7 @@ sub ticket_group_update {
                 chat_id => $destination,
                 text => '✅ Обращение #'.$row->{ticket_id}." закрыто поддержкой.\n\nЕсли вопрос остался, создайте новое обращение в личном кабинете.",
             });
-            my $result = JSON::decode_json($response->decoded_content);
+            my $result = decode_json($response->decoded_content);
             die 'Telegram closure notification failed' unless $result->{ok};
             1;
         };
@@ -1829,6 +1754,7 @@ sub ticket_private_reply {
     $self->http('sendMessage',data=>{chat_id=>$chat,text=>'✅ Ответ сохранён в тикете #'.$link->{ticket_id}.'. История доступна в личном кабинете.',reply_markup=>q({"remove_keyboard":true})});
     return 1;
 }
+
 
 sub get_last_object {
     my $obj = shift;
@@ -2303,17 +2229,6 @@ sub webapp_auth {
     };
 }
 
-sub _telegram_oidc_user_id {
-    my ($claims) = @_;
-    return undef unless ref($claims) eq 'HASH';
-    # Identity comes only from verified Telegram claims. `sub` is never a
-    # Bot API id, even if it happens to be a short decimal string.
-    my $id = $claims->{id} // $claims->{user_id} // $claims->{telegram_id};
-    return undef unless defined($id) && !ref($id)
-        && "$id" =~ /\A[1-9][0-9]{0,15}\z/ && $id <= 4503599627370495;
-    return "$id";
-}
-
 sub web_auth {
     my $self = shift;
     my %args = (
@@ -2325,38 +2240,6 @@ sub web_auth {
         @_,
     );
 
-    $args{profile} ||= 'telegram_bot';
-
-    if ($args{bind_to_profile} && $args{state} && !$args{code} && !$args{id_token}) {
-        my $ctx = Core::Auth::Base::resolve_callback_state($self, \%args, 'tg_oidc_state');
-        unless ($ctx && $ctx->{widget_binding} && $ctx->{bind_to_profile}) {
-            report->status(400);
-            report->error('Invalid or expired Telegram binding state');
-            return undef;
-        }
-        my %identity = map { exists($args{$_}) ? ($_ => $args{$_}) : () }
-            qw(id first_name last_name username photo_url auth_date hash);
-        %args = (%$ctx, %identity);
-    }
-
-    # Widget linking must present a bearer session explicitly; never bind using
-    # an ambient browser cookie on a request carrying somebody else's identity.
-    if ($args{bind_to_profile} && !$args{code} && !$args{id_token}
-        && !$args{session_id} && !Core::Auth::Base::callback_verified(\%args)) {
-        report->status(401);
-        report->error('An explicit session is required for Widget account binding');
-        return undef;
-    }
-    if (($args{code} || $args{id_token})
-        && !Core::Auth::Base::callback_verified(\%args)) {
-        my $ctx = Core::Auth::Base::resolve_callback_state($self, \%args, 'tg_oidc_state');
-        unless ($ctx) {
-            report->status(400);
-            report->error('Invalid or expired authentication state');
-            return undef;
-        }
-        %args = %$ctx;
-    }
     my $uid;
     if ( $args{bind_to_profile} ) {
         my $session = validate_session( session_id => $args{session_id} );
@@ -2414,25 +2297,7 @@ sub web_auth {
         my $name = $claims->{name} || '';
         my ( $first_name, $last_name ) = split /\s+/, $name, 2;
 
-        # OIDC sub is a separate identifier and must never be used as a Bot
-        # API user/chat id. Only the signed profile claim proves this value.
-        my $telegram_id = _telegram_oidc_user_id($claims);
-        unless (defined($telegram_id)) {
-            # Log structure only, after JWT verification. Never log the JWT,
-            # claim values, account identifiers or credentials.
-            my @fields = sort grep { /\A[A-Za-z_][A-Za-z0-9_]{0,63}\z/ } keys %$claims;
-            splice(@fields, 40) if @fields > 40;
-            my $reason = !exists($claims->{id}) ? 'missing'
-                : !defined($telegram_id) ? 'null'
-                : ref($telegram_id) ? 'non_scalar'
-                : "$telegram_id" !~ /\A[1-9][0-9]{0,15}\z/ ? 'invalid_decimal_format'
-                : 'out_of_range';
-            logger->error('Telegram OIDC profile diagnostic: id_status=' . $reason
-                . '; claim_names=' . join(',', @fields));
-            report->error('Telegram OIDC: Telegram не передал ID профиля. В BotFather → Login Widget → Advanced выберите RS256 или ES256, затем начните вход заново. Требуется scope=openid profile.');
-            return undef;
-        }
-        $in{id} = "$telegram_id";
+        $in{id} = $claims->{id} || $claims->{sub};
         $in{username} = $claims->{preferred_username} if defined $claims->{preferred_username};
         $in{first_name} = defined $claims->{given_name} ? $claims->{given_name} : ( $first_name || '' );
         $in{last_name} = defined $claims->{family_name} ? $claims->{family_name} : ( $last_name || '' );
@@ -2495,17 +2360,13 @@ sub web_auth {
             if ( $settings->{user_id} && "$settings->{user_id}" ne "$in{id}" ) {
                 return { error => 'Profile already bound to another Telegram account' };
             }
-            my $existing_user;
-            {
-                $existing_user = $self->find_user_by_tg( \%in );
-                if ( $existing_user && $existing_user->get_user_id ne $uid ) {
-                    return { error => 'Telegram account already exists' };
-                }
+
+            my $existing_user = $self->find_user_by_tg( \%in );
+            if ( $existing_user && $existing_user->get_user_id ne $uid ) {
+                return { error => 'Telegram account already exists' };
             }
 
             my $login = $in{id};
-            # Global login lookup may change the cached user resource. Restore
-            # the authenticated target before writing account metadata.
             $target_user->id($uid);
             unless ( $existing_user ) {
                 unless ( $target_user->logins->add( login => $login, type => 'telegram' ) ) {
@@ -2541,12 +2402,6 @@ sub web_auth {
     my $login = $self->find_user_by_tg( \%in );
     my $user = $login;
 
-    my $legacy_login = !$user ? $self->find_user_by_tg_or_legacy_login(\%in) : undef;
-    if ( !$user && $legacy_login ) {
-        $user = $self->user->id($legacy_login->user_id);
-        $user->logins->add(login => $in{id}, type => 'telegram')
-            unless $self->find_user_by_tg(\%in);
-    }
     if ( !$user && $args{register_if_not_exists} ) {
         $user = $self->user->reg(
             login      => $self->get_shm_login( $in{id} ),
@@ -2603,15 +2458,24 @@ sub web_auth_callback {
         @_,
     );
 
-    $args{profile} ||= 'telegram_bot';
+    if ( $args{state} ) {
+        my $ctx = cache->get_json( $self->telegram_oidc_state_cache_key( $args{state} ) );
+        if ( ref $ctx eq 'HASH' ) {
+            $args{expected_state} //= $ctx->{state};
+            $args{code_verifier} //= $ctx->{code_verifier};
+            $args{nonce} //= $ctx->{nonce};
+            $args{profile} = $ctx->{profile} if !defined $args{profile} || $args{profile} eq '' || $args{profile} eq 'telegram_bot';
+            $args{redirect_uri} //= $ctx->{redirect_uri};
+            $args{return_url} //= $ctx->{return_url} if defined $ctx->{return_url};
+            $args{register_if_not_exists} = $ctx->{register_if_not_exists} if !$args{register_if_not_exists} && defined $ctx->{register_if_not_exists};
+            $args{bind_to_profile} = $ctx->{bind_to_profile} if !$args{bind_to_profile} && defined $ctx->{bind_to_profile};
+            $args{bind_only_if_new} = $ctx->{bind_only_if_new} if !$args{bind_only_if_new} && defined $ctx->{bind_only_if_new};
+            $args{session_id} //= $ctx->{session_id} if defined $ctx->{session_id};
+            $args{partner_id} //= $ctx->{partner_id} if defined $ctx->{partner_id};
 
-    my $ctx = Core::Auth::Base::resolve_callback_state($self, \%args, 'tg_oidc_state');
-    unless ($ctx) {
-        report->status(400);
-        report->error('Invalid or expired authentication state');
-        return undef;
+            cache->delete( $self->telegram_oidc_state_cache_key( $args{state} ) );
+        }
     }
-    %args = %$ctx;
 
     # If redirect_uri was not explicitly provided, use current callback URL.
     # This allows setting Telegram redirect_uri directly to /shm/v1/telegram/web/callback.
@@ -2783,8 +2647,6 @@ sub set_webhook {
             'message',
             'inline_query',
             'callback_query',
-            'widget_query',
-            'shared_widget_query',
             'pre_checkout_query',
             'my_chat_member',
         ]
