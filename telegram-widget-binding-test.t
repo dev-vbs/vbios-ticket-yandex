@@ -5,6 +5,7 @@ use Test::More;
 { package Core::Auth::Base;
   our $context;
   sub resolve_callback_state { my $result = $context; $context = undef; return $result }
+  sub callback_verified { 0 }
 }
 { package LocalReport;
   sub status { $_[0]{status} = $_[1] }
