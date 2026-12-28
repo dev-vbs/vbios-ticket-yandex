@@ -199,7 +199,6 @@ sub add {
     }
 
     my $usi = $self->SUPER::add( %args );
-    return undef unless $usi;
     return $self->srv('us', _id => $usi );
 }
 
@@ -551,16 +550,14 @@ sub event {
         $self->set_status_by_event( $e );
     }
 
-    # Cabinet add-ons are ordinary paid SHM services, but their fulfillment is
-    # an external Remnawave API mutation. Queue it from the billing lifecycle,
-    # not only from the initial purchase request: this also runs when a user
-    # pays later after topping up an insufficient balance.
+    # Queue fulfillment from the paid lifecycle so delayed payment also
+    # applies the add-on to the primary Remnawave subscription.
     if ( $e =~ /\A(?:CREATE|ACTIVATE)\z/i && $self->is_paid ) {
         my $settings = $self->settings || {};
         if ( ref($settings) eq 'HASH' && ref($settings->{remna_addon}) eq 'HASH' ) {
             my $remna = get_service('Remnawave');
             if ( $remna && $remna->can('queue_addon_fulfillment') ) {
-                my $queued = eval { $remna->queue_addon_fulfillment( order_id => $self->id ) };
+                my $queued = eval { $remna->queue_addon_fulfillment(order_id => $self->id) };
                 logger->error('Failed to queue paid Remnawave add-on: ' . ($@ || 'spool rejected task'))
                     unless $queued;
             } else {
@@ -1061,6 +1058,30 @@ sub change {
         }
     }
 
+    # Запрет смены тарифа клиентом для категорий из config billing.change_deny_categories
+    # (массив или строка через запятую, % — любая подстрока, как в LIKE).
+    # Действует в обе стороны: ни сменить тариф услуги такой категории, ни перевести в неё другую.
+    # Администратору разрешено всё. Нет ключа в конфиге — поведение прежнее.
+    unless ( get_service('user')->authenticated->is_admin ) {
+        my $deny = [];
+        if ( my $config = get_service('config', _id => 'billing') ) {
+            my $v = $config->get_data->{change_deny_categories};
+            $deny = ref $v eq 'ARRAY' ? $v : [ split /\s*,\s*/, ( $v // '' ) ];
+        }
+        my @masks = map { my $re = join '.*', map { quotemeta } split /%/, $_, -1; qr/\A$re\z/ } grep { defined && length } @$deny;
+        if ( @masks ) {
+            for my $category ( $self->category, $service->category ) {
+                next unless defined $category;
+                next unless grep { $category =~ $_ } @masks;
+                logger->warning( sprintf "Denied change of user service %s to service %s: category %s is in change_deny_categories",
+                    $self->id, $args{service_id}, $category );
+                report->status( 403 );
+                report->add_error('Changing the tariff is not allowed for this service');
+                return undef;
+            }
+        }
+    }
+
     $self->set( next => $service->id );
 
     if ( $self->get_status eq STATUS_WAIT_FOR_PAY || $self->get_status eq STATUS_BLOCK ) {
@@ -1128,11 +1149,6 @@ sub create {
     unless ( $us ) {
         switch_user( $self->user_id );
         $us = create_service( %args );
-        unless ( $us ) {
-            $self->rollback;
-            report->add_error('Unable to create user service');
-            return undef;
-        }
 
         if ( $us->get_expire && $args{end_date} ) {
             $us->set( expire => $args{end_date} );
@@ -1164,12 +1180,13 @@ sub create_for_api_safe {
         @_,
     );
 
-    my $requested=get_service('service',_id=>$args{service_id});
+    my $requested = get_service('service', _id => $args{service_id});
     if ($requested && $requested->is_remna_addon) {
         report->status(400);
         report->add_error('Order this addon from the primary service card');
         return undef;
     }
+
     $self->set_user_fail_attempt( 'create_for_api_safe', 600 ); # 5 orders/10 mins
 
     my $us = $self->create_for_api(
@@ -1177,7 +1194,6 @@ sub create_for_api_safe {
         check_allow_to_order => 1,
     );
 
-    return undef unless $us && $us->{user_service_id};
     $self = $self->id( $us->{user_service_id} );
 
     return $self ? {

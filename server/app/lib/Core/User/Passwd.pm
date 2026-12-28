@@ -6,11 +6,11 @@ use Core::Base;
 use Digest::SHA qw(sha1_hex sha256_hex hmac_sha512);
 use Math::Random::Secure qw(rand);
 use Core::Const;
-use URI;
 use Core::Utils qw(
     random_bytes
     is_email
     passgen
+    to_query_string
 );
 
 our $RESET_CONTEXT;
@@ -39,7 +39,7 @@ sub passwd {
     if ( !$login_name && $args{admin} ) {
         $login_name = $user->get_login;
     } elsif ( !$login_name && $self->{login}
-        && grep { $_ eq $self->{login}->get_type } qw(login email phone telegram) ) {
+        && ($self->{login}->get_type eq 'login' || $self->{login}->get_type eq 'email') ) {
         $login_name = $self->{login}->get_login;
     }
     unless ( $login_name ) {
@@ -47,7 +47,7 @@ sub passwd {
         return undef;
     }
 
-    my $login = $user->logins->id( $login_name, ['login','email','phone','telegram'], user_id => $user->user_id );
+    my $login = $user->logins->id( $login_name, ['login','email'], user_id => $user->user_id );
     unless ( $login ) {
         $report->add_error('Account not found');
         return undef;
@@ -74,15 +74,12 @@ sub passwd {
         return undef;
     }
 
-    # Persist the account password after updating account-specific login hashes.
-    # Do not reload and re-verify here: the in-memory user object can still carry
-    # the old login projection, which made a successful change look like a failure.
     unless ( defined get_service('sessions')->delete_user_sessions( user_id => $user->user_id ) ) {
         $user->rollback;
         $report->add_error('Unable to terminate user sessions');
         return undef;
     }
-    return { %{ scalar $user->get }, password_changed => 1 };
+    return scalar $user->get;
 }
 
 sub _set_login_password {
@@ -95,7 +92,7 @@ sub _set_login_password {
             admin => 1,
             where => {
                 user_id => $self->user_id,
-                type => { '-in' => ['login', 'email', 'phone', 'telegram'] },
+                type => { '-in' => ['login', 'email', 'phone'] },
             },
         );
         unless ( defined $accounts ) {
@@ -173,6 +170,27 @@ sub send_mail_message {
     );
 }
 
+sub _limit_security_email_send {
+    my ( $self, $recipient ) = @_;
+    my $key = 'SHM:EmailSendCooldown:' . sha256_hex( lc $recipient );
+    my $cache = $self->cache;
+    my $result = $cache && $cache->redis->eval(
+        "return redis.call('SET', KEYS[1], '1', 'NX', 'EX', ARGV[1]) and 1 or 0",
+        1, $key, 180,
+    );
+    unless ( defined $result ) {
+        report->status( 503 );
+        report->add_error('Email send rate limit unavailable');
+        return undef;
+    }
+    unless ( $result ) {
+        report->status( 429 );
+        report->add_error('Please wait 3 minutes before requesting another email');
+        return undef;
+    }
+    return 1;
+}
+
 sub passwd_reset_request {
     my $self = shift;
     my %args = (
@@ -212,21 +230,6 @@ sub passwd_reset_request {
         }
     }
 
-    # Resolve Telegram IDs to an already verified email on the same account.
-    # Keep the reset token on the email login used by the existing verifier.
-    if ( !$user_id && ($args{login} // '') =~ /\A\s*(?:tg:)?([1-9][0-9]*)\s*\z/i ) {
-        my $telegram = $self->logins->id( $1, 'telegram' );
-        if ( $telegram ) {
-            my $owner = $self->id( $telegram->get_user_id );
-            my ($verified) = grep { $_->{email_verified} } $owner->get_emails;
-            return { msg => 'Verified email required' } unless $verified;
-
-            $user_id = $telegram->get_user_id;
-            $email = $login_str = $verified->{email};
-            $email_confirmed = 1;
-        }
-    }
-
     return { msg => 'User not found' } unless $user_id;
 
     $self = $self->id( $user_id );
@@ -234,13 +237,9 @@ sub passwd_reset_request {
         return { msg => 'User is blocked' };
     }
 
-    my @verified_emails = grep { $_->{email_verified} } $self->get_emails;
-    my ($destination) = grep { $email_confirmed && lc($_->{email}) eq lc($email) } @verified_emails;
-    $destination ||= $verified_emails[0];
-    return { msg => 'Verified email required' } unless $destination;
-    my $send_to = $destination->{email};
-
     unless ( cfg('cli')->{use_for_reset_password} ) {
+        my $recipient = $self->email || 'user-id:' . $self->user_id;
+        return undef unless $self->_limit_security_email_send( $recipient );
         $self->make_event( 'user_password_reset', settings => {
             reset_login => $existing_user ? $login_str : $self->get_login,
         } );
@@ -254,30 +253,40 @@ sub passwd_reset_request {
     # login/email, already resolved into $login_str above.
     return { msg => 'Login not found' } unless $login_str;
 
-    my $login_obj = $self->logins->id( $login_str, ['login','email'], user_id => $user_id );
+    my $login_obj = $self->logins->id( $login_str, ['login','email'] );
     return { msg => 'Account not found' } unless $login_obj;
+
+    # Only use a supplied email if it belongs to the resolved account.
+    my $send_to = ( $email_confirmed ? $email : undef ) || $self->get_email->{email};
+    return { msg => 'Email not found' } unless $send_to;
+    return undef unless $self->_limit_security_email_send( $send_to );
 
     my $token   = passgen( 35 );
     my $expires = time() + 3600;
 
-    $login_obj->set_settings({
+    my $saved = $login_obj->set_settings({
         reset_password => {
             token => $token,
             expires => $expires,
         },
     });
+    unless ( defined $saved ) {
+        report->add_error('Unable to save password reset link');
+        return undef;
+    }
 
     my $project_name = cfg('company')->{name} || 'SHM';
     my $url = cfg('cli')->{url};
-    my $link;
-    if ( $url ) {
-        $link = URI->new($url);
-        $link->query_form( $link->query_form, login => $login_str, token => $token );
-    }
+    # login is user input: an e-mail may contain `+` (decoded as a space) or
+    # `&`/`#` (break the query). Escape it the same way as the e-mail
+    # verification link does, and keep a query string cli.url may already have.
+    my $link = $url
+        ? $url . ( $url =~ /\?/ ? '&' : '?' ) . to_query_string({ login => $login_str, token => $token })
+        : undef;
     my %mail_vars = (
         token => $token,
         login => $login_str,
-        link => $link ? $link->as_string : '',
+        link => $link || '',
         url => $url || '',
         email => $send_to,
         project_name => $project_name,
@@ -293,13 +302,17 @@ sub passwd_reset_request {
         vars => \%mail_vars,
     );
 
-    my $queued = $self->send_mail_message(
+    my $sent = $self->send_mail_message(
         to => $send_to,
         subject => $subject,
         message => $message,
     );
+    unless ( $sent ) {
+        $self->rollback;
+        report->add_error('Unable to send password reset link');
+        return undef;
+    }
 
-    return { msg => 'Unable to queue reset email' } unless $queued;
     return { msg => 'Successful' };
 }
 
@@ -319,19 +332,13 @@ sub passwd_reset_code_request {
         return undef;
     }
     return undef unless $self->_passwd_reset_code_rate_limit('passwd_reset_code_request', 3600);
+    return undef unless $self->_limit_security_email_send( $email );
 
     my ($login, $user) = $self->_passwd_reset_code_account($email);
     return undef unless report->is_success;
     # Do not disclose whether an address has a recoverable account.
     my $accepted = { msg => 'Password reset code requested' };
     return $accepted unless $login;
-
-    my $previous = $login->settings->{reset_password_code} || {};
-    if ( ($previous->{sent_at} // 0) > time() - 60 ) {
-        report->status( 429 );
-        report->add_error('Please wait before requesting another code');
-        return undef;
-    }
 
     my $project_name = cfg('company')->{name} || 'SHM';
     my $code = sprintf('%06d', int(rand(1000000)));

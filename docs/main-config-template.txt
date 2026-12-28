@@ -1,3 +1,4 @@
+{{# В monitor_nodes[].description указывайте страну. Кабинет подберёт изображение флага по названию, коду страны или эмодзи. #}}
 {{ IF !config.main }}
 {{ r = user.srv('config').add(
     key = 'main'
@@ -160,17 +161,17 @@
         {
             uuid = '903ed586-8232-49bd-9282-c5f06e260a3e'
             title = 'Москва · 1'
-            description = 'Россия 🇷🇺'
+            description = 'Россия'
         }
         {
             uuid = '2925b673-5301-4709-874f-bf45801d2ed5'
             title = 'Москва · 2'
-            description = 'Россия 🇷🇺'
+            description = 'Россия'
         }
         {
             uuid = '9debc8a1-e409-4c38-bbbf-5aeb1187fe20'
             title = 'Франкфурт'
-            description = 'Германия 🇩🇪'
+            description = 'Германия'
         }
     ]
 }

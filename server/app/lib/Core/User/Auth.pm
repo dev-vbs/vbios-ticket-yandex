@@ -9,6 +9,8 @@ use Core::Utils qw(
     now
     get_cookies
     get_user_ip
+    print_header
+    session_id_cookie_clear
     random_string
     sha256_hex
     to_query_string
@@ -24,6 +26,33 @@ sub authenticated {
     } else {
         return $self;
     }
+}
+
+# Logout: terminate the session the request came with and expire the
+# `session_id` cookie. OAuth2/Telegram logins hand the session to the client
+# only as an HttpOnly cookie, which client JS cannot remove - without this
+# a "logged out" browser stayed authorized until the cookie expired.
+# Only sessions of the current user are deleted: a stale cookie of another
+# user next to a `session-id` header is left alone (it is just expired here).
+sub logout_api {
+    my $self = shift;
+
+    my $sessions = get_service('sessions');
+    my $deleted = 0;
+    my %seen;
+    for my $session_id ( $ENV{HTTP_SESSION_ID}, get_cookies('session_id') ) {
+        next if !$session_id || $seen{ $session_id }++;
+        my $session = $sessions->validate( session_id => $session_id ) or next;
+        next unless $session->user_id == $self->id;
+        $session->delete;
+        $deleted++;
+    }
+
+    print_header( cookie => session_id_cookie_clear() );
+    return {
+        msg => 'Successful',
+        sessions_deleted => $deleted,
+    };
 }
 
 sub auth_api_safe {
@@ -106,8 +135,6 @@ sub auth_api_safe {
     my $session_id = $user->gen_session( login => $user->{login} )->{id};
 
     $user->set( last_login => now );
-    Core::Utils::print_header(cookie => Core::Utils::session_id_cookie($session_id))
-        unless $ENV{SHM_TEST};
 
     return {
         id => $session_id,
@@ -124,38 +151,11 @@ sub auth {
         get_smart_args( @_ ),
     );
 
-    $args{login} = lc( $args{login} // '' );
-    $args{login} =~ s/^\s+|\s+$//g;
+    $args{login} = lc( $args{login} );
     return undef unless $args{login} && $args{password};
 
-    # An explicit Telegram login avoids collisions with numeric phone aliases.
-    if ( !$args{login_type} && $args{login} =~ /\Atg:([1-9][0-9]*)\z/ ) {
-        $args{login} = $1;
-        $args{login_type} = 'telegram';
-    }
-
     my $login = $self->logins->id( $args{login}, $args{login_type} );
-    my ($user, $login_password, $password);
-    my $numeric_login = !$args{login_type} && $args{login} =~ /\A[1-9][0-9]*\z/;
-
-    # An unqualified numeric login can also be a Telegram ID. Try the
-    # existing account first to preserve ordinary login and phone precedence.
-    for my $candidate_type ( 'primary', $numeric_login ? ('telegram') : () ) {
-        my $candidate = $candidate_type eq 'primary'
-            ? $login : $self->logins->id( $args{login}, 'telegram' );
-        next unless $candidate;
-
-        my $owner = $self->id( $candidate->user_id );
-        my $account_password = $candidate->get_password;
-        my $stored = $account_password || $owner->get_password;
-        next unless $stored && $owner->verify_password( $args{password}, $stored, $candidate->get_login );
-
-        ($login, $user, $login_password, $password) = ($candidate, $owner, $account_password, $stored);
-        last;
-    }
-
-    unless ( $user ) {
-        $self->report->add_error('Incorrect login or password') if $login;
+    unless ( $login ) {
         return undef;
     }
 
@@ -169,12 +169,20 @@ sub auth {
         return undef;
     }
 
-    if ( $user->is_blocked ) {
+    my $self = $self->id( $login->user_id );
+    if ( $self->is_blocked ) {
         $self->report->add_error('Account blocked');
         return undef;
     }
 
-    $self = $user;
+    my $login_password = $login->get_password;
+    my $password = $login_password || $self->get_password;
+    return undef unless $password;
+
+    unless ( $self->verify_password( $args{password}, $password, $login->get_login ) ) {
+        $self->report->add_error('Incorrect login or password: ' . $login->get_login );
+        return undef;
+    }
 
     # Auto-upgrade to current scheme ($N$) on successful login
     if ( $password !~ /^\$\d+\$/ ) {
@@ -258,6 +266,9 @@ sub email_verify_code_send {
     my $self = shift;
     my $login = shift;
 
+    my $email = $login->get_login;
+    return undef unless $self->_limit_security_email_send( $email );
+
     my $code = sprintf("%06d", int(rand(1000000)));
     my $expires = time() + 600;
 
@@ -273,8 +284,6 @@ sub email_verify_code_send {
         report->add_error('Unable to save email verification code');
         return undef;
     }
-
-    my $email = $login->get_login;
 
     my $project_name = cfg('company')->{name} || 'SHM';
     my %mail_vars = (
@@ -373,8 +382,9 @@ sub email_verify_link_send {
     my $uri = email_verify_link_url() or return undef;
     my $template = cfg('mail')->{email_verify_link}->{message};
 
-    my $token = random_string(48);
     my $email = $login->get_login;
+    return undef unless $self->_limit_security_email_send( $email );
+    my $token = random_string(48);
     $uri->fragment( to_query_string({ verify_email => $email, token => $token }) );
     my $saved = $login->set_settings({
         email_verify_link => {
@@ -491,9 +501,6 @@ sub reg_api_safe {
         $args{login} ? ( login => $args{login} ) : (),
         $args{login_type} ? ( login_type => $args{login_type} ) : (),
         $args{password} ? ( password => $args{password} ) : (),
-        balance => 0,
-        credit  => 0,
-        bonus   => 0,
         $args{partner_id} ? ( partner_id => $args{partner_id} ) : (),
     );
     return $user unless $user && $email_required;

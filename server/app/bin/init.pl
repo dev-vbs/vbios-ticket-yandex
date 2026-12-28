@@ -23,9 +23,6 @@ if ( -f "$ENV{SHM_ROOT_DIR}/version.json" ) {
     $version_prefix = "-" . $version_data->{commitSha};
     $version =~s/-.+$//;
     say "SHM version: $version$version_prefix";
-    $version = $version_data->{schemaVersion}
-        if !$ENV{SHM_VERSION_OVERRIDE} && $version_data->{schemaVersion}
-            && version->parse($version) < version->parse($version_data->{schemaVersion});
 }
 
 my $logger = get_service('logger');
@@ -108,15 +105,6 @@ if ( $ENV{DEV} || $tables_count == 0 ) {
     $config->set_value( { version => $version . $version_prefix } );
 }
 
-# Check existing queue tables even when the release version has not changed.
-repair_queue_auto_increment($dbh, $_) for qw(spool spool_history);
-# Some older SHM databases lost AUTO_INCREMENT on users.user_id. Restore it
-# during startup so public registration can insert users without an explicit ID.
-repair_queue_auto_increment($dbh, 'users', 'user_id');
-# The same migration damage can affect user_services.user_service_id and
-# prevents administrators from assigning a service to an existing user.
-repair_queue_auto_increment($dbh, 'user_services', 'user_service_id');
-
 # Load cloud and download paysystems and templates
 get_service('Cloud::Jobs')->startup();
 
@@ -124,37 +112,6 @@ $dbh->commit();
 $dbh->disconnect();
 
 exit 0;
-
-sub repair_queue_auto_increment {
-    my ($dbh, $table, $column) = @_;
-    $column ||= 'id';
-    my ($type, $extra, $key) = $dbh->selectrow_array(q{
-        SELECT COLUMN_TYPE, EXTRA, COLUMN_KEY
-        FROM information_schema.COLUMNS
-        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?
-    }, undef, $table, $column);
-        die "Cannot inspect $table.$column: " . ($dbh->errstr // 'column missing') . "\n"
-        unless defined $type;
-    return if ($extra // '') =~ /\bauto_increment\b/i;
-
-        die "Unexpected definition for $table.$column; inspect SHOW CREATE TABLE $table\n"
-        unless (($key // '') eq 'PRI'
-            || ($table eq 'users' && $column eq 'user_id')
-            || ($table eq 'user_services' && $column eq 'user_service_id'))
-            && $type =~ /\A(?:tinyint|smallint|mediumint|int|bigint)(?:\([0-9]+\))?(?: unsigned)?\z/i;
-
-    my $quoted_table = $dbh->quote_identifier($table);
-    my $quoted_column = $dbh->quote_identifier($column);
-    if (($key // '') ne 'PRI'
-        && (($table eq 'users' && $column eq 'user_id')
-            || ($table eq 'user_services' && $column eq 'user_service_id'))) {
-        $dbh->do("ALTER TABLE $quoted_table ADD PRIMARY KEY ($quoted_column)")
-            or die "Cannot restore PRIMARY KEY on $table.$column: " . $dbh->errstr . "\n";
-    }
-    $dbh->do("ALTER TABLE $quoted_table MODIFY COLUMN $quoted_column $type NOT NULL AUTO_INCREMENT")
-        or die "Cannot restore AUTO_INCREMENT on $table.$column: " . $dbh->errstr . "\n";
-    say "Restored AUTO_INCREMENT on $table.$column";
-}
 
 sub import_sql_file {
     my $dbh = shift;

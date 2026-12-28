@@ -1,6 +1,6 @@
 #!/bin/bash
 
-REPO="dev-vbs"
+REPO="danuk"
 
 function build_and_push {
     TAGS=()
@@ -19,7 +19,6 @@ function build_and_push {
 
 # Set tag from git
 GIT_TAG=$(git describe --abbrev=0 --tags)
-SHM_SCHEMA_VERSION="${SHM_SCHEMA_VERSION:-3.12.0}"
 LABELS=("$GIT_TAG")
 
 # Add minor tag
@@ -40,9 +39,8 @@ COMMIT_SHA=$(git rev-parse HEAD)
 cat > app/version.json << EOF
 {
     "version": "${GIT_TAG}-${REV}",
-    "schemaVersion": "${SHM_SCHEMA_VERSION}",
     "commitSha": "${COMMIT_SHA}",
-    "releaseUrl": "https://github.com/dev-vbs/vbios-ticket-yandex/releases/tag/${GIT_TAG}"
+    "releaseUrl": "https://github.com/danuk/shm/releases/tag/${GIT_TAG}"
 }
 EOF
 echo "Created app/version.json:"

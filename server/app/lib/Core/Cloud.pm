@@ -73,15 +73,10 @@ sub cloud_request {
     $args{url} = CLOUD_URL . $args{url};
 
     my $response = $self->http( %args );
-    unless ( $response ) {
-        report->status( 502 );
-        report->add_error('Cloud service unavailable');
-        return undef;
-    }
     my $status_code = $response->code;
 
     unless ( $response->is_success ) {
-        my $err = $self->response_error($response);
+        my $err = $response->json_content ? $response->json_content->{error} : $response->decoded_content;
         if ( $status_code == 401 ) { # && $err eq 'Account restricted' ) {
             $err = 'IP prohibited'; # Message for Web
         }
@@ -91,16 +86,6 @@ sub cloud_request {
     }
 
     return $response;
-}
-
-sub response_error {
-    my ( $self, $response ) = @_;
-    return 'Cloud service unavailable' unless $response;
-    my $answer = eval { $response->json_content };
-    my $error = ref $answer eq 'HASH' ? $answer->{error} : undef;
-    return substr($error, 0, 500) if defined $error && !ref $error && length $error;
-    # Gateways commonly return HTML pages instead of the cloud JSON contract.
-    return 'Cloud request failed (HTTP ' . $response->code . ')';
 }
 
 sub _template_request {

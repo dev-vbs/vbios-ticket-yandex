@@ -8,10 +8,7 @@ sub keycloak_config {
 
     my $cfg = cfg('oauth2') || {};
     my $kc  = $cfg->{keycloak} || {};
-    return undef unless ref($kc) eq 'HASH' && $kc->{enabled}
-        && $kc->{client_id} && $kc->{client_secret};
     my $issuer = $kc->{issuer} or return undef;
-    return undef unless $issuer =~ m{\Ahttps://[a-zA-Z0-9.-]+(?::[0-9]+)?/(?:[A-Za-z0-9_-]+/)*realms/[A-Za-z0-9_.-]+/*\z};
     $issuer =~ s{/+$}{};
 
     return {
@@ -24,7 +21,7 @@ sub keycloak_config {
         base_scope         => 'openid',
         field_scopes       => { email => 'email', profile => 'profile' },
         auto_link          => ( ( $kc->{auto_link}   // 1 ) ? 1 : 0 ),
-        no_register        => 1,
+        no_register        => ( ( $kc->{no_register} // 1 ) ? 1 : 0 ),
     };
 }
 

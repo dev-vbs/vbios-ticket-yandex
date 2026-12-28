@@ -73,11 +73,11 @@ sub db_connect {
         @_,
     );
 
-    logger->debug("MySQL connect: " . join(':', @args{ qw/db_host db_name db_user/ } ) );
+    logger()->debug("MySQL connect: " . join(':', @args{ qw/db_host db_name db_user/ } ) );
 
     my $dbh = DBI->connect( "DBI:mysql:database=$args{db_name};host=$args{db_host}", $args{db_user}, $args{db_pass}, $args{attr} );
     unless ( $dbh ) {
-        logger->warning("Can't connect to database");
+        logger()->warning("Can't connect to database");
         return undef;
     }
 
@@ -161,7 +161,7 @@ sub do {
     $self->log( $query, \@args );
 
     my $res = $self->dbh->do( $query, undef, @args ) or do {
-        logger->error( sprintf "SQL QUERY: %s [%s], ERROR: %s",
+        logger()->error( sprintf "SQL QUERY: %s [%s], ERROR: %s",
             $query,
             join(',', @args ),
             $self->dbh->errstr,
@@ -185,7 +185,7 @@ sub commit {
     my $callbacks = delete get_service('config')->local->{_post_commit_callbacks};
     for my $cb ( @{ $callbacks || [] } ) {
         eval { $cb->() };
-        logger->warning("Post-commit callback failed: $@") if $@;
+        logger()->warning("Post-commit callback failed: $@") if $@;
     }
     return $result;
 }
@@ -200,7 +200,7 @@ sub log {
     my $query = shift;
     my $binds = shift;
 
-    logger->debug(
+    logger()->debug(
         'SQL Query: "',
         "\033[0;93m".$query."\033[0m",
         '" Binds: [' . join(',', @{ $binds || [] } ) ."]"
@@ -646,21 +646,23 @@ sub _set {
     my ( $where, @bind ) = $sql->where( delete $args{where} );
 
     my @keys = sort keys %args;
-    die 'No fields to update' unless @keys;
-    die 'UPDATE requires a WHERE condition' unless length $where;
     my @values = @args{@keys};
     my $data = join(',', map( "`$_`=?", @keys ) );
 
     return $self->do("UPDATE $table SET $data $where", @values, @bind );
 }
 
+# Deletes rows matching `where`. Clearing the whole table has to be asked for
+# explicitly with `all => 1`: a mistyped call such as `_delete( id => $id )`
+# used to run `DELETE FROM table` without any condition.
 sub _delete {
     my $self = shift;
     my %args = (
         check_args => 0,
+        all => 0,
         @_,
     );
-    my $check_args = $args{check_args};
+    my $all = delete $args{all};
 
     $args{table} ||= $self->table;
     my $table = delete $args{table};
@@ -670,7 +672,11 @@ sub _delete {
     my $sql = SQL::Abstract->new;
     quote_where_keys( $args{where} );
     my ( $where, @bind ) = $sql->where( $args{where} );
-    die 'DELETE requires a WHERE condition' if $check_args && !length $where;
+
+    unless ( $all || $where =~ /\S/ ) {
+        logger->error("Refused to delete all rows from `$table`: `where` is empty");
+        return undef;
+    }
 
     return $self->do("DELETE FROM $table $where", @bind );
 

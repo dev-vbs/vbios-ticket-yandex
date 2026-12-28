@@ -237,8 +237,12 @@ sub list_for_api {
     );
 
     if ( $args{service_id} && !$args{admin} ) {
-        my $service = $self->id( $args{service_id } ) || return undef;
-        return undef unless $args{admin} || $service->price_list_check_allow_to_order;
+        my $service = $self->id( $args{service_id } );
+        unless ( $service && $service->price_list_check_allow_to_order ) {
+            # An empty list (not a list with undef) and its row count
+            $self->{_found_rows_cache} = 0;
+            return;
+        }
     }
 
     unless ( $args{filter} && $args{filter}->{deleted} ) {
@@ -258,6 +262,13 @@ sub list_for_api {
 
     my @arr = $self->SUPER::list_for_api( %args );
     return @arr;
+}
+
+sub found_rows {
+    my $self = shift;
+    return exists $self->{_found_rows_cache}
+        ? delete( $self->{_found_rows_cache} )
+        : $self->SUPER::found_rows();
 }
 
 sub price_list_items {
@@ -401,15 +412,19 @@ sub was_previously_used {
 
 sub api_price_list {
     my $self = shift;
-    my $cfg=get_service('config')->data_by_name('remna') || {};
-    my %addons=map { ref($_) eq 'HASH' && $_->{service_id} ? ($_->{service_id}=>1) : () } @{ref($cfg->{addons}) eq 'ARRAY' ? $cfg->{addons} : []};
-    return grep { !$addons{$_->{service_id}} } $self->price_list( @_ );
+    my $cfg = get_service('config')->data_by_name('remna') || {};
+    my %addons = map {
+        ref($_) eq 'HASH' && $_->{service_id} ? ($_->{service_id} => 1) : ()
+    } @{ ref($cfg->{addons}) eq 'ARRAY' ? $cfg->{addons} : [] };
+    return grep { !$addons{$_->{service_id}} } $self->price_list(@_);
 }
 
 sub is_remna_addon {
-    my $self=shift;
-    my $cfg=get_service('config')->data_by_name('remna') || {};
-    return scalar grep { ref($_) eq 'HASH' && ($_->{service_id} || 0)==$self->id } @{ref($cfg->{addons}) eq 'ARRAY' ? $cfg->{addons} : []};
+    my $self = shift;
+    my $cfg = get_service('config')->data_by_name('remna') || {};
+    return scalar grep {
+        ref($_) eq 'HASH' && ($_->{service_id} || 0) == $self->id
+    } @{ ref($cfg->{addons}) eq 'ARRAY' ? $cfg->{addons} : [] };
 }
 
 # legacy: for backward compatible

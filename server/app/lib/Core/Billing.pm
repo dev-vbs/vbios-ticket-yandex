@@ -68,7 +68,7 @@ sub create_service_recursive {
 
     $args{next} = $service->get_next;
 
-    my $us = get_service('us')->add( %args ) or return undef;
+    my $us = get_service('us')->add( %args );
 
     if ( $service->get_pay_always || !$args{parent} ) {
         my %srv = $service->get;
@@ -80,12 +80,12 @@ sub create_service_recursive {
             logger->error( "Failed to add withdraw for user service: " . $us->id );
             return undef;
         }
-        return undef unless defined $us->set( withdraw_id => $wd_id );
+        $us->set( withdraw_id => $wd_id );
     }
 
     my $ss = $service->subservices;
     for ( @{ $ss } ) {
-        create_service_recursive( %{ $_ }, parent => $us->id ) or return undef;
+        create_service_recursive( %{ $_ }, parent => $us->id );
     }
 
     return $us;
@@ -292,6 +292,12 @@ sub is_pay {
 
     my $wd = $self->withdraw;
     # Already withdraw
+    return 1 if $wd->get_withdraw_date;
+
+    # Блокируем пользователя до конца транзакции и перечитываем баланс и списание:
+    # иначе параллельные запросы проверяют один и тот же баланс и списывают его дважды
+    $self->user->reload( extra => 'FOR UPDATE' );
+    $wd->reload;
     return 1 if $wd->get_withdraw_date;
 
     my $pay = calc_payment( $self, $wd->get_total ) or return 0;
