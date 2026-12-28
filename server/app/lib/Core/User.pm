@@ -27,6 +27,26 @@ use MIME::Base32;
 
 sub table { return 'users' };
 
+# Cookie-based OAuth sessions must be revoked on the server: HttpOnly cookies
+# cannot be removed by the cabinet's JavaScript.
+sub logout_api {
+    my $self = shift;
+    my %headers = Core::Utils::parse_headers();
+    my $session = SHM::validate_session(
+        session_id => $headers{HTTP_SESSION_ID} || get_cookies('session_id'),
+    );
+    $session->delete if $session;
+    require CGI::Cookie;
+    my $cookie = CGI::Cookie->new(
+        -name => 'session_id', -value => '', -path => '/',
+        -httponly => 1, -samesite => 'Lax', -expires => '-1d',
+    );
+    return { msg => 'Logged out', session_cookie => $cookie->as_string } if $ENV{SHM_TEST};
+    Core::Utils::print_header(cookie => $cookie);
+    Core::Utils::print_json({ msg => 'Logged out' });
+    exit 0;
+}
+
 sub structure {
     return {
         user_id => {
@@ -472,7 +492,11 @@ sub set_bonus {
 
     my $bonus_id = $self->bonus->add( %args );
 
-    $self->set_balance( bonus => $args{bonus} );
+    unless ( $bonus_id && $self->set_balance( bonus => $args{bonus} ) ) {
+        $self->rollback;
+        $self->report->add_error('Unable to record bonus');
+        return undef;
+    }
     $self->make_event( 'bonus', settings => { bonus_id => $bonus_id } ) if $args{bonus} > 0;
 
     return $bonus_id;
@@ -536,7 +560,11 @@ sub payment {
         return undef;
     }
 
-    $self->set_balance( balance => $args{money} );
+    unless ( defined $self->set_balance( balance => $args{money} ) ) {
+        $self->rollback;
+        $self->report->add_error('Unable to update balance');
+        return undef;
+    }
     $self->add_bonuses_for_partners( $args{money} ) if $args{money} && $args{money} > 0;
 
     $self->make_event( 'payment', settings => { pay_id => $pay_id } );
@@ -775,6 +803,24 @@ sub list_for_api {
         $_->{phone} = $self->id( $_->{user_id} )->get_phone if $_->{user_id};
     }
 
+    if ($args{cabinet_access} && !$args{admin}) {
+        my %pages = (
+            '/services' => '/user/service',
+            '/balance' => '/user/pay/paysystems',
+            '/operations' => '/user/pay',
+            '/notifications' => '/user/notifications',
+            '/tickets' => '/user/ticket',
+            '/profile' => '/user/profile',
+        );
+        my %access = map {
+            my $method = $_ eq '/profile' ? 'POST' : 'GET';
+            $_ => ($self->can_access(uri => $pages{$_}, method => $method) ? 1 : 0)
+        } keys %pages;
+        for (@list) {
+            $_->{cabinet_access} = \%access;
+        }
+    }
+
     return @list;
 }
 
@@ -915,7 +961,6 @@ sub api_avatar_upload {
 }
 sub api_avatar { my $self=shift; require Core::TicketStorage; require MIME::Base64; my $row=$self->dbh->selectrow_hashref('SELECT bucket,object_key,mime_type,size,updated_at FROM user_avatars WHERE user_id=?',undef,$self->user_id); return {data=>undef} unless $row; my $storage=Core::TicketStorage->new($self->_avatar_storage_config); my $url=$storage->download_url($row->{bucket},$row->{object_key}); my $bytes=eval { $storage->request('GET',$row->{bucket},$row->{object_key}) }; my $encoded=defined($bytes) ? MIME::Base64::encode_base64($bytes,'') : undef; return {data=>{url=>$url,mime_type=>$row->{mime_type},size=>0+$row->{size},updated_at=>$row->{updated_at},data=>$encoded}}; }
 sub api_avatar_delete { my $self=shift; $self->dbh->do('DELETE FROM user_avatars WHERE user_id=?',undef,$self->user_id); return {ok=>1}; }
-
 
 sub found_rows {
     my $self = shift;
@@ -1184,7 +1229,6 @@ sub phone_verification_cancel {
     $cache->delete('vbios:phone:pending:' . $self->id . ':attempts');
     return 1;
 }
-
 
 sub referrals {
     my $self = shift;

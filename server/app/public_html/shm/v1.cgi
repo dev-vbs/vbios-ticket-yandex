@@ -98,6 +98,41 @@ state $routes //= {
         },
     },
 },
+'/system/admin/auth' => {
+    swagger => { tags => 'Авторизация' },
+    GET => {
+        params => {},
+        args => { admin => 1 },
+        skip_check_auth => 1,
+        controller => 'Config',
+        method => 'api_data_by_auth',
+        swagger => { summary => 'Способы входа для админки' },
+    },
+},
+'/apps' => {
+    GET => {
+        params => {}, controller => 'Config', method => 'api_data_by_apps',
+        swagger => { summary => 'Приложения и инструкции для подключения' },
+    },
+},
+'/system/main' => {
+    GET => {
+        params => {}, skip_check_auth => 1, controller => 'Config', method => 'api_data_by_main',
+        swagger => { summary => 'Публичное содержимое стартовой страницы' },
+    },
+},
+'/system/documents' => {
+    GET => {
+        params => {}, skip_check_auth => 1, controller => 'Config', method => 'api_data_by_documents',
+        swagger => { summary => 'Публичные документы сервиса' },
+    },
+},
+'/system/monitor' => {
+    GET => {
+        params => {}, skip_check_auth => 1, controller => 'Remnawave', method => 'api_monitor',
+        swagger => { summary => 'Публичные статусы выбранных серверов' },
+    },
+},
 '/user/captcha' => {
     swagger => { tags => 'Капча' },
     GET => {
@@ -113,6 +148,7 @@ state $routes //= {
     GET => {
         controller => 'User',
         method => 'list_for_api', # hide COMMON_LIST_PARAMS
+        args => { cabinet_access => 1 },
         swagger => { summary => 'Получение пользователя' },
         params => {},
     },
@@ -137,6 +173,62 @@ state $routes //= {
         },
     },
 },
+'/user/profile' => {
+    POST => {
+        controller => 'User',
+        method => 'api_profile_update',
+        params => {
+            full_name => { type => 'string', required => 0, min_length => 1, max_length => 64 },
+            phone => { type => 'string', required => 0, max_length => 32 },
+        },
+        swagger => { summary => 'Изменение личных данных пользователя' },
+    },
+},
+'/user/notifications' => {
+    GET => {
+        controller => 'User',
+        method => 'api_notifications',
+        params => {},
+        swagger => { summary => 'Получение уведомлений и настройки рассылок' },
+    },
+    POST => {
+        controller => 'User',
+        method => 'api_notifications_settings',
+        params => {
+            enabled => { type => 'boolean', required => 1 },
+        },
+        swagger => { summary => 'Включение или отключение рассылок в личном кабинете' },
+    },
+},
+'/user/notifications/settings' => {
+    POST => {
+        controller => 'User',
+        method => 'api_notifications_settings',
+        params => {
+            enabled => { type => 'boolean', required => 1 },
+        },
+        swagger => { summary => 'Включение или отключение рассылок в личном кабинете' },
+    },
+},
+'/user/news/media' => {
+    GET => { controller => 'User', method => 'api_news_media', params => { id => { type => 'string', required => 1, max_length => 100 } } },
+},
+'/user/news/reaction' => {
+    POST => {
+        controller => 'User',
+        method => 'api_news_reaction',
+        use_authenticated_user => 1,
+        params => {
+            id => { type => 'string', required => 1, max_length => 64 },
+            reaction => { type => 'string', required => 1, enum => ['like', 'dislike'] },
+        },
+    },
+},
+'/user/avatar' => {
+    PUT => { controller => 'User', method => 'api_avatar_upload', params => { data => { type => 'string', required => 1, max_length => 6990508 }, mime_type => { type => 'string', max_length => 100 }, name => { type => 'string', max_length => 255 } }, swagger => { summary => 'Загрузка фотографии профиля' } },
+    GET => { controller => 'User', method => 'api_avatar', params => {}, swagger => { summary => 'Получение фотографии профиля' } },
+    DELETE => { controller => 'User', method => 'api_avatar_delete', params => {}, swagger => { summary => 'Удаление фотографии профиля' } },
+},
 '/user/referrals' => {
     swagger => { tags => 'Пользователи' },
     GET => {
@@ -151,15 +243,9 @@ state $routes //= {
     DELETE => {
         controller => 'User',
         method => 'logout_api',
+        skip_check_auth => 1,
         params => {},
-        args => {
-            format => 'json',
-        },
-        swagger => {
-            summary => 'Выход: завершение текущей сессии',
-            description => 'Удаляет сессию, с которой пришёл запрос (заголовок `session-id` или cookie `session_id`), '
-                . 'и снимает HttpOnly cookie `session_id`, которую ставят вход через OAuth2 и Telegram.',
-        },
+        swagger => { summary => 'Выход из текущей сессии, включая OAuth2/Telegram OIDC' },
     },
     POST => {
         controller => 'User',
@@ -535,6 +621,32 @@ state $routes //= {
         swagger => { summary => 'Смена тарифа' },
     },
 },
+'/user/service/hwid' => {
+    GET => { controller => 'Remnawave', method => 'api_hwid_list', params => { user_service_id => { type => 'integer', required => 1, min => 1 } } },
+    DELETE => { controller => 'Remnawave', method => 'api_hwid_delete', params => { user_service_id => { type => 'integer', required => 1, min => 1 }, hwid => { type => 'string', required => 1, max_length => 255 } } },
+},
+'/user/service/hwid/reset' => {
+    POST => { controller => 'Remnawave', method => 'api_hwid_reset', params => { user_service_id => { type => 'integer', required => 1, min => 1 } } },
+},
+'/user/service/connection-stats' => {
+    GET => { controller => 'Remnawave', method => 'api_connection_stats', params => { user_service_id => { type => 'integer', required => 1, min => 1 }, include_node => { type => 'integer', min => 0, max => 1 } } },
+},
+'/user/service/remnawave' => {
+    GET => { controller => 'Remnawave', method => 'api_cabinet', params => { user_service_id => { type => 'integer', required => 1, min => 1 }, section => { type => 'string', max_length => 20 } } },
+},
+'/user/service/remnawave/revoke' => {
+    POST => { controller => 'Remnawave', method => 'api_rotate_subscription', params => { user_service_id => { type => 'integer', required => 1, min => 1 } } },
+},
+'/user/service/remnawave/access' => {
+    GET => { controller => 'Remnawave', method => 'api_subscription_access', params => { user_service_id => { type => 'integer', required => 1, min => 1 } } },
+},
+'/user/service/remnawave/server' => {
+    PUT => { controller => 'Remnawave', method => 'api_select_server', params => { user_service_id => { type => 'integer', required => 1, min => 1 }, server => { type => 'string', required => 1, max_length => 64 } } },
+},
+'/user/service/remnawave/addons' => {
+    GET => { controller => 'Remnawave', method => 'api_addons', params => { user_service_id => { type => 'integer', required => 1, min => 1 } } },
+    PUT => { controller => 'Remnawave', method => 'api_purchase_addon', params => { user_service_id => { type => 'integer', required => 1, min => 1 }, addon => { type => 'string', required => 1, max_length => 64 }, quantity => { type => 'integer', min => 1, max => 1000 } } },
+},
 '/user/withdraw' => {
     swagger => { tags => 'Пользователи' },
     GET => {
@@ -826,23 +938,6 @@ state $routes //= {
             format => 'json',
         },
         swagger => { summary => 'Применение промокода' },
-    },
-},
-'/system/admin/auth' => {
-    swagger => {
-        tags => 'Авторизация',
-    },
-    GET => {
-        params => {},
-        args => {
-            admin => '1',
-        },
-        skip_check_auth => 1,
-        controller => 'Config',
-        method => 'api_data_by_auth',
-        swagger => {
-            summary => 'Способы входа для админки',
-        },
     },
 },
 '/admin/system/version' => {
@@ -1507,6 +1602,115 @@ state $routes //= {
         swagger => { summary => 'Изменение статуса задачи вручную' },
     },
 },
+'/admin/template-rename' => {
+    POST => {
+        controller => 'Template',
+        method => 'api_rename',
+        params => {
+            id => { type => 'string', required => 1, min_length => 1 },
+            new_id => { type => 'string', required => 1, min_length => 1 },
+        },
+        args => { format => 'json' },
+        swagger => { tags => 'Шаблоны', summary => 'Переименование шаблона' },
+    },
+},
+'/admin/template-favorites' => {
+    GET => {
+        controller => 'Template',
+        method => 'api_favorites',
+        params => {},
+        swagger => { tags => 'Шаблоны', summary => 'Получение избранных шаблонов пользователя' },
+    },
+    POST => {
+        controller => 'Template',
+        method => 'api_set_favorite',
+        params => {
+            id => { type => 'string', required => 1, min_length => 1 },
+            favorite => { type => 'boolean', required => 1 },
+        },
+        args => { format => 'json' },
+        swagger => { tags => 'Шаблоны', summary => 'Добавление или удаление шаблона из избранного' },
+    },
+},
+'/admin/template-execute' => {
+    POST => {
+        controller => 'Template',
+        method => 'parse_for_api',
+        params => {
+            id => { type => 'string', required => 1, min_length => 1 },
+            vars => { type => 'object', required => 1 },
+            dry_run => { type => 'boolean' },
+            user_id => { type => 'integer', min => 1 },
+        },
+        args => { format => 'json' },
+        swagger => { tags => 'Шаблоны', summary => 'Выполнение шаблона с параметрами' },
+    },
+},
+'/admin/cloud/template/public/list' => {
+    GET => {
+        controller => 'Cloud',
+        method => 'template_public_list',
+        params => {
+            path => { type => 'string', max_length => 1024 },
+            cursor => { type => 'string', max_length => 2048 },
+            folder_cursor => { type => 'string', max_length => 2048 },
+            limit => { type => 'integer', min => 1, max => 100 },
+        },
+        args => { format => 'json' },
+        swagger => { tags => 'Облачные шаблоны', summary => 'Список общедоступных шаблонов' },
+    },
+},
+'/admin/cloud/template/own-list' => {
+    GET => {
+        controller => 'Cloud',
+        method => 'template_own_list',
+        params => {},
+        args => { format => 'json' },
+        swagger => { tags => 'Облачные шаблоны', summary => 'Список собственных облачных шаблонов' },
+    },
+},
+'/admin/cloud/template/share/list' => {
+    GET => {
+        controller => 'Cloud',
+        method => 'template_share_list',
+        params => {},
+        args => { format => 'json' },
+    },
+},
+'/admin/cloud/template/share' => {
+    POST => { controller => 'Cloud', method => 'template_share', params => {
+        template_id => { type => 'string', required => 1, min_length => 36, max_length => 36 }, new_path => { type => 'string', min_length => 1 }, emails => { type => 'array', required => 1 }, recipients => { type => 'array' }, access_revision => { type => 'string', min_length => 64, max_length => 64 }, visibility => { type => 'string' }, meta => { type => 'object', required => 1 },
+    }, args => { format => 'json' } },
+},
+'/admin/cloud/template/identity' => {
+    GET => { controller => 'Cloud', method => 'template_identity', params => {}, args => { format => 'json' } },
+    POST => { controller => 'Cloud', method => 'template_identity', params => { login => { type => 'string', required => 1, min_length => 3, max_length => 32 } }, args => { format => 'json' } },
+},
+'/admin/cloud/template/public/vote' => {
+    POST => { controller => 'Cloud', method => 'template_public_vote', params => { template_id => { type => 'string', required => 1, min_length => 36, max_length => 36 }, owner_id => { type => 'integer', required => 1, min => 1 }, rating => { type => 'integer', required => 1, min => 1, max => 5 } }, args => { format => 'json' } },
+},
+'/admin/cloud/template/public/unpublish' => {
+    POST => { controller => 'Cloud', method => 'template_public_unpublish', params => { template_id => { type => 'string', required => 1, min_length => 36, max_length => 36 } }, args => { format => 'json' } },
+},
+'/admin/cloud/template/save' => {
+    PUT => { controller => 'Cloud', method => 'template_save', params => { path => { type => 'string', min_length => 1 }, version => { type => 'string', required => 1, min_length => 5 }, template_id => { type => 'string', min_length => 36, max_length => 36 }, create_new => { type => 'boolean' }, template => { type => 'string' }, settings => { type => 'object', required => 1 }, meta => { type => 'object', required => 1 } }, args => { format => 'json' } },
+},
+'/admin/cloud/template/info' => {
+    GET => { controller => 'Cloud', method => 'template_info', params => { template_id => { type => 'string', required => 1, min_length => 36, max_length => 36 }, owner_id => { type => 'integer', min => 1 } }, args => { format => 'json' } },
+},
+'/admin/cloud/template/import' => {
+    GET => { controller => 'Cloud', method => 'template_import', params => { template_id => { type => 'string', required => 1, min_length => 36, max_length => 36 }, version => { type => 'string', required => 1, min_length => 5 }, owner_id => { type => 'integer', min => 1 } }, args => { format => 'json' } },
+},
+'/admin/cloud/template/tracking' => {
+    GET => { controller => 'Cloud', method => 'template_tracking', params => { template_id => { type => 'string', required => 1, min_length => 36, max_length => 36 }, owner_id => { type => 'integer', required => 1, min => 1 } }, args => { format => 'json' } },
+    POST => { controller => 'Cloud', method => 'template_tracking', params => { template_id => { type => 'string', required => 1, min_length => 36, max_length => 36 }, owner_id => { type => 'integer', required => 1, min => 1 }, mode => { type => 'string', required => 1 }, enabled => { type => 'boolean' } }, args => { format => 'json' } },
+},
+'/admin/cloud/template/delete' => {
+    POST => { controller => 'Cloud', method => 'template_delete', params => { template_id => { type => 'string', required => 1, min_length => 36, max_length => 36 }, version => { type => 'string', required => 1, min_length => 5 } }, args => { format => 'json' } },
+},
+'/admin/cloud/template/delete-all' => {
+    POST => { controller => 'Cloud', method => 'template_delete_all', params => { template_id => { type => 'string', required => 1, min_length => 36, max_length => 36 }, confirmed => { type => 'boolean', required => 1 } }, args => { format => 'json' } },
+},
 '/admin/template' => {
     swagger => { tags => 'Шаблоны' },
     GET => {
@@ -1537,47 +1741,6 @@ state $routes //= {
         },
         controller => 'Template',
         swagger => { summary => 'Удаление шаблона' },
-    },
-},
-'/admin/template-rename' => {
-    POST => {
-        controller => 'Template',
-        method => 'api_rename',
-        params => {
-            id => { type => 'string', required => 1, min_length => 1 },
-            new_id => { type => 'string', required => 1, min_length => 1 },
-        },
-        args => { format => 'json' },
-        swagger => { tags => 'Шаблоны', summary => 'Переименование шаблона' },
-    },
-},
-'/admin/template-favorites' => {
-   GET => {
-       controller => 'Template',
-       method => 'api_favorites',
-       params => {},
-   },
-   POST => {
-       controller => 'Template',
-       method => 'api_set_favorite',
-       params => {
-           id => { type => 'string', required => 1, min_length => 1 },
-           favorite => { type => 'boolean', required => 1 },
-       },
-       args => { format => 'json' },
-   },
-},
-'/admin/template-execute' => {
-    POST => {
-        controller => 'Template',
-        method => 'parse_for_api',
-        params => {
-            id => { type => 'string', required => 1, min_length => 1 },
-            vars => { type => 'object', required => 1 },
-            dry_run => { type => 'boolean' },
-            user_id => { type => 'integer', min => 1 },
-        },
-        swagger => { tags => 'Шаблоны', summary => 'Выполнение шаблона с параметрами' },
     },
 },
 '/admin/template/*' => {
@@ -1873,6 +2036,31 @@ state $routes //= {
         controller => 'Analytics',
         method => 'clear_cache',
     },
+},
+'/user/ticket' => {
+    swagger => { tags => 'Tickets' },
+    GET => { controller => 'Ticket', method => 'api_list', params => { status => { type => 'string' } } },
+    PUT => { controller => 'Ticket', method => 'api_create', params => { subject => { type => 'string', max_length => 160 }, message => { type => 'string', required => 1, max_length => 10000 }, priority => { type => 'string', max_length => 16 }, ticket_type => { type => 'string', max_length => 16 }, user_service_id => { type => 'integer' }, media_ids => { type => 'array' }, responder => { type => 'string', max_length => 16 } } },
+},
+'/user/ticket/options' => {
+    GET => { controller => 'Ticket', method => 'api_options' },
+},
+'/user/ticket/responder/*' => {
+    splat_to => 'ticket_id',
+    POST => { controller => 'Ticket', method => 'api_responder', params => { ticket_id => { type => 'integer', required => 1 }, responder => { type => 'string', required => 1, max_length => 16 } } },
+},
+'/user/ticket/media' => {
+    PUT => { controller => 'Ticket', method => 'api_media', params => { name => { type => 'string', required => 1, max_length => 255 }, data => { type => 'string', required => 1 }, mime_type => { type => 'string', max_length => 100 } } },
+},
+'/user/ticket/media/*' => {
+    splat_to => 'id',
+    GET => { controller => 'Ticket', method => 'api_media_download', params => { id => { type => 'integer', required => 1 }, delivery => { type => 'string', max_length => 16 } } },
+},
+'/user/ticket/*' => {
+    splat_to => 'ticket_id',
+    GET => { controller => 'Ticket', method => 'api_get', params => { ticket_id => { type => 'integer', required => 1 } } },
+    POST => { controller => 'Ticket', method => 'api_message', params => { ticket_id => { type => 'integer', required => 1 }, message => { type => 'string', required => 1, max_length => 10000 }, media_ids => { type => 'array' } } },
+    DELETE => { controller => 'Ticket', method => 'api_close', params => { ticket_id => { type => 'integer', required => 1 } } },
 },
 '/telegram/user' => {
     swagger => {
@@ -2226,6 +2414,7 @@ state $routes //= {
     },
     GET => {
         params => {
+            widget_binding         => { type => 'boolean' },
             profile                => { type => 'string' },
             redirect_uri           => { type => 'string' },
             return_url             => { type => 'string' },
@@ -2443,170 +2632,6 @@ state $routes //= {
         },
     },
 },
-'/admin/cloud/template/share' => {
-    POST => {
-        controller => 'Cloud',
-        method => 'template_share',
-        params => {
-            template_id => { type => 'string', required => 1, min_length => 36, max_length => 36 },
-            new_path => { type => 'string', min_length => 1 },
-            emails => { type => 'array', required => 1 },
-            recipients => { type => 'array' },
-            access_revision => { type => 'string', min_length => 64, max_length => 64 },
-            visibility => { type => 'string' },
-            meta => { type => 'object', required => 1 },
-        },
-        args => { format => 'json' },
-    },
-},
-'/admin/cloud/template/share/list' => {
-    GET => {
-        controller => 'Cloud',
-        method => 'template_share_list',
-        args => { format => 'json' },
-    },
-},
-'/admin/cloud/template/public/list' => {
-    GET => {
-        controller => 'Cloud',
-        method => 'template_public_list',
-        params => {
-            path => { type => 'string', max_length => 1024 },
-            cursor => { type => 'string', max_length => 2048 },
-            folder_cursor => { type => 'string', max_length => 2048 },
-            limit => { type => 'integer', min => 1, max => 100 },
-        },
-        args => { format => 'json' },
-    },
-},
-'/admin/cloud/template/own-list' => {
-    GET => {
-        controller => 'Cloud',
-        method => 'template_own_list',
-        args => { format => 'json' },
-    },
-},
-'/admin/cloud/template/identity' => {
-    GET => {
-        controller => 'Cloud',
-        method => 'template_identity',
-        params => {},
-        args => { format => 'json' },
-    },
-    POST => {
-        controller => 'Cloud',
-        method => 'template_identity',
-        params => {
-            login => { type => 'string', required => 1, min_length => 3, max_length => 32 },
-        },
-        args => { format => 'json' },
-    },
-},
-'/admin/cloud/template/public/vote' => {
-    POST => {
-        controller => 'Cloud',
-        method => 'template_public_vote',
-        params => {
-            template_id => { type => 'string', required => 1, min_length => 36, max_length => 36 },
-            owner_id => { type => 'integer', required => 1, min => 1 },
-            rating => { type => 'integer', required => 1, min => 1, max => 5 },
-        },
-        args => { format => 'json' },
-    },
-},
-'/admin/cloud/template/public/unpublish' => {
-    POST => {
-        controller => 'Cloud',
-        method => 'template_public_unpublish',
-        params => {
-            template_id => { type => 'string', required => 1, min_length => 36, max_length => 36 },
-        },
-        args => { format => 'json' },
-    },
-},
-'/admin/cloud/template/save' => {
-    PUT => {
-        controller => 'Cloud',
-        method => 'template_save',
-        params => {
-            path => { type => 'string', min_length => 1 },
-            version => { type => 'string', required => 1, min_length => 5 },
-            template_id => { type => 'string', min_length => 36, max_length => 36 },
-            create_new => { type => 'boolean' },
-            template => { type => 'string' },
-            settings => { type => 'object', required => 1 },
-            meta => { type => 'object', required => 1 },
-        },
-        args => { format => 'json' },
-    },
-},
-'/admin/cloud/template/info' => {
-    GET => {
-        controller => 'Cloud',
-        method => 'template_info',
-        params => {
-            template_id => { type => 'string', required => 1, min_length => 36, max_length => 36 },
-            owner_id => { type => 'integer', min => 1 },
-        },
-        args => { format => 'json' },
-    },
-},
-'/admin/cloud/template/import' => {
-    GET => {
-        controller => 'Cloud',
-        method => 'template_import',
-        params => {
-            template_id => { type => 'string', required => 1, min_length => 36, max_length => 36 },
-            version => { type => 'string', required => 1, min_length => 5 },
-            owner_id => { type => 'integer', min => 1 },
-        },
-        args => { format => 'json' },
-    },
-},
-'/admin/cloud/template/tracking' => {
-    GET => {
-        controller => 'Cloud',
-        method => 'template_tracking',
-        params => {
-            template_id => { type => 'string', required => 1, min_length => 36, max_length => 36 },
-            owner_id => { type => 'integer', required => 1, min => 1 },
-        },
-        args => { format => 'json' },
-    },
-    POST => {
-        controller => 'Cloud',
-        method => 'template_tracking',
-        params => {
-            template_id => { type => 'string', required => 1, min_length => 36, max_length => 36 },
-            owner_id => { type => 'integer', required => 1, min => 1 },
-            mode => { type => 'string', required => 1 },
-            enabled => { type => 'boolean' },
-        },
-        args => { format => 'json' },
-    },
-},
-'/admin/cloud/template/delete' => {
-    POST => {
-        controller => 'Cloud',
-        method => 'template_delete',
-        params => {
-            template_id => { type => 'string', required => 1, min_length => 36, max_length => 36 },
-            version => { type => 'string', required => 1, min_length => 5 },
-        },
-        args => { format => 'json' },
-    },
-},
-'/admin/cloud/template/delete-all' => {
-    POST => {
-        controller => 'Cloud',
-        method => 'template_delete_all',
-        params => {
-            template_id => { type => 'string', required => 1, min_length => 36, max_length => 36 },
-            confirmed => { type => 'boolean', required => 1 },
-        },
-        args => { format => 'json' },
-    },
-},
 '/admin/cloud/user' => {
     GET => {
         params => {},
@@ -2811,7 +2836,8 @@ $routes->{'/admin/system/locations'} //= {
 };
 
 state $router //= Router::Simple->new();
-for my $uri ( keys %{ $routes } ) {
+# Specific endpoints must precede wildcard routes (e.g. ticket/options vs ticket/*).
+for my $uri ( sort { (($a =~ /\*/) ? 1 : 0) <=> (($b =~ /\*/) ? 1 : 0) || length($b) <=> length($a) || $a cmp $b } keys %{ $routes } ) {
     for my $method ( 'GET','POST','PUT','DELETE' ) {
         next unless $routes->{$uri}->{$method};
         $routes->{$uri}->{$method}->{splat_to} = $routes->{$uri}->{splat_to} if $routes->{$uri}->{splat_to};
@@ -3019,6 +3045,8 @@ if ( my $p = $router->match( sprintf("%s:%s", $ENV{REQUEST_METHOD}, $uri )) ) {
 
     my @data;
     my %headers;
+    # Ticket JSON can contain private messages and temporary S3 credentials.
+    $headers{'Cache-Control'} = 'private, no-store' if ($p->{controller} || '') eq 'Ticket';
     my %info;
 
     # Temporary direct disallow `fields`
@@ -3057,7 +3085,10 @@ if ( my $p = $router->match( sprintf("%s:%s", $ENV{REQUEST_METHOD}, $uri )) ) {
             $info{error} = "Can't add a new object. Perhaps it already exists?";
         }
     } elsif ( $ENV{REQUEST_METHOD} eq 'POST' || $ENV{REQUEST_METHOD} eq 'DELETE' ) {
-        if ( $user->id && $service->can('structure') ) {
+        if ( $p->{use_authenticated_user} ) {
+            # The request ID belongs to the news article, not to the user.
+            push @data, $user->$method( %safe_args );
+        } elsif ( $user->id && $service->can('structure') ) {
             if ( $service = $service->id( get_service_id( $service, %safe_args ) ) ) {
                 if ( !$admin_mode && $user->id != $service->user_id ) {
                     $headers{status} = 404;

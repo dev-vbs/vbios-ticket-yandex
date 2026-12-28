@@ -107,15 +107,17 @@ sub job_download_paystem {
     }
 
     if ( $response->code == 403 || $response->code == 404 ) {
-        return SUCCESS, { error => $response->decoded_content  };
+        return SUCCESS, { error => $self->response_error($response) };
     }
 
-    if ( $response->code == 429 ) {
-        return undef, { error => $response->decoded_content  };
+    if ( $response->code == 408 || $response->code == 429 || $response->code >= 500 ) {
+        # FAIL is retried by Spool with backoff. An undefined result becomes
+        # STUCK and would permanently stop downloading this payment module.
+        return FAIL, { error => $self->response_error($response), retryable => 1 };
     }
 
     unless ( $response->is_success ) {
-        my $err = $response->decoded_content;
+        my $err = $self->response_error($response);
         logger->error( $err );
         return FAIL, { error => $err };
     }

@@ -241,11 +241,13 @@ sub send_mail {
         Encoding => 'B',
     );
 
+    $args{message_id} ||= message_id( $args{from} );
+
     my $email = Email::Simple->create(
         header => [
             From    => sprintf("%s <%s>", $encoded_from_name, $args{from} ),
             # 550 5.7.1, RFC 5322
-            'Message-ID' => $args{message_id} || message_id( $args{from} ),
+            'Message-ID' => $args{message_id},
             'MIME-Version' => '1.0',
             To      => $args{to},
             $args{cc} ? ( Cc => $args{cc} ) : (),
@@ -262,6 +264,7 @@ sub send_mail {
 
     unless ( $ENV{SHM_TEST} ) {
         my ( $host, $port ) = split(/:/, $args{host} );
+        $port ||= 25;
 
         # Empty string means "not set" (common for UI forms); let port defaults decide.
         my $ssl = defined $args{ssl} && $args{ssl} ne '' ? $args{ssl} : undef;
@@ -271,7 +274,9 @@ sub send_mail {
         #   ssl => 'ssl'      for direct TLS
         #   ssl => 'starttls' for STARTTLS upgrade
         my $tls_mode;
-        if ( defined $ssl ) {
+        if ( $port == 465 ) {
+            $tls_mode = 'ssl';
+        } elsif ( defined $ssl ) {
             $tls_mode = $ssl ? 'ssl' : '';
         } elsif ( defined $starttls ) {
             $tls_mode = $starttls ? 'starttls' : '';
@@ -279,17 +284,15 @@ sub send_mail {
 
         # Auto-select TLS mode by port only when no explicit flags were provided.
         unless ( defined $ssl || defined $starttls ) {
-            if ( $port == 465 ) {
-                $tls_mode = 'ssl';
-            } elsif ( $port == 587 || $port == 25 ) {
+            if ( $port == 587 || $port == 25 ) {
                 $tls_mode = 'starttls';
             }
         }
 
         my %smtp_params = (
             host    => $host,
-            port    => $port || 25,
-            timeout => $args{timeout} || 5,
+            port    => $port,
+            timeout => $args{timeout} || 15,
             $tls_mode ? ( ssl => $tls_mode ) : (),
         );
 
@@ -318,7 +321,7 @@ sub send_mail {
             # Never return id (it shouldn't be saved into user_services setting)
         },
         mail => {
-            %args,
+            map { $_ => $args{$_} } qw(host from to subject template_id template_name message_id),
         },
         $err ? ( error => $err ) : (),
     };

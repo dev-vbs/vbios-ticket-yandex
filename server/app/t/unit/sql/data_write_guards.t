@@ -21,7 +21,7 @@ BEGIN {
     }
     package Core::System::ServiceManager;
     sub get_service { return }
-    sub logger { return bless {}, 'TestLogger' }
+    sub logger { return }
     sub import {
         no strict 'refs';
         my $caller = caller;
@@ -30,19 +30,7 @@ BEGIN {
     }
 }
 
-{
-    package TestLogger;
-    sub debug { return 1 }
-}
-
 use Core::Sql::Data;
-
-# The unit-test service manager stub does not register a logger instance.
-# Supply the minimal interface exposed by the production logger service.
-{
-    no warnings 'redefine';
-    *Core::Sql::Data::logger = sub { return bless {}, 'TestLogger' };
-}
 
 my $data = Core::Sql::Data->new;
 

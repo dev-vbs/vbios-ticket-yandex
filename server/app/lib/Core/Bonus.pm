@@ -52,6 +52,7 @@ sub api_add {
 
     my $bonus_id = $self->user->set_bonus( %args );
 
+    return undef unless $bonus_id;
     return $self->id( $bonus_id )->get;
 }
 

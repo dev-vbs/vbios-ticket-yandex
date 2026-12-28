@@ -199,6 +199,7 @@ sub add {
     }
 
     my $usi = $self->SUPER::add( %args );
+    return undef unless $usi;
     return $self->srv('us', _id => $usi );
 }
 
@@ -550,14 +551,16 @@ sub event {
         $self->set_status_by_event( $e );
     }
 
-    # Queue fulfillment from the paid lifecycle so delayed payment also
-    # applies the add-on to the primary Remnawave subscription.
+    # Cabinet add-ons are ordinary paid SHM services, but their fulfillment is
+    # an external Remnawave API mutation. Queue it from the billing lifecycle,
+    # not only from the initial purchase request: this also runs when a user
+    # pays later after topping up an insufficient balance.
     if ( $e =~ /\A(?:CREATE|ACTIVATE)\z/i && $self->is_paid ) {
         my $settings = $self->settings || {};
         if ( ref($settings) eq 'HASH' && ref($settings->{remna_addon}) eq 'HASH' ) {
             my $remna = get_service('Remnawave');
             if ( $remna && $remna->can('queue_addon_fulfillment') ) {
-                my $queued = eval { $remna->queue_addon_fulfillment(order_id => $self->id) };
+                my $queued = eval { $remna->queue_addon_fulfillment( order_id => $self->id ) };
                 logger->error('Failed to queue paid Remnawave add-on: ' . ($@ || 'spool rejected task'))
                     unless $queued;
             } else {
@@ -1149,6 +1152,11 @@ sub create {
     unless ( $us ) {
         switch_user( $self->user_id );
         $us = create_service( %args );
+        unless ( $us ) {
+            $self->rollback;
+            report->add_error('Unable to create user service');
+            return undef;
+        }
 
         if ( $us->get_expire && $args{end_date} ) {
             $us->set( expire => $args{end_date} );
@@ -1180,13 +1188,12 @@ sub create_for_api_safe {
         @_,
     );
 
-    my $requested = get_service('service', _id => $args{service_id});
+    my $requested=get_service('service',_id=>$args{service_id});
     if ($requested && $requested->is_remna_addon) {
         report->status(400);
         report->add_error('Order this addon from the primary service card');
         return undef;
     }
-
     $self->set_user_fail_attempt( 'create_for_api_safe', 600 ); # 5 orders/10 mins
 
     my $us = $self->create_for_api(
@@ -1194,6 +1201,7 @@ sub create_for_api_safe {
         check_allow_to_order => 1,
     );
 
+    return undef unless $us && $us->{user_service_id};
     $self = $self->id( $us->{user_service_id} );
 
     return $self ? {
