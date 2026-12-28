@@ -976,15 +976,8 @@ sub is_safe_return_url {
 sub telegram_web_callback_url {
     my $self = shift;
 
-    my $scheme = $ENV{HTTP_X_FORWARDED_PROTO}
-        || $ENV{REQUEST_SCHEME}
-        || ( ($ENV{HTTPS} || '') =~ /^(1|on)$/i ? 'https' : 'http' );
-
-    my $host = $ENV{HTTP_X_FORWARDED_HOST}
-        || $ENV{HTTP_HOST}
-        || 'localhost';
-
-    return sprintf('%s://%s/shm/v1/telegram/web/callback', $scheme, $host);
+    my $origin = Core::Utils::public_origin() || return undef;
+    return $origin . '/shm/v1/telegram/web/callback';
 }
 
 sub telegram_oidc_state_cache_key {
@@ -1009,10 +1002,37 @@ sub telegram_oidc_init {
         @_,
     );
 
-    my $redirect_uri = $args{redirect_uri} || $self->telegram_web_callback_url;
+    $args{profile} ||= 'telegram_bot';
+
+    # OIDC must request openid even when a caller supplies a custom scope.
+    my %scopes = map { $_ => 1 } grep { length } split /\s+/, ($args{scope} || '');
+    $scopes{openid} = 1;
+    $scopes{profile} = 1; # Telegram Bot API user id is `id`, not OIDC `sub`.
+    $args{scope} = join ' ', sort keys %scopes;
+
+    if ( $args{bind_to_profile} ) {
+        my %headers = parse_headers;
+        $args{session_id} ||= $headers{HTTP_SESSION_ID};
+        my $session = validate_session( session_id => $args{session_id} );
+        unless ( $session ) {
+            report->status(401);
+            report->error('A valid session is required to bind a Telegram account');
+            return undef;
+        }
+        # Freeze the authenticated session in state before leaving the cabinet.
+        $args{session_id} ||= Core::Utils::get_cookies('session_id');
+    }
+
+    my $redirect_uri = $self->telegram_web_callback_url;
+    if ((defined $args{redirect_uri} && $args{redirect_uri} ne $redirect_uri)
+        || ($args{return_url} && !Core::Utils::safe_return_url($args{return_url}))) {
+        report->status(400);
+        report->error('Invalid redirect URL');
+        return undef;
+    }
     my $client_id = $self->telegram_oidc_client_id( profile => $args{profile} );
 
-    unless ( $client_id ) {
+    unless ( $client_id || ($args{widget_binding} && $args{bind_to_profile}) ) {
         report->error('Telegram OIDC client_id is not configured');
         return undef;
     }
@@ -1032,17 +1052,18 @@ sub telegram_oidc_init {
         register_if_not_exists => $args{register_if_not_exists} ? 1 : 0,
         bind_to_profile => $args{bind_to_profile} ? 1 : 0,
         bind_only_if_new => $args{bind_only_if_new} ? 1 : 0,
+        widget_binding => ($args{widget_binding} && $args{bind_to_profile}) ? 1 : 0,
         ( defined $args{session_id} ? ( session_id => $args{session_id} ) : () ),
         ( $args{partner_id} ? ( partner_id => $args{partner_id} ) : () ),
     };
 
-    cache->set_json( $self->telegram_oidc_state_cache_key($state), $ctx, $args{ttl} );
+    Core::Auth::Base::save_browser_state($self, $ctx, 'tg_oidc_state', $args{ttl});
 
     use URI::Escape qw( uri_escape );
     my $auth_url = sprintf(
         '%s/auth?client_id=%s&redirect_uri=%s&response_type=code&scope=%s&state=%s&nonce=%s&code_challenge=%s&code_challenge_method=S256',
         $self->telegram_oauth_server,
-        uri_escape($client_id),
+        uri_escape($client_id || ''),
         uri_escape($redirect_uri),
         uri_escape($args{scope}),
         uri_escape($state),
@@ -1051,7 +1072,7 @@ sub telegram_oidc_init {
     );
 
     return {
-        auth_url => $auth_url,
+        auth_url => $ctx->{widget_binding} ? undef : $auth_url,
         state => $state,
         nonce => $nonce,
         code_challenge => $code_challenge,
@@ -2285,6 +2306,17 @@ sub webapp_auth {
     };
 }
 
+sub _telegram_oidc_user_id {
+    my ($claims) = @_;
+    return undef unless ref($claims) eq 'HASH';
+    # Identity comes only from verified Telegram claims. `sub` is never a
+    # Bot API id, even if it happens to be a short decimal string.
+    my $id = $claims->{id} // $claims->{user_id} // $claims->{telegram_id};
+    return undef unless defined($id) && !ref($id)
+        && "$id" =~ /\A[1-9][0-9]{0,15}\z/ && $id <= 4503599627370495;
+    return "$id";
+}
+
 sub web_auth {
     my $self = shift;
     my %args = (
@@ -2295,6 +2327,40 @@ sub web_auth {
         session_id => undef,
         @_,
     );
+
+    $args{profile} ||= 'telegram_bot';
+
+    if ($args{bind_to_profile} && $args{state} && !$args{code} && !$args{id_token}
+        && !Core::Auth::Base::callback_verified(\%args)) {
+        my $ctx = Core::Auth::Base::resolve_callback_state($self, \%args, 'tg_oidc_state');
+        unless ($ctx && $ctx->{widget_binding} && $ctx->{bind_to_profile}) {
+            report->status(400);
+            report->error('Invalid or expired Telegram binding state');
+            return undef;
+        }
+        my %identity = map { exists($args{$_}) ? ($_ => $args{$_}) : () }
+            qw(id first_name last_name username photo_url auth_date hash);
+        %args = (%$ctx, %identity);
+    }
+
+    # Widget linking must present a bearer session explicitly; never bind using
+    # an ambient browser cookie on a request carrying somebody else's identity.
+    if ($args{bind_to_profile} && !$args{code} && !$args{id_token}
+        && !$args{session_id} && !Core::Auth::Base::callback_verified(\%args)) {
+        report->status(401);
+        report->error('An explicit session is required for Widget account binding');
+        return undef;
+    }
+    if (($args{code} || $args{id_token})
+        && !Core::Auth::Base::callback_verified(\%args)) {
+        my $ctx = Core::Auth::Base::resolve_callback_state($self, \%args, 'tg_oidc_state');
+        unless ($ctx) {
+            report->status(400);
+            report->error('Invalid or expired authentication state');
+            return undef;
+        }
+        %args = %$ctx;
+    }
 
     my $uid;
     if ( $args{bind_to_profile} ) {
@@ -2353,7 +2419,25 @@ sub web_auth {
         my $name = $claims->{name} || '';
         my ( $first_name, $last_name ) = split /\s+/, $name, 2;
 
-        $in{id} = $claims->{id} || $claims->{sub};
+        # OIDC sub is a separate identifier and must never be used as a Bot
+        # API user/chat id. Only the signed profile claim proves this value.
+        my $telegram_id = _telegram_oidc_user_id($claims);
+        unless (defined($telegram_id)) {
+            # Log structure only, after JWT verification. Never log the JWT,
+            # claim values, account identifiers or credentials.
+            my @fields = sort grep { /\A[A-Za-z_][A-Za-z0-9_]{0,63}\z/ } keys %$claims;
+            splice(@fields, 40) if @fields > 40;
+            my $reason = !exists($claims->{id}) ? 'missing'
+                : !defined($telegram_id) ? 'null'
+                : ref($telegram_id) ? 'non_scalar'
+                : "$telegram_id" !~ /\A[1-9][0-9]{0,15}\z/ ? 'invalid_decimal_format'
+                : 'out_of_range';
+            logger->error('Telegram OIDC profile diagnostic: id_status=' . $reason
+                . '; claim_names=' . join(',', @fields));
+            report->error('Telegram OIDC: Telegram не передал ID профиля. В BotFather → Login Widget → Advanced выберите RS256 или ES256, затем начните вход заново. Требуется scope=openid profile.');
+            return undef;
+        }
+        $in{id} = "$telegram_id";
         $in{username} = $claims->{preferred_username} if defined $claims->{preferred_username};
         $in{first_name} = defined $claims->{given_name} ? $claims->{given_name} : ( $first_name || '' );
         $in{last_name} = defined $claims->{family_name} ? $claims->{family_name} : ( $last_name || '' );
@@ -2458,6 +2542,12 @@ sub web_auth {
     my $login = $self->find_user_by_tg( \%in );
     my $user = $login;
 
+    my $legacy_login = !$user ? $self->find_user_by_tg_or_legacy_login(\%in) : undef;
+    if ( !$user && $legacy_login ) {
+        $user = $self->user->id($legacy_login->user_id);
+        $user->logins->add(login => $in{id}, type => 'telegram')
+            unless $self->find_user_by_tg(\%in);
+    }
     if ( !$user && $args{register_if_not_exists} ) {
         $user = $self->user->reg(
             login      => $self->get_shm_login( $in{id} ),
@@ -2514,24 +2604,15 @@ sub web_auth_callback {
         @_,
     );
 
-    if ( $args{state} ) {
-        my $ctx = cache->get_json( $self->telegram_oidc_state_cache_key( $args{state} ) );
-        if ( ref $ctx eq 'HASH' ) {
-            $args{expected_state} //= $ctx->{state};
-            $args{code_verifier} //= $ctx->{code_verifier};
-            $args{nonce} //= $ctx->{nonce};
-            $args{profile} = $ctx->{profile} if !defined $args{profile} || $args{profile} eq '' || $args{profile} eq 'telegram_bot';
-            $args{redirect_uri} //= $ctx->{redirect_uri};
-            $args{return_url} //= $ctx->{return_url} if defined $ctx->{return_url};
-            $args{register_if_not_exists} = $ctx->{register_if_not_exists} if !$args{register_if_not_exists} && defined $ctx->{register_if_not_exists};
-            $args{bind_to_profile} = $ctx->{bind_to_profile} if !$args{bind_to_profile} && defined $ctx->{bind_to_profile};
-            $args{bind_only_if_new} = $ctx->{bind_only_if_new} if !$args{bind_only_if_new} && defined $ctx->{bind_only_if_new};
-            $args{session_id} //= $ctx->{session_id} if defined $ctx->{session_id};
-            $args{partner_id} //= $ctx->{partner_id} if defined $ctx->{partner_id};
+    $args{profile} ||= 'telegram_bot';
 
-            cache->delete( $self->telegram_oidc_state_cache_key( $args{state} ) );
-        }
+    my $ctx = Core::Auth::Base::resolve_callback_state($self, \%args, 'tg_oidc_state');
+    unless ($ctx) {
+        report->status(400);
+        report->error('Invalid or expired authentication state');
+        return undef;
     }
+    %args = %$ctx;
 
     # If redirect_uri was not explicitly provided, use current callback URL.
     # This allows setting Telegram redirect_uri directly to /shm/v1/telegram/web/callback.
