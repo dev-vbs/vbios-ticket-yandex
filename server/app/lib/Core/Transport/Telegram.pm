@@ -6,6 +6,7 @@ use v5.14;
 use utf8;
 use Core::Base;
 use Core::Const;
+use Core::Auth::Base;
 use SHM qw( validate_session );
 use Core::System::ServiceManager qw( get_service logger );
 use Core::Utils qw(
