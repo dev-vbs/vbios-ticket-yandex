@@ -1,4 +1,4 @@
-# Модульный Telegram-бот SHM 3.15.0 для vBios
+# Модульный Telegram-бот SHM 3.16.0 для vBios
 
 ## Что изменено
 

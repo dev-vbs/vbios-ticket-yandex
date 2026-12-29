@@ -60,7 +60,7 @@ jobs:
         run: prove server/app/t/unit/services/user_phone_verification.t
       - name: Check Remnawave customer access and paid fulfillment
         run: prove remnawave-operations-test.t remnawave-cabinet-test.t
-      - name: Check SHM 3.15 core regressions
+      - name: Check SHM 3.16 core regressions
         env:
           PERL5LIB: server/app/lib:server/app/conf
         run: >-
@@ -138,9 +138,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           release_file="$(mktemp)"
-          # vBios is currently based on SHM 3.15.0. Do not inherit an older
+          # vBios is currently based on SHM 3.16.0. Do not inherit an older
           # GitHub "latest release" tag as backend version.
-          base_version="3.15.0"
+          base_version="3.16.0"
           status="$(curl --silent --show-error --retry 2 --max-time 15 \
             -H "Authorization: Bearer $GH_TOKEN" \
             -H 'Accept: application/vnd.github+json' \
@@ -165,7 +165,7 @@ jobs:
 
           jq -n --arg version "$version-${GITHUB_SHA:0:12}" \
             --arg commitSha "$GITHUB_SHA" --arg releaseUrl "$release_url" \
-            '{version: $version, schemaVersion: "3.15.0", commitSha: $commitSha, releaseUrl: $releaseUrl}' \
+            '{version: $version, schemaVersion: "3.16.0", commitSha: $commitSha, releaseUrl: $releaseUrl}' \
             > server/app/version.json
           cat server/app/version.json
       - name: Normalize registry owner

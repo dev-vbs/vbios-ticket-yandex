@@ -482,7 +482,7 @@ def validate_generated(output: str, specs: Iterable[TemplateSpec], generated_fil
     return problems
 
 
-README = r"""# Модульный Telegram-бот SHM 3.15.0 для vBios
+README = r"""# Модульный Telegram-бот SHM 3.16.0 для vBios
 
 ## Что изменено
 

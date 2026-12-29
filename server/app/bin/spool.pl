@@ -2,7 +2,8 @@
 
 use v5.14;
 use SHM;
-use Core::System::ServiceManager qw( unregister_all );
+use Time::HiRes ();
+use Core::System::ServiceManager qw( get_service unregister_all );
 use Try::Tiny;
 use Core::Const;
 use Core::Spool;
@@ -56,6 +57,14 @@ say "SHM spool started at: " . localtime;
 my $spool_dbh = $user->dbh_new( AutoCommit => 0, RaiseError => 1, InactiveDestroy => 0 );
 my $spool = Core::Spool->new( worker_dbh => $spool_dbh );
 
+# Opt-in until the new dispatch and accounting paths are integration-tested.
+my $worker_v2 = ($ENV{SHM_SPOOL_V2} // '') eq '1';
+if ($worker_v2) {
+    get_service('statistics');
+    $Core::Spool::WORKER_V2 = 1;
+    $Core::Statistics::WORKER_V2 = 1;
+}
+
 for (;;) {
     if (time - $last_ticket_cleanup >= 60) {
         eval { cleanup_closed_tickets(); 1 } or warn "Ticket cleanup error: $@";
@@ -89,7 +98,14 @@ for (;;) {
                 );
             }
         };
-        $user->commit;
+
+        if ($worker_v2) {
+            # Keep accounting failures outside the delivery retry path.
+            my $flushed = eval { get_service('statistics')->shm_flush_outbox() };
+            warn "SHM outbox: $@" if $@;
+            $last_task_time = time() if $flushed;
+        }
+
         $spool_dbh->commit;
         unregister_all();
     } while defined $task;
@@ -106,7 +122,7 @@ for (;;) {
                 undef, 1
             );
         } else {
-            sleep 1;
+            $worker_v2 ? Time::HiRes::sleep(0.020 + rand(0.030)) : sleep 1;
         }
     }
 }
