@@ -416,8 +416,8 @@ sub task_send {
     # Telegram templates may call tg_api() while they are being rendered.
     # Load the selected profile now (token + user chat_id), not only later in
     # send(), which runs after rendering and is bypassed by direct tg_api calls.
-    my $profile = $settings{broadcast_profile} || $tpl_settings_tg->{profile};
-    $self->profile( $profile ) if $profile;
+    $self->profile( $tpl_settings_tg->{profile} ) if $tpl_settings_tg->{profile};
+    $self->profile( $settings{broadcast_profile} ) if $settings{broadcast_profile};
 
     # Override chat_id if present (for backward compatible)
     $self->{chat_id} = $tpl_settings_tg->{chat_id} if $tpl_settings_tg->{chat_id};
