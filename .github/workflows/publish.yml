@@ -66,6 +66,7 @@ jobs:
         run: >-
           prove server/app/t/unit/pay/forecast.t
           server/app/t/unit/sql/spool_connection.t
+          server/app/t/unit/transport/telegram_broadcast_profile.t
           server/app/t/unit/transport/telegram_status.t
           server/app/t/unit/transport/telegram_try_to_edit.t
           server/app/t/unit/user/autopayment.t

@@ -250,14 +250,16 @@ sub _telegram_profile_available {
         return $status ne 'kicked' && $status ne 'left' && $status ne 'chat_not_found';
     };
 
-    my $legacy_available = $usable->( $telegram );
+    # The requested profile is only a preference. A broadcast must still reach
+    # a user whose Telegram profile is stored under another name, otherwise a
+    # single mismatched broadcast_profile skips the whole audience.
     if ( defined $required_profile && $required_profile ne '' ) {
-        return 1 if $usable->( $telegram->{$required_profile} );
-        return 1 if $required_profile eq 'telegram_bot' && $legacy_available;
-        return 0;
+        my $wanted = $telegram->{$required_profile};
+        return $usable->($wanted) ? 1 : 0 if ref($wanted) eq 'HASH';
     }
 
-    return 1 if $legacy_available;
+    # Legacy single-bot settings keep chat_id at the top level of telegram settings.
+    return 1 if $usable->( $telegram );
     for my $profile ( values %$telegram ) {
         return 1 if $usable->( $profile );
     }
@@ -417,7 +419,17 @@ sub task_send {
     # Load the selected profile now (token + user chat_id), not only later in
     # send(), which runs after rendering and is bypassed by direct tg_api calls.
     $self->profile( $tpl_settings_tg->{profile} ) if $tpl_settings_tg->{profile};
-    $self->profile( $settings{broadcast_profile} ) if $settings{broadcast_profile};
+    my $broadcast_profile = $settings{broadcast_profile};
+    if ( defined $broadcast_profile && $broadcast_profile ne '' ) {
+        my $telegram_config = $self->config;
+        my $profile_config = ref($telegram_config) eq 'HASH' ? $telegram_config->{$broadcast_profile} : undef;
+        if ( ref($profile_config) eq 'HASH' && ( $profile_config->{token} // '' ) ne '' ) {
+            $self->profile( $broadcast_profile );
+        }
+        else {
+            logger->warning("Telegram broadcast profile '$broadcast_profile' is not configured; using default profile");
+        }
+    }
 
     # Override chat_id if present (for backward compatible)
     $self->{chat_id} = $tpl_settings_tg->{chat_id} if $tpl_settings_tg->{chat_id};
