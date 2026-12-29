@@ -1,0 +1,23 @@
+{{# Шаблон tg_031_tv_order_review: /tv_order_review #}}
+
+{{# Тип: command; условие: CASE '/tv_order_review' #}}
+
+{{# /tv_order_review. Источник: docs/telegram-bot-template-vbios-local.txt:1990 #}}
+
+{{ IF !args.0.match('^[1-9][0-9]*$') }}{{ tg_api(sendMessage = { text = '⚠️ Некорректный тариф.' }) }}{{ STOP }}{{ END }}
+{{ selected = '' }}
+{{ FOREACH item IN ref(service.api_price_list('category', 'vpn-mz-tv')) }}{{ IF item.service_id == args.0 }}{{ selected = item }}{{ END }}{{ END }}
+{{ IF !selected }}{{ tg_api(sendMessage = { text = '⚠️ Тариф недоступен. Обновите список.' }) }}{{ STOP }}{{ END }}
+{{ TEXT = BLOCK }}✅ <b>Проверьте заказ</b>
+
+📺 <b>Услуга:</b> {{ selected.name FILTER html }}
+💳 <b>Стоимость:</b> {{ selected.cost || 0 }} ₽
+
+После подтверждения заказ будет создан в SHM.{{ END }}
+{{ buttons = [
+  [{ text = '✅ Подтвердить заказ', callback_data = '/serviceorder ' _ selected.service_id }],
+  [{ text = '⬅️ К тарифам', callback_data = '/pricelist_android_tv' }],
+  [{ text = '🏠 Главное меню', callback_data = '/menu' }]
+] }}
+{{ tg_api(sendMessage = { text = TEXT, parse_mode = 'HTML', reply_markup = { inline_keyboard = buttons } }) }}
+{{ STOP }}

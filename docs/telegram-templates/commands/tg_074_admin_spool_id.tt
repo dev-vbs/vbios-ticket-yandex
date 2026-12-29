@@ -1,0 +1,107 @@
+{{# Шаблон tg_074_admin_spool_id: admin:spool:id #}}
+
+{{# Тип: command; условие: CASE 'admin:spool:id' #}}
+
+{{# admin:spool:id. Источник: docs/telegram-bot-template-vbios-local.txt:3600 #}}
+
+{{# Общие определения, необходимые этому шаблону. #}}
+
+{{ MACRO redirect BLOCK }}
+    {
+        "shmRedirectCallback": { "callback_data": {{ toJson(callback) }} }
+    }
+    {{ STOP }}
+{{ END }}
+
+{{ MACRO sendAlert BLOCK }}
+    {
+        "answerCallbackQuery": {
+            "callback_query_id": {{ toJson(callback_query.id) }},
+            "parse_mode":"HTML",
+            "text": {{ toJson(errtext) }},
+            "show_alert": true
+        }
+    }
+    {{ IF redirect }}
+        ,{
+            "shmRedirectCallback": {
+                "callback_data": {{ toJson(redirect) }}
+            }
+        }
+    {{ END }}
+    {{ STOP }}
+{{ END }}
+
+{{ BLOCK checkAdminRights }}
+    {{ IF user.settings.role != "admin" && user.settings.role != "moderator" }}
+        {{ sendAlert(code=403, errtext='⭕️ Раздел закрыт', redirect=mainMenuCmd) }}
+    {{ END }}
+{{ END }}
+
+{{ tg_api( deleteMessage = { message_id = message.message_id } ) }}
+
+{{ PROCESS checkAdminRights }}
+
+{{
+    # Получаем детали конкретной задачи
+    spool_item = ref(spool.history.list_for_api('admin', 1, 'filter', {"id" = args.0})).first;
+}}
+
+{{ TEXT = BLOCK }}
+📋 <b>Детали задачи #{{ spool_item.id }}</b> 🔍
+
+🆔 <b>ID:</b> {{ spool_item.id }}
+📅 <b>Создано:</b> {{ spool_item.created }}
+⏰ <b>Выполнено:</b> {{ spool_item.executed || 'Не выполнено' }} ⏳
+🔄 <b>Статус:</b> {{ spool_item.status }} 📊
+📦 <b>Услуга ID:</b> {{ spool_item.user_service_id || 'N/A' }} 🗃️
+👤 <b>Пользователь ID:</b> {{ spool_item.user_id || 'N/A' }} 🧑
+⚙️ <b>Приоритет:</b> {{ spool_item.prio || 'Стандартный' }} 🔧
+⏱️ <b>Отложено:</b> {{ spool_item.delayed || 0 }} сек ⏲️
+
+<b>⚙️ Настройки:</b> 🛠️
+<blockquote>
+  🆔 Шаблон ID: {{ spool_item.settings.template_id || 'N/A' }}
+  👤 Пользователь ID: {{ spool_item.settings.user_id || 'N/A' }}
+</blockquote>
+
+<b>📅 Событие:</b> 🔔
+<blockquote>
+  🔎 Вид: {{ spool_item.event.kind || 'N/A' }}
+  ⏳ Период: {{ spool_item.event.period || 'N/A' }} сек
+  ⚙️ Метод: {{ spool_item.event.method || 'N/A' }}
+  📛 Название: {{ spool_item.event.title || 'N/A' }}
+  🌐 Группа серверов: {{ spool_item.event.server_gid || 'N/A' }}
+</blockquote>
+
+<b>📊 Результат:</b> 📈
+<blockquote>{{ spool_item.response || 'Нет данных' }}</blockquote>
+
+👇 <b>Действия:</b> 🔽
+{{ END }}
+
+{{ buttons = [] }}
+
+{{# Архивная запись доступна только для чтения. #}}
+
+{{# Навигация }}
+{{ buttons.push(
+    [
+        { text = "⬅️ К истории", callback_data = "admin:spool:history" }
+    ]
+) }}
+
+{{ buttons.push(
+    [
+        { text = "👨‍💻 Админ-меню", callback_data = "admin:menu" },
+        { text = "🏠 Главное меню", callback_data = "/menu" }
+    ]
+) }}
+
+{{ tg_api(
+    sendMessage = {
+        text = TEXT,
+        parse_mode = "HTML",
+        reply_markup = { inline_keyboard = buttons }
+    }
+) }}

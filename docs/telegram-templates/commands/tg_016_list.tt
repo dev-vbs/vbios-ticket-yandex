@@ -1,0 +1,100 @@
+{{# Шаблон tg_016_list: /list (+2) #}}
+
+{{# Тип: command; условие: CASE ['/list', '/subscriptions', '/my_vpn'] #}}
+
+{{# /list (+2). Источник: docs/telegram-bot-template-vbios-local.txt:1180 #}}
+
+{{# Общие определения, необходимые этому шаблону. #}}
+
+{{ MACRO getServiceStatusIcon BLOCK }}  {{# Новый макрос для иконок статуса услуг }}
+    {{ SWITCH status }}
+        {{ CASE 'ACTIVE' }} 🟢 Активна
+        {{ CASE 'BLOCK' }} 🔴 Заблокирована
+        {{ CASE 'NOT PAID' }} 🟠 Ожидает оплаты
+        {{ CASE }} 🔵 В обработке
+    {{ END }}
+{{ END }}
+
+{{ MACRO sendBotContent BLOCK }}
+{{ IF config.logo.url }}
+{{ tg_api(sendPhoto = {
+    photo = config.logo.url
+    caption = content
+    parse_mode = 'HTML'
+    reply_markup = { inline_keyboard = buttons }
+}) }}
+{{ ELSE }}
+{{ tg_api(sendMessage = {
+    text = content
+    parse_mode = 'HTML'
+    reply_markup = { inline_keyboard = buttons }
+}) }}
+{{ END }}
+{{ END }}
+
+{{ IF callback_query.id }}{{ tg_api(deleteMessage = { message_id = message.message_id }) }}{{ END }}
+
+{{
+    limit = 5
+    offset = args.0 || 0
+    user_services = ref(user.services.list_for_api('limit', limit, 'offset', offset))
+}}
+
+{{ TEXT = BLOCK }}
+🌐 <b>Мои VPN-подписки</b>
+{{ IF user_services.size }}
+<pre>СТ  НОМЕР УСЛУГИ
+─────────────────
+{{ FOREACH item IN user_services }}{{ SWITCH item.status }}{{ CASE 'ACTIVE' }}+{{ CASE 'BLOCK' }}×{{ CASE 'NOT PAID' }}!{{ CASE }}·{{ END }}   #{{ item.user_service_id FILTER html }}
+{{ END }}</pre>
+🟢 + Активна · 🟠 ! Ожидает оплаты
+🔴 × Заблокирована · ⚪ · Другой статус
+
+Выберите подписку ниже, чтобы открыть настройки.
+{{ ELSE }}У вас пока нет подписок на этой странице.
+
+Нажмите «Выбрать тариф», чтобы подключить VPN.{{ END }}
+
+{{ END }}
+
+{{ buttons = [] }}
+
+{{# Карточка каждой услуги строится одинаково; текст статуса отдаёт общий макрос. #}}
+{{ FOR item IN user_services }}
+{{ serviceStatus = getServiceStatusIcon(status = item.status) }}
+{{ serviceCommand = item.category == 'vpn-mz-tv' && item.status != 'NOT PAID' ? '/setup_android' : '/service' }}
+{{ buttons.push([{
+    text = item.name _ ' (us_' _ item.user_service_id _ ') — ' _ serviceStatus,
+    callback_data = serviceCommand _ ' ' _ item.user_service_id
+}]) }}
+{{ END }}
+
+{{ # Навигация "Назад"/"Далее" }}
+{{ IF user_services.size == limit || offset > 0 }}
+{{ nav_buttons = [] }}
+{{ IF offset > 0 }}
+{{ nav_buttons.push({ text = '⬅️ Назад', callback_data = '/list ' _ (offset - limit) }) }}
+{{ END }}
+{{ IF user_services.size == limit }}
+{{ nav_buttons.push({ text = '➡️ Далее', callback_data = '/list ' _ (offset + limit) }) }}
+{{ END }}
+{{ buttons.push(nav_buttons) }}
+{{ END }}
+
+{{ # Дополнительные кнопки }}
+{{ IF !user_services.size && offset == 0 }}
+{{ buttons.push([{ text = '➕ Выбрать тариф', callback_data = '/pricelist' }]) }}
+{{ END }}
+{{ buttons.push([
+    { text = '🔄 Обновить', callback_data = '/list' }
+]) }}
+
+{{ buttons.push(
+    [{
+      text = '🏠 Главное меню',
+      callback_data = config.bot.mainMenuCmd || '/menu'
+    }]
+  )
+}}
+
+{{ sendBotContent(content = TEXT, buttons = buttons) }}

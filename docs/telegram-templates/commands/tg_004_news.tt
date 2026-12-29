@@ -1,0 +1,8 @@
+{{# Шаблон tg_004_news: /news #}}
+
+{{# Тип: command; условие: CASE '/news' #}}
+
+{{# /news. Источник: docs/telegram-bot-template-vbios-local.txt:899 #}}
+
+{{ tg_api(sendMessage = { text = '📰 <b>Новости сервиса</b>\n\nОткройте личный кабинет, чтобы посмотреть все объявления и новости.', parse_mode = 'HTML', reply_markup = { inline_keyboard = [[{ text = '🌐 Открыть личный кабинет', url = config.cli.url }], [{ text = '🏠 Главное меню', callback_data = '/start' }]] } }) }}
+{{ STOP }}

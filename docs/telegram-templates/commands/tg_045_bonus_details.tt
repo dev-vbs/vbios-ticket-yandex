@@ -1,0 +1,46 @@
+{{# Шаблон tg_045_bonus_details: /bonus_details #}}
+
+{{# Тип: command; условие: CASE '/bonus_details' #}}
+
+{{# /bonus_details. Источник: docs/telegram-bot-template-vbios-local.txt:2508 #}}
+
+{{ tg_api( deleteMessage = { message_id = message.message_id } ) }}
+
+{{ bonus_id = args.0 }}
+{{ offset = args.1 || 0 }}
+{{ data = ref(bonus.list_for_api('limit', 1, 'offset', 0, 'filter', {"id" = bonus_id})).first }}
+
+{{ TEXT = BLOCK }}
+🎁 <b>Детали бонуса</b>
+
+📅 <b>Дата начисления:</b> {{ data.date }}
+💸 <b>Сумма бонуса:</b> {{ data.bonus }} руб.
+📝 <b>Комментарий:</b> {{ data.comment.msg || 'Без комментария' }}
+
+💰 <b>Ваш текущий баланс бонусов:</b> {{ user.get_bonus }} руб.
+
+<i>Используйте бонусы для продления подписки, покупки услуг или подарков!</i>
+{{ END }}
+
+{{ buttons = [] }}
+{{ buttons.push(
+    [{
+      text = '⬅️ Назад к истории',
+      callback_data = '/bonus_history ' _ offset
+    }]
+) }}
+{{ buttons.push(
+    [{
+      text = '🏠 Главное меню',
+      callback_data = config.bot.mainMenuCmd
+    }]
+  )
+}}
+
+{{ tg_api(
+    sendMessage = {
+        text = TEXT,
+        reply_markup = { inline_keyboard = buttons },
+        parse_mode = 'HTML'
+    }
+) }}

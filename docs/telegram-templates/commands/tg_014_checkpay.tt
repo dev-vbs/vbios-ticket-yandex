@@ -1,0 +1,8 @@
+{{# Шаблон tg_014_checkpay: /checkpay #}}
+
+{{# Тип: command; условие: CASE ['/checkpay'] #}}
+
+{{# /checkpay. Источник: docs/telegram-bot-template-vbios-local.txt:1071 #}}
+
+{{ my_vars = { args0 = args.0, bot_message_id = message.message_id } }}
+{{ tpl.id('checkpay').parse('vars', my_vars) }}

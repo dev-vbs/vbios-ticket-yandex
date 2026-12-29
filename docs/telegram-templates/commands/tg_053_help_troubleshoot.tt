@@ -1,0 +1,30 @@
+{{# Шаблон tg_053_help_troubleshoot: /help:troubleshoot #}}
+
+{{# Тип: command; условие: CASE '/help:troubleshoot' #}}
+
+{{# /help:troubleshoot. Источник: docs/telegram-bot-template-vbios-local.txt:2814 #}}
+
+{{ IF callback_query.id }}{{ tg_api(deleteMessage = { message_id = message.message_id }) }}{{ END }}
+{{ TEXT = BLOCK }}
+🛠 <b>VPN не подключается?</b>
+
+1️⃣ Проверьте, что интернет работает без VPN. Перезапустите VPN-приложение и попробуйте ещё раз.
+
+2️⃣ Откройте «Мои VPN», выберите подписку. Убедитесь, что она активна и срок не истёк.
+
+3️⃣ В карточке подписки вновь откройте «Настроить VPN» или «Инструкция» и обновите подключение в приложении. Если ссылка ещё не готова, подождите немного и нажмите «Обновить».
+
+4️⃣ Если сменили устройство и видите ограничение, проверьте раздел устройств своей подписки. Сброс используйте только после ознакомления с подтверждением.
+
+5️⃣ Если не помогло, напишите в поддержку: ваш ID <code>{{ user.id }}</code>, ID подписки, устройство, приложение и точный текст ошибки. Не отправляйте пароль, код из SMS или личную ссылку на VPN.
+{{ END }}
+{{ buttons = [
+  [{ text = '🌐 Мои VPN', callback_data = '/list' }],
+  [{ text = '⬅️ Все разделы помощи', callback_data = '/help' }]
+] }}
+{{ IF config.shmcustomlab.support }}
+  {{ buttons.push([{ text = '💬 Написать в поддержку', url = 'https://t.me/' _ config.shmcustomlab.support }]) }}
+{{ ELSIF config.bot.supportUrl }}
+  {{ buttons.push([{ text = '💬 Написать в поддержку', url = config.bot.supportUrl }]) }}
+{{ END }}
+{{ tg_api(sendMessage = { text = TEXT, parse_mode = 'HTML', reply_markup = { inline_keyboard = buttons } }) }}

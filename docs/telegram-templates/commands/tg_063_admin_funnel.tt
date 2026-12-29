@@ -1,0 +1,63 @@
+{{# Шаблон tg_063_admin_funnel: admin:funnel #}}
+
+{{# Тип: command; условие: CASE 'admin:funnel' #}}
+
+{{# admin:funnel. Источник: docs/telegram-bot-template-vbios-local.txt:3166 #}}
+
+{{# Общие определения, необходимые этому шаблону. #}}
+
+{{ MACRO notification BLOCK }}
+    {
+        "sendMessage": {
+            "parse_mode": "HTML",
+            "text": {{ toJson(TEXT) }},
+            "reply_markup": {
+            {{ IF force == 1 }}
+                "force_reply": true,
+                "input_field_placeholder": {{ toJson(placeholder) }}
+            {{ END }}
+            {{ IF BUTTONS }}
+                "inline_keyboard": [
+                    {{ BUTTONS }}
+                ]
+            {{ END }}
+            }
+        }
+    }
+{{ END }}
+
+{{ IF user.settings.role != 'admin' }}
+  {{ tg_api(sendMessage = { text = '⛔ Этот отчёт доступен только главному администратору.', parse_mode = 'HTML'  }) }}
+  {{ STOP }}
+{{ END }}
+{{ IF callback_query.id }}{{ tg_api(deleteMessage = { message_id = message.message_id }) }}{{ END }}
+{{ USE date }}
+{{ funnelDay = date.format(date.now, '%Y%m%d') }}
+{{ viewsPrice = cache.get('shm:bot:funnel:price_list:' _ funnelDay) || 0 }}
+{{ viewsTariff = cache.get('shm:bot:funnel:tariff_detail:' _ funnelDay) || 0 }}
+{{ viewsReview = cache.get('shm:bot:funnel:order_review:' _ funnelDay) || 0 }}
+{{ ordersSent = cache.get('shm:bot:funnel:order_submitted:' _ funnelDay) || 0 }}
+{{ webappScreens = cache.get('shm:bot:funnel:payment_screen:' _ funnelDay) || 0 }}
+{{ paymentsSuccess = cache.get('shm:bot:funnel:payment_success:' _ funnelDay) || 0 }}
+{{ activations = cache.get('shm:bot:funnel:service_activated:' _ funnelDay) || 0 }}
+{{ connections = cache.get('shm:bot:funnel:connection_opened:' _ funnelDay) || 0 }}
+{{ funnelReport = BLOCK }}
+📈 <b>Воронка покупки VPN</b>
+📅 Сегодня: {{ date.format(date.now, '%d.%m.%Y') }}
+
+1️⃣ Открыли тарифы: <b>{{ viewsPrice }}</b>
+2️⃣ Посмотрели тариф: <b>{{ viewsTariff }}</b>
+3️⃣ Дошли до проверки заказа: <b>{{ viewsReview }}</b>
+4️⃣ Отправили заказ в {{ config.company.name }}: <b>{{ ordersSent }}</b>
+5️⃣ Открыли способы онлайн-оплаты: <b>{{ webappScreens }}</b>
+6️⃣ Получили уведомление об успешной оплате: <b>{{ paymentsSuccess }}</b>
+7️⃣ Услуга активирована: <b>{{ activations }}</b>
+8️⃣ Открыли активную услугу/подключение: <b>{{ connections }}</b>
+
+ℹ️ Просмотры могут включать повторные открытия. Успешная оплата считается по событию <code>notification:payment</code>; оплаты платёжных систем без этого события здесь не учитываются. Это диагностические счётчики, а не уникальные посетители и не бухгалтерский отчёт.
+{{ END }}
+{{ tg_api(sendMessage = { text = funnelReport, parse_mode = 'HTML', reply_markup = { inline_keyboard = [
+  [{ text = '🔄 Обновить', callback_data = 'admin:funnel' }],
+  [{ text = '⬅️ Услуги и финансы', callback_data = 'admin:menu:finance' }],
+  [{ text = '🏠 Админ-панель', callback_data = 'admin:menu' }]
+] } }) }}

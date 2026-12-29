@@ -1,0 +1,23 @@
+{{# Шаблон tg_065_admin_menu_broadcast: admin:menu:broadcast #}}
+
+{{# Тип: command; условие: CASE 'admin:menu:broadcast' #}}
+
+{{# admin:menu:broadcast. Источник: docs/telegram-bot-template-vbios-local.txt:3328 #}}
+
+{{ IF user.settings.role != 'admin' }}{{ STOP }}{{ END }}
+{{ IF callback_query.id }}{{ tg_api(deleteMessage = { message_id = message.message_id }) }}{{ END }}
+{{ sectionText = BLOCK }}
+📢 <b>Рассылки</b>
+
+Отправьте текст или фото с подписью.
+
+Бот создаст фоновую очередь и покажет её номер. В статусе видно, сколько пользователей просмотрено и сколько отправок принял Telegram.
+
+⚠️ Проверьте текст перед запуском: рассылку нельзя отозвать у получателей.
+{{ END }}
+{{ sectionButtons = [[{ text = '➕ Создать рассылку', callback_data = 'admin:broadcast' }]] }}
+{{ IF user.settings.bot.broadcastQueueId }}
+  {{ sectionButtons.push([{ text = '📊 Последняя рассылка', callback_data = 'admin:broadcast:status ' _ user.settings.bot.broadcastQueueId }]) }}
+{{ END }}
+{{ sectionButtons.push([{ text = '⬅️ Панель администратора', callback_data = 'admin:menu' }]) }}
+{{ tg_api(sendMessage = { text = sectionText, parse_mode = 'HTML', reply_markup = { inline_keyboard = sectionButtons } }) }}

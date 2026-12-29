@@ -1,0 +1,91 @@
+{{# Шаблон tg_011_set_phone: /set_phone (+1) #}}
+
+{{# Тип: command; условие: CASE ['/set_phone', '/change_phone'] #}}
+
+{{# /set_phone (+1). Источник: docs/telegram-bot-template-vbios-local.txt:1008 #}}
+
+{{# Общие определения, необходимые этому шаблону. #}}
+
+{{ BLOCK phone_instructions }}
+
+{{ TEXT = BLOCK }}
+📱 <b>Контактный номер</b>
+
+{{ IF user.phone }}
+✅ Номер сохранён в профиле: <code>{{ user.phone FILTER html }}</code>
+{{ ELSE }}
+Номер пока не указан. Добавьте его с помощью кнопки ниже.
+{{ END }}
+{{ END }}
+
+{{ buttons = [] }}
+{{ buttons.push([
+    { text = (user.phone ? '📱 Изменить номер' : '📱 Добавить номер'), callback_data = '/change_phone' }
+]) }}
+{{ buttons.push([
+    { text = '⬅️ Назад в профиль', callback_data = '/profile' }
+]) }}
+{{ buttons.push([
+    { text = '🏠 Главное меню', callback_data = '/menu' }
+]) }}
+
+{{ IF config.logo.url }}
+  {{ tg_api(sendPhoto = {
+      photo = config.logo.url,
+      caption = TEXT,
+      parse_mode = 'HTML',
+      reply_markup = { inline_keyboard = buttons }
+  }) }}
+{{ ELSE }}
+  {{ tg_api(sendMessage = {
+      text = TEXT,
+      parse_mode = 'HTML',
+      reply_markup = { inline_keyboard = buttons }
+  }) }}
+{{ END }}
+
+{{ END }}
+
+{{ IF callback_query.id }}{{ tg_api(answerCallbackQuery = { callback_query_id = callback_query.id }) }}{{ END }}
+{{ IF message.chat.type != 'private' }}
+  {{ tg_api(sendMessage = { text = 'Указать номер телефона можно только в личном чате с ботом.' }) }}
+  {{ STOP }}
+{{ END }}
+{{ IF cmd == '/set_phone' && user.phone }}
+  {{ PROCESS phone_instructions }}
+  {{ STOP }}
+{{ END }}
+{{ saved = user.set_settings({ 'state' => 'awaiting_phone' }) }}
+{{ IF user.settings.state != 'awaiting_phone' }}
+  {{ tg_api(sendMessage = { text = 'Не удалось начать ввод номера. Попробуйте ещё раз.' }) }}
+  {{ STOP }}
+{{ END }}
+
+{{ TEXT = BLOCK }}
+📱 <b>Укажите ваш номер телефона</b>
+
+Пожалуйста, введите номер в формате: <code>7XXXXXXXXXX</code>
+<i>Например: 79998887766</i>
+
+Статус сохранения можно посмотреть по команде /show_phone_instructions.
+{{ END }}
+
+{{ buttons = [] }}
+{{ buttons.push([
+    { text = '❌ Отмена', callback_data = '/menu' }
+]) }}
+
+{{ IF config.logo.url }}
+  {{ tg_api(sendPhoto = {
+      photo = config.logo.url,
+      caption = TEXT,
+      parse_mode = 'HTML',
+      reply_markup = { inline_keyboard = buttons }
+  }) }}
+{{ ELSE }}
+  {{ tg_api(sendMessage = {
+      text = TEXT,
+      parse_mode = 'HTML',
+      reply_markup = { inline_keyboard = buttons }
+  }) }}
+{{ END }}

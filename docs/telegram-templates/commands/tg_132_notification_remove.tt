@@ -1,0 +1,30 @@
+{{# Шаблон tg_132_notification_remove: notification:remove #}}
+
+{{# Тип: command; условие: CASE 'notification:remove' #}}
+
+{{# notification:remove. Источник: docs/telegram-bot-template-vbios-local.txt:6451 #}}
+
+{{ us = user.us.filter('user_service_id' = args.0).items.0 }}
+{{ USE date }}
+{{ service = us }}
+{{ tg_api( deleteMessage = { message_id = message.message_id } ) }}
+
+{{ TEXT = BLOCK }}
+🗑️ <b>Ключ #{{ service.user_service_id }} – {{ service.name }} был удалён ❌</b>
+
+━━━━━━━━━━━━━━━━━━
+📋 <b>Детали услуги:</b>
+📂 Категория: <i>{{ service.category || 'Не указана' }}</i>
+👤 Владелец: <i>{{ user.id(service.user_id).login || 'N/A' }}</i> (ID: {{ service.user_id }})
+━━━━━━━━━━━━━━━━━━
+
+ℹ️ <b>Сервис больше недоступен.</b>
+{{ END }}
+
+{{ buttons = [] }}
+{{ buttons.push([ { text = '🔑 Мои ключи', callback_data = '/list' } ]) }}
+{{ buttons.push([ { text = '🏠 Главное меню', callback_data = '/menu' } ]) }}
+
+{{ tg_api(
+    sendMessage = { text = TEXT, reply_markup = { inline_keyboard = buttons } }
+) }}

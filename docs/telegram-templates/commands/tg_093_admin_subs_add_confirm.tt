@@ -1,0 +1,54 @@
+{{# Шаблон tg_093_admin_subs_add_confirm: admin:subs:add:confirm #}}
+
+{{# Тип: command; условие: CASE 'admin:subs:add:confirm' #}}
+
+{{# admin:subs:add:confirm. Источник: docs/telegram-bot-template-vbios-local.txt:4603 #}}
+
+{{# Общие определения, необходимые этому шаблону. #}}
+
+{{ MACRO redirect BLOCK }}
+    {
+        "shmRedirectCallback": { "callback_data": {{ toJson(callback) }} }
+    }
+    {{ STOP }}
+{{ END }}
+
+{{ MACRO sendAlert BLOCK }}
+    {
+        "answerCallbackQuery": {
+            "callback_query_id": {{ toJson(callback_query.id) }},
+            "parse_mode":"HTML",
+            "text": {{ toJson(errtext) }},
+            "show_alert": true
+        }
+    }
+    {{ IF redirect }}
+        ,{
+            "shmRedirectCallback": {
+                "callback_data": {{ toJson(redirect) }}
+            }
+        }
+    {{ END }}
+    {{ STOP }}
+{{ END }}
+
+{{ BLOCK checkAdminRights }}
+    {{ IF user.settings.role != "admin" && user.settings.role != "moderator" }}
+        {{ sendAlert(code=403, errtext='⭕️ Раздел закрыт', redirect=mainMenuCmd) }}
+    {{ END }}
+{{ END }}
+
+{{ PROCESS checkAdminRights }}
+{{
+    userData = user.id(args.0);
+    createService = service.id(args.1);
+    name = userData.full_name.replace('"', '\"');
+
+    IF args.2 == 'free';
+        ret = userData.us.create('service_id' = createService.service_id, 'cost' = 0, 'check_allow_to_order' = 0);
+    ELSE;
+        ret = userData.us.create('service_id' = createService.service_id, 'check_allow_to_order' = 0);
+    END;
+
+    sendAlert(errtext='✅ Подписка ' _ createService.name _ ' успешно добавлена пользователю ' _ name _ ' (' _ userData.user_id _ ')', redirect='admin:users:id:subs ' _ userData.user_id);
+}}

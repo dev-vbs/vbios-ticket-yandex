@@ -1,0 +1,56 @@
+{{# Шаблон tg_141_notification_payment: notification:payment #}}
+
+{{# Тип: command; условие: CASE 'notification:payment' #}}
+
+{{# notification:payment. Источник: docs/telegram-bot-template-vbios-local.txt:6685 #}}
+
+{{ us = user.us.filter('user_service_id' = args.0).items.0 }}
+{{ USE date }}
+{{ service = us }}
+{{ amount = user.pays.last.money }}
+{{ total = user.balance }}
+{{ IF amount > 0 }}
+  {{ funnelDay = date.format(date.now, '%Y%m%d') }}
+  {{ paidId = user.pays.last.id || args.0 }}
+  {{ paymentOnceKey = 'shm:bot:funnel:payment_once:' _ user.id _ ':' _ paidId }}
+  {{ IF !cache.get(paymentOnceKey) }}
+    {{ paymentOnce = cache.set(paymentOnceKey, 1, 2592000) }}
+    {{ funnelCount = cache.increment('shm:bot:funnel:payment_success:' _ funnelDay, 2592000) }}
+  {{ END }}
+{{ END }}
+
+{{ tg_api(deleteMessage = { message_id = message.message_id }) }}
+
+{{ TEXT = BLOCK }}
+{{ IF amount == 0 }}
+
+❌ Ошибка, платеж не прошел.
+
+{{ ELSE }}
+
+💳 <b>Оплата Подписки успешно проведена!</b>
+
+🗓️ Дата оплаты: <b>{{ date.format(date.now(), '%d.%m.%Y') }}</b>
+
+💰 Сумма оплаты: <b>{{ amount }} руб.</b>
+💳 Текущий баланс: <b>{{ total }} руб.</b>
+
+🌟 Сервис готов к использованию!
+
+{{ END }}
+{{ END }}
+
+{{ buttons = [] }}
+
+{{ IF amount == 0 }}
+    {{ buttons.push([
+        { text = '🔄 Попробовать снова', callback_data = '/serviceorder ' _ service.user_service_id }
+    ]) }}
+{{ END }}
+
+{{ buttons.push([
+    { text = '🔑 Мои Подписки', callback_data = '/list' },
+    { text = '🏠 Главное меню', callback_data = '/menu' }
+]) }}
+
+{{ tg_api(sendMessage = { text = TEXT, parse_mode = 'HTML', reply_markup = { inline_keyboard = buttons } }) }}

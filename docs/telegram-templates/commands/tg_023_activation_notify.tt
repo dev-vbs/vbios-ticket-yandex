@@ -1,0 +1,45 @@
+{{# Шаблон tg_023_activation_notify: /activation_notify #}}
+
+{{# Тип: command; условие: CASE '/activation_notify' #}}
+
+{{# /activation_notify. Источник: docs/telegram-bot-template-vbios-local.txt:1754 #}}
+
+{{ IF !args.0 || !args.0.match('^[1-9][0-9]*$') }}{{ STOP }}{{ END }}
+{{ activatedService = user.us.id(args.0) }}
+{{ IF !activatedService.user_service_id || activatedService.user_id != user.id }}{{ STOP }}{{ END }}
+{{ TEXT = BLOCK }}
+🎉 Ура! Настройка завершена  
+<b>{{ config.company.name }}</b> успешно подключён — всё работает 👍
+
+Что можно сделать дальше? 👇  
+💰 Выбрать выгодный тариф (пробный период сохранится)  
+💳 Оплатить следующий месяц заранее — без пауз и лишних забот  
+
+❓ Вопросы? Напишите в чат поддержки 💬  
+
+⬇️ Кнопки ниже ⬇️  
+{{ END }}
+
+
+{{ buttons = [] }}
+
+{{ buttons.push(
+    [{
+      text = '🏠 Главное меню',
+      callback_data = config.bot.mainMenuCmd
+    }]
+  )
+}}
+
+{{ IF config.logo.url }}
+{{ tg_api(
+  sendPhoto = {
+    photo = config.logo.url,
+    caption = TEXT,
+    parse_mode = "HTML",
+    reply_markup = { inline_keyboard = buttons }
+  }
+) }}
+{{ ELSE }}
+{{ tg_api(sendMessage = { text = TEXT, parse_mode = 'HTML', reply_markup = { inline_keyboard = buttons } }) }}
+{{ END }}

@@ -1,0 +1,15 @@
+{{# Шаблон tg_pre_014_elsif_cmd_ticket_close: Предварительный обработчик: ELSIF cmd == '/ticket:close' #}}
+
+{{# Тип: handler; условие: ELSIF cmd == '/ticket:close' #}}
+
+{{# Предварительный обработчик: ELSIF cmd == '/ticket:close'. Источник: docs/telegram-bot-template-vbios-local.txt:836 #}}
+
+{{ buttons = [[{ text = '🎫 Мои обращения', callback_data = '/tickets' }]] }}
+{{ TRY }}
+  {{ IF !args.0.match('^\d+$') }}{{ THROW ticket.invalid }}{{ END }}
+  {{ result = user.srv('Ticket').api_close('ticket_id', args.0) }}
+  {{ TEXT = BLOCK }}✅ Обращение закрыто.{{ END }}
+{{ CATCH }}{{ logger.error('telegram ticket close failed') }}{{ TEXT = BLOCK }}❌ Не удалось закрыть обращение.{{ END }}{{ END }}
+{{ IF config.logo.url }}{{ tg_api(sendPhoto = { photo = config.logo.url, caption = TEXT, parse_mode = 'HTML', reply_markup = { inline_keyboard = buttons } }) }}{{ ELSE }}{{ tg_api(sendMessage = { text = TEXT, parse_mode = 'HTML', reply_markup = { inline_keyboard = buttons } }) }}{{ END }}
+
+{{ STOP }}

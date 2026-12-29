@@ -1,0 +1,19 @@
+{{# Шаблон tg_029_list_android_tv: /list_android_tv #}}
+
+{{# Тип: command; условие: CASE '/list_android_tv' #}}
+
+{{# /list_android_tv. Источник: docs/telegram-bot-template-vbios-local.txt:1961 #}}
+
+{{ tv_services = ref(user.services.list_for_api('category', 'vpn-mz-tv')) }}
+{{ TEXT = BLOCK }}📡 <b>Мои ТВ-услуги</b>{{ IF !tv_services.size }}
+
+У вас пока нет Android TV / IPTV услуг.{{ END }}{{ END }}
+{{ buttons = [] }}
+{{ FOREACH item IN tv_services }}
+  {{ tv_title = item.name || ('ТВ-услуга #' _ item.user_service_id) }}
+  {{ buttons.push([{ text = '📺 ' _ tv_title.substr(0, 40), callback_data = '/tv_service ' _ item.user_service_id }]) }}
+{{ END }}
+{{ buttons.push([{ text = '🛒 Заказать ТВ-услугу', callback_data = '/pricelist_android_tv' }]) }}
+{{ buttons.push([{ text = '⬅️ Назад', callback_data = '/android_tv' }]) }}
+{{ tg_api(sendMessage = { text = TEXT, parse_mode = 'HTML', reply_markup = { inline_keyboard = buttons } }) }}
+{{ STOP }}

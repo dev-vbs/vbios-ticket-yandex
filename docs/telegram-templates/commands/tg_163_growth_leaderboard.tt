@@ -1,0 +1,40 @@
+{{# Шаблон tg_163_growth_leaderboard: /growth:leaderboard #}}
+
+{{# Тип: command; условие: CASE '/growth:leaderboard' #}}
+
+{{# /growth:leaderboard. Источник: docs/telegram-bot-template-vbios-local.txt:7472 #}}
+
+{{ USE date }}
+{{ leaderboardMonth = date.format(date.now, '%Y%m') }}
+{{ leaderboardData = storage.read('name', 'growth_leaderboard') || {} }}
+{{ leaderboardRows = leaderboardData.months.$leaderboardMonth || [] }}
+{{ currentLeaderboardUserId = user.id }}
+{{ leaderboardRows = leaderboardRows.nsort('score').reverse }}
+{{ TEXT = BLOCK }}
+🏆 <b>Рейтинг приглашений за {{ date.format(date.now, '%m.%Y') }}</b>
+
+{{ IF leaderboardRows.size == 0 }}
+😔 Пока никто не попал в рейтинг.
+
+🎯 Пригласите друга и получите бонус после его первой активной услуги!
+{{ ELSE }}
+{{ leaderboardPlace = 0 }}
+{{ FOR row IN leaderboardRows.slice(0, 9) }}
+{{ leaderboardPlace = leaderboardPlace + 1 }}
+{{ leaderboardPlace == 1 ? '🥇' : (leaderboardPlace == 2 ? '🥈' : (leaderboardPlace == 3 ? '🥉' : '▫️')) }} {{ leaderboardPlace }}. {{ row.name || ('Пользователь #' _ row.user_id) }} — <b>{{ row.score || 0 }}</b> приглаш.
+{{ END }}
+
+📊 Ваши приглашения за месяц: <b>{{ leaderboardData.user_month.$currentLeaderboardUserId || 0 }}</b>
+{{ END }}
+{{ END }}
+{
+  "editMessageText": {
+    "message_id": {{ message.message_id }},
+    "text": {{ toJson(TEXT) }},
+    "parse_mode": "HTML",
+    "reply_markup": { "inline_keyboard": [
+      [{ "text": "🤝 Пригласить друга", "callback_data": "/growth:share" }],
+      [{ "text": "⬅️ Назад", "callback_data": "/growth" }]
+    ] }
+  }
+}

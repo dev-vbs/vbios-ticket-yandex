@@ -1,0 +1,19 @@
+{{# Шаблон tg_039_pocessing: /pocessing #}}
+
+{{# Тип: command; условие: CASE '/pocessing' #}}
+
+{{# /pocessing. Источник: docs/telegram-bot-template-vbios-local.txt:2268 #}}
+
+{{ tg_api( 
+    answerCallbackQuery = {
+        callback_query_id = callback_query.id
+        parse_mode = "HTML"
+        text = "🔄 Активируем подписку... ⏳ Ожидайте ... 🎉"
+        show_alert = true
+    }
+)}}
+{{ tg_api( 
+    sendMessage = {
+        text = "⏳ Ваша подписка активируется. Обычно это занимает до 1 минуты."
+    }
+)}}

@@ -1,0 +1,19 @@
+{{# Шаблон tg_021_show_sub_qr: /show_sub_qr #}}
+
+{{# Тип: command; условие: CASE '/show_sub_qr' #}}
+
+{{# /show_sub_qr. Источник: docs/telegram-bot-template-vbios-local.txt:1684 #}}
+
+{{ qrData = storage.read('name', config.remna.storage_prefix _ args.0) || {} }}
+{{ subscriptionUrl = qrData.subscription_url || qrData.subscriptionUrl || qrData.response.subscriptionUrl || '' }}
+{{ IF !subscriptionUrl.match('^https://') }}
+  {{ tg_api(sendMessage = { text = '⚠️ Ссылка для подключения пока не готова. Обновите карточку услуги позже.', parse_mode = 'HTML', reply_markup = { inline_keyboard = [[{ text = '↩️ К услуге', callback_data = '/service ' _ args.0 }]] } }) }}
+  {{ STOP }}
+{{ END }}
+{{ tg_api( printQrCode = {
+        data = subscriptionUrl
+        parameters = {
+            caption = "Отсканируйте QR-код"
+        }
+    }
+) }}

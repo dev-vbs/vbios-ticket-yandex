@@ -1,0 +1,22 @@
+{{# Шаблон tg_151_hintcoupon: /hintcoupon #}}
+
+{{# Тип: command; условие: CASE '/hintcoupon' #}}
+
+{{# /hintcoupon. Источник: docs/telegram-bot-template-vbios-local.txt:7105 #}}
+
+{{ hintCode = args.0 }}
+{{ hintData = storage.read('name', 'coupons_' _ user.id) }}
+{{ hintStatus = hintData.coupons.$hintCode.status }}
+{{ IF hintStatus == 'activation_error' }}
+  {{ TEXT = '⚠️ Подарок не удалось выдать автоматически. Обратитесь в поддержку и укажите код ' _ args.0 _ '.' }}
+{{ ELSE }}
+  {{ TEXT = '⏳ Промокод ' _ args.0 _ ' ещё не активирован. Его можно отправить получателю повторно.' }}
+{{ END }}
+{
+   "answerCallbackQuery": {
+        "callback_query_id": {{ callback_query.id }},
+        "parse_mode":"HTML",
+        "text": {{ toJson(TEXT) }},
+        "show_alert": true
+    }
+}

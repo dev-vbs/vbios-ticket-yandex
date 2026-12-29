@@ -1,0 +1,120 @@
+{{# Шаблон tg_101_admin_users_id_pays: admin:users:id:pays #}}
+
+{{# Тип: command; условие: CASE 'admin:users:id:pays' #}}
+
+{{# admin:users:id:pays. Источник: docs/telegram-bot-template-vbios-local.txt:4918 #}}
+
+{{# Общие определения, необходимые этому шаблону. #}}
+
+{{ MACRO redirect BLOCK }}
+    {
+        "shmRedirectCallback": { "callback_data": {{ toJson(callback) }} }
+    }
+    {{ STOP }}
+{{ END }}
+
+{{ MACRO sendAlert BLOCK }}
+    {
+        "answerCallbackQuery": {
+            "callback_query_id": {{ toJson(callback_query.id) }},
+            "parse_mode":"HTML",
+            "text": {{ toJson(errtext) }},
+            "show_alert": true
+        }
+    }
+    {{ IF redirect }}
+        ,{
+            "shmRedirectCallback": {
+                "callback_data": {{ toJson(redirect) }}
+            }
+        }
+    {{ END }}
+    {{ STOP }}
+{{ END }}
+
+{{ BLOCK checkAdminRights }}
+    {{ IF user.settings.role != "admin" && user.settings.role != "moderator" }}
+        {{ sendAlert(code=403, errtext='⭕️ Раздел закрыт', redirect=mainMenuCmd) }}
+    {{ END }}
+{{ END }}
+
+{{ MACRO checkModeratorRights BLOCK }}
+    {{ IF user.settings.role == "moderator" && user.settings.moderate.$right != 1 }}
+        {{ sendAlert(code=403, errtext="⭕️ Доступ запрещён!", redirect=mainMenuCmd) }}
+    {{ END }}
+{{ END }}
+
+{{ tg_api( deleteMessage = { message_id = message.message_id } ) }}
+
+{{
+    # Проверка прав администратора или модератора
+    PROCESS checkAdminRights;
+    checkModeratorRights(right="listPays");
+
+    # Переменные
+    limit = 5;
+    offset = args.1 || 0;
+    userData = user.id(args.0);
+    userPays = ref(userData.pays.list_for_api('limit', limit, 'offset', offset));
+}}
+
+{{ TEXT = BLOCK }}
+👨‍💻 <b>Управление платежами</b> пользователя {{ userData.full_name.replace('"', '\"') }} ({{ userData.user_id }}) 🧑
+{{ END }}
+
+{{ buttons = [] }}
+
+{{# Список платежей }}
+{{ FOR item in userPays }}
+{{ buttons.push(
+    [
+        { text = "(ID: " _ item.id _ "), " _ item.money _ " руб, " _ item.date,
+          callback_data = "admin:pays:id " _ item.id }
+    ]
+) }}
+{{ END }}
+
+{{# Кнопки пагинации }}
+{{ IF offset > 0 }}
+{{ buttons.push(
+    [
+        { text = "⬅️ Назад", callback_data = "admin:users:id:pays " _ userData.user_id _ " " _ (offset - limit) }
+    ]
+) }}
+{{ END }}
+
+{{ IF userPays.size == limit }}
+{{ buttons.push(
+    [
+        { text = "Ещё ➡️", callback_data = "admin:users:id:pays " _ userData.user_id _ " " _ (limit + offset) }
+    ]
+) }}
+{{ END }}
+
+{{# Добавление платежа }}
+{{ IF user.settings.role == 'admin' || user.settings.moderate.addPays == 1 }}
+{{ buttons.push([{ text = "➕ Добавить платеж", callback_data = "admin:pays:add " _ userData.user_id }]) }}
+{{ END }}
+
+{{# Кнопка назад к информации о пользователе }}
+{{ buttons.push(
+    [
+        { text = "⬅️ Информация о пользователе", callback_data = "admin:users:id " _ userData.user_id }
+    ]
+) }}
+
+{{# Навигационные кнопки меню }}
+{{ buttons.push(
+    [
+        { text = "👨‍💻 Меню " _ (user.settings.role == 'admin' ? 'администратора' : 'модератора'), callback_data = "admin:menu" },
+        { text = "🏠 Главное меню", callback_data = "/menu" }
+    ]
+) }}
+
+{{ tg_api(
+    sendMessage = {
+        text = TEXT,
+        parse_mode = "HTML",
+        reply_markup = { inline_keyboard = buttons }
+    }
+) }}

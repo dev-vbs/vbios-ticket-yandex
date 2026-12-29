@@ -1,0 +1,217 @@
+{{# Шаблон tg_123_admin_reset_hwid_service_confirm: admin:reset_hwid_service_confirm #}}
+
+{{# Тип: command; условие: CASE 'admin:reset_hwid_service_confirm' #}}
+
+{{# admin:reset_hwid_service_confirm. Источник: docs/telegram-bot-template-vbios-local.txt:5787 #}}
+
+{{# Общие определения, необходимые этому шаблону. #}}
+
+{{ MACRO delete BLOCK }}
+    {{ validMessageIds = [] }}
+    {{ FOREACH id IN msgID }}
+        {{ IF id && id.match('^\\d+$') }}{{ validMessageIds.push(id) }}{{ END }}
+    {{ END }}
+    {{ IF validMessageIds.size }}
+    {
+        "deleteMessages": {
+            "chat_id": {{ toJson(tg.chat_id) }},
+            "message_ids": {{ toJson(validMessageIds) }}
+        }
+    },
+    {{ END }}
+{{ END }}
+
+{{ IF user.settings.role != 'admin' }}
+    {{ tg_api( sendMessage = { text = "⛔ Нет прав" } ) }}
+    {{ STOP }}
+{{ END }}
+
+{{ target_user_id = args.0 }}
+{{ service_id = args.1 }}
+
+{{ IF !target_user_id || !service_id }}
+    {{ tg_api( sendMessage = { text = "❌ Ошибка: не указан ID пользователя или услуги." } ) }}
+    {{ STOP }}
+{{ END }}
+
+{{# Получаем данные пользователя }}
+{{ target_user = user.id(target_user_id) }}
+
+{{ IF !target_user }}
+    {{ tg_api( sendMessage = { text = "❌ Пользователь с ID " _ target_user_id _ " не найден." } ) }}
+    {{ STOP }}
+{{ END }}
+
+{{# Получаем услугу пользователя }}
+{{ target_service = null }}
+{{ all_services = ref(target_user.services.list_for_api) }}
+
+{{ FOR service IN all_services }}
+    {{ IF service.user_service_id == service_id }}
+        {{ target_service = service }}
+    {{ END }}
+{{ END }}
+
+{{ IF !target_service }}
+    {{ tg_api( sendMessage = { text = "❌ Услуга с ID " _ service_id _ " не найдена." } ) }}
+    {{ STOP }}
+{{ END }}
+
+{{# Получаем данные из хранилища }}
+{{ storage_key = config.remna.storage_prefix _ target_service.user_service_id }}
+{{ service_data = target_user.storage.read('name', storage_key) }}
+
+{{ IF !service_data }}
+    {{ tg_api( sendMessage = { text = "❌ Не удалось получить данные из хранилища для услуги " _ target_service.name } ) }}
+    {{ STOP }}
+{{ END }}
+
+{{# Инициализация API Remna }}
+{{ HOST = config.remna.url }}
+{{ TOKEN = config.remna.api_token }}
+{{ headers = { 'Authorization' => 'Bearer ' _ TOKEN } }}
+
+{{ IF HOST.match('^http:') }}
+    {{ headers.import( 'X-Forwarded-For' = '127.0.0.1' ) }}
+    {{ headers.import( 'X-Forwarded-Proto' = 'https' ) }}
+{{ END }}
+
+{{# Remnawave 2.8/3.x использует числовой id, а не UUID. #}}
+{{ uuid = service_data.id || service_data.user.id || service_data.response.user.id }}
+{{ IF !uuid && service_data.shortUuid }}
+    {{ resolved = http.get(HOST _ '/api/users/by-short-uuid/' _ service_data.shortUuid, 'headers', headers) }}
+    {{ uuid = resolved.response.id }}
+{{ END }}
+{{ IF uuid }}{{ uuid = uuid * 1 }}{{ END }}
+{{ IF !uuid }}
+    {{ tg_api( sendMessage = { text = "❌ Не найден Remnawave id услуги " _ target_service.name _ ". Проверьте хранилище и выполните синхронизацию." } ) }}
+    {{ STOP }}
+{{ END }}
+
+{{ tg_api( sendMessage = { text = "🔄 Начинаю сброс HWID устройств...\n\n👤 Пользователь: " _ target_user.full_name _ "\n📱 Услуга: " _ target_service.name, parse_mode = "HTML" } ) }}
+
+{{# Получаем список HWID устройств }}
+{{ URL_GET = HOST _ '/api/hwid/devices/' _ uuid }}
+{{ result_get = http.get(URL_GET, 'headers', headers) }}
+
+{{ IF !result_get || result_get.error }}
+    {{ tg_api( sendMessage = { text = "❌ Ошибка подключения к Remna API", parse_mode = "HTML" } ) }}
+    {{ STOP }}
+{{ END }}
+
+{{ IF !result_get.data && !result_get.devices && !result_get.response.data && !result_get.response.devices && !result_get.total && !result_get.response.total }}
+    {{ tg_api(sendMessage = { text = '⚠️ Remnawave ответил без списка и количества устройств. Сброс не выполнялся: проверьте формат ответа API и числовой ID услуги.', parse_mode = 'HTML'  }) }}
+    {{ STOP }}
+{{ END }}
+
+{{ devices = result_get.data || result_get.devices || result_get.response.data || result_get.response.devices || [] }}
+{{ apiTotal = result_get.total || result_get.response.total || devices.size || 0 }}
+{{ cachedTotal = service_data.hwid_total || 0 }}
+{{ IF apiTotal == 0 }}
+    {{ IF cachedTotal > 0 }}
+        {{ TEXT_ADMIN = BLOCK }}
+⚠️ <b>Число устройств не совпадает</b>
+
+👤 Пользователь: {{ target_user.full_name FILTER html }}
+📱 Услуга №{{ service_id }}
+💾 Сохранено в хранилище: {{ cachedTotal }}
+🌐 Remnawave вернул: 0
+
+Сброс не выполнялся. Сохранённый счётчик мог устареть либо API вернул другой формат данных. Проверьте ID Remnawave и ответ GET /api/hwid/devices/{userId}; затем обновите карточку услуги.
+        {{ END }}
+    {{ ELSE }}
+        {{ TEXT_ADMIN = 'ℹ️ У этой услуги нет активных HWID устройств по данным Remnawave. Сброс не выполнялся.' }}
+    {{ END }}
+    {{ tg_api(sendMessage = { text = TEXT_ADMIN, parse_mode = 'HTML', reply_markup = { inline_keyboard = [[{ text = '👤 Карточка пользователя', callback_data = 'admin:users:id ' _ target_user_id }], [{ text = '🏠 Админ-панель', callback_data = 'admin:menu' }]] } }) }}
+    {{ STOP }}
+{{ END }}
+
+{{# Один запрос на сброс; затем независимая проверка фактического остатка. #}}
+{{ result_delete_all = http.post(HOST _ '/api/hwid/devices/delete-all', 'headers', headers, 'content', { userId = uuid }) }}
+{{ result_after = http.get(URL_GET, 'headers', headers) }}
+{{ IF !result_after || result_after.error }}
+    {{ tg_api(sendMessage = { text = '⚠️ Запрос сброса отправлен, но проверить результат в Remnawave не удалось. Не повторяйте его вслепую.', parse_mode = 'HTML'  }) }}
+    {{ STOP }}
+{{ END }}
+{{ remaining_devices = result_after.data || result_after.devices || result_after.response.data || result_after.response.devices || [] }}
+{{ remaining_count = result_after.total || result_after.response.total || remaining_devices.size || 0 }}
+{{ IF remaining_count > 0 }}
+    {{ tg_api(sendMessage = { text = '⚠️ Сброс не подтверждён. Было устройств: ' _ apiTotal _ ', осталось: ' _ remaining_count _ '. Локальный счётчик не менялся.', parse_mode = 'HTML', reply_markup = { inline_keyboard = [[{ text = '👤 Карточка пользователя', callback_data = 'admin:users:id ' _ target_user_id }]] } }) }}
+    {{ STOP }}
+{{ END }}
+{{ deleted_count = apiTotal }}
+{{ service_data.hwid_total = 0 }}
+{{ service_data.hwidDevicesTotal = 0 }}
+{{ saved_hwid = target_user.storage.save(storage_key, service_data) }}
+
+{{ USE date }}
+{{ TEXT_ADMIN = BLOCK }}
+✅ <b>HWID устройства сброшены</b>
+
+━━━━━━━━━━━━━━━━━━━━
+👤 <b>Пользователь:</b>
+   • Имя: {{ target_user.full_name FILTER html }}
+   • Логин: {{ target_user.login FILTER html }}
+   • ID: {{ target_user.id }}
+
+📱 <b>Услуга:</b>
+   • Название: {{ target_service.name FILTER html }}
+   • ID: {{ target_service.user_service_id }}
+
+🔧 <b>Результат:</b>
+   • Найдено устройств: {{ apiTotal }}
+   • Удалено устройств: {{ deleted_count }}
+   • Осталось устройств: 0
+
+🕐 Время: {{ date.format(date.now, '%d.%m.%Y %H:%M:%S') }}
+━━━━━━━━━━━━━━━━━━━━
+{{ END }}
+
+{{ tg_api(
+    sendMessage = {
+        text = TEXT_ADMIN,
+        parse_mode = "HTML",
+        reply_markup = {
+            inline_keyboard = [
+                [{ text = "🔄 Сбросить другому", callback_data = "admin:reset_hwid" }],
+                [{ text = "👤 Профиль пользователя", callback_data = "admin:users:id " _ target_user.id }],
+                [{ text = "🏠 Админ-панель", callback_data = "admin:menu" }]
+            ]
+        }
+    }
+) }}
+
+{{# Уведомление пользователю }}
+{{ IF target_user.settings.telegram && target_user.settings.telegram.id }}
+    {{ TEXT_USER = BLOCK }}
+🔧 <b>Администратор сбросил все ваши HWID устройства!</b>
+
+━━━━━━━━━━━━━━━━━━━━
+📱 <b>Услуга:</b> {{ target_service.name }}
+🔢 <b>Удалено устройств:</b> {{ deleted_count }}
+
+⚠️ Все привязанные устройства были отвязаны.
+
+🔑 Необходимо настроить подключение заново.
+━━━━━━━━━━━━━━━━━━━━
+    {{ END }}
+    
+    {{ tg_api(
+        sendMessage = {
+            chat_id = target_user.settings.telegram.id,
+            parse_mode = "HTML",
+            text = TEXT_USER,
+            reply_markup = {
+                inline_keyboard = [
+                    [{ text = "🔑 Мои подписки", callback_data = "/list" }],
+                    [{ text = "🏠 Главное меню", callback_data = "/menu" }]
+                ]
+            }
+        }
+    ) }}
+{{ END }}
+
+{{# ================================ HWID MANAGEMENT =============================
+   Remnawave: GET /api/hwid/devices/{userId}; mutations via POST delete/delete-all.
+   ============================================================================ #}}
+{{# ── Устройства пользователя и сброс HWID ── #}}

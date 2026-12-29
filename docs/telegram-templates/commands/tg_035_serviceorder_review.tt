@@ -1,0 +1,33 @@
+{{# Шаблон tg_035_serviceorder_review: /serviceorder:review #}}
+
+{{# Тип: command; условие: CASE '/serviceorder:review' #}}
+
+{{# /serviceorder:review. Источник: docs/telegram-bot-template-vbios-local.txt:2120 #}}
+
+{{ IF callback_query.id }}{{ tg_api(deleteMessage = { message_id = message.message_id }) }}{{ END }}
+{{ USE date }}
+{{ funnelDay = date.format(date.now, '%Y%m%d') }}
+{{ funnelCount = cache.increment('shm:bot:funnel:order_review:' _ funnelDay, 2592000) }}
+{{ reviewTariff = null }}
+{{ FOR tariff IN ref(service.api_price_list('category', 'vpn%')) }}
+  {{ IF tariff.service_id == args.0 }}{{ reviewTariff = tariff }}{{ END }}
+{{ END }}
+{{ IF !reviewTariff.service_id }}
+  {{ tg_api(sendMessage = { text = '⚠️ Тариф больше недоступен. Вернитесь к списку и выберите актуальное предложение.', parse_mode = 'HTML', reply_markup = { inline_keyboard = [[{ text = '📋 К тарифам', callback_data = '/pricelist' }]] } }) }}
+  {{ STOP }}
+{{ END }}
+{{ confirmTariffName = reviewTariff.name FILTER html }}
+{{ orderConfirmText = BLOCK }}
+🧾 <b>Подтвердите заказ</b>
+
+📦 Тариф: {{ confirmTariffName }}
+💰 Стоимость: <b>{{ reviewTariff.cost }} ₽</b>
+💳 Баланс: <b>{{ user.balance || 0 }} ₽</b>
+
+Нажмите «Заказать», чтобы отправить заказ в {{ config.company.name }}. На этом шаге деньги ещё не зачисляются.
+{{ END }}
+{{ tg_api(sendMessage = { text = orderConfirmText, parse_mode = 'HTML', reply_markup = { inline_keyboard = [
+  [{ text = '✅ Заказать тариф', callback_data = '/serviceorder ' _ reviewTariff.service_id }],
+  [{ text = '⬅️ Назад к тарифу', callback_data = '/tariff ' _ reviewTariff.service_id }],
+  [{ text = '🏠 Главное меню', callback_data = '/menu' }]
+] } }) }}

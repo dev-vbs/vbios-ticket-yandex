@@ -1,0 +1,60 @@
+{{# Шаблон tg_165_growth_season: /growth:season #}}
+
+{{# Тип: command; условие: CASE '/growth:season' #}}
+
+{{# /growth:season. Источник: docs/telegram-bot-template-vbios-local.txt:7601 #}}
+
+{{ USE date }}
+{{ season = config.growth.season || {} }}
+{{ seasonToday = date.format(date.now, '%Y%m%d') }}
+{{ IF !season.enabled || !season.start || !season.finish || seasonToday < season.start || seasonToday > season.finish }}
+  {{ TEXT = BLOCK }}
+📅 <b>Сезонная акция</b>
+
+😔 Сейчас нет активной сезонной акции.
+
+🔔 Следите за новостями — мы обязательно порадуем вас бонусами!
+  {{ END }}
+  {
+    "editMessageText": {
+      "message_id": {{ message.message_id }},
+      "text": {{ toJson(TEXT) }},
+      "parse_mode": "HTML",
+      "reply_markup": { "inline_keyboard": [[{ "text": "⬅️ Назад", "callback_data": "/growth" }]] }
+    }
+  }
+{{ ELSIF user.settings.growthSeasonClaimed }}
+  {{ TEXT = BLOCK }}
+✅ <b>Бонус уже получен</b>
+
+🎁 Сезонный бонус был начислен ранее.
+  {{ END }}
+  {
+    "editMessageText": {
+      "message_id": {{ message.message_id }},
+      "text": {{ toJson(TEXT) }},
+      "parse_mode": "HTML",
+      "reply_markup": { "inline_keyboard": [[{ "text": "⬅️ Назад", "callback_data": "/growth" }]] }
+    }
+  }
+{{ ELSE }}
+  {{ seasonBonus = season.bonus || 10 }}
+  {{ user.set_bonus('bonus', seasonBonus, 'comment', {'msg' => 'Сезонная акция'}) }}
+  {{ user.set_settings({'growthSeasonClaimed' => 1}) }}
+  {{ TEXT = BLOCK }}
+🔥 <b>Сезонный бонус получен!</b> 🎉
+
+💰 На баланс начислено <b>{{ seasonBonus }} ₽</b> бонусами.
+  {{ END }}
+  {
+    "editMessageText": {
+      "message_id": {{ message.message_id }},
+      "text": {{ toJson(TEXT) }},
+      "parse_mode": "HTML",
+      "reply_markup": { "inline_keyboard": [
+        [{ "text": "💳 Выбрать тариф", "callback_data": "/tariffs" }],
+        [{ "text": "⬅️ Назад", "callback_data": "/growth" }]
+      ] }
+    }
+  }
+{{ END }}

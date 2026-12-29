@@ -1,0 +1,17 @@
+{{# Шаблон tg_007_pricelist_test: /pricelist_test #}}
+
+{{# Тип: command; условие: CASE '/pricelist_test' #}}
+
+{{# /pricelist_test. Источник: docs/telegram-bot-template-vbios-local.txt:918 #}}
+
+{{ tg_api( deleteMessage = { message_id = message.message_id } ) }}
+{{ my_vars = {
+     args0 = args.0
+     bot_message_id = message.message_id
+     }
+}}
+        {{ tpl.id('pricelist_test').parse('vars', my_vars) }}
+{{ # Конец pricelist_test с переданными переменными }}
+
+
+{{# ── Профиль, пароль кабинета и привязка телефона ── #}}

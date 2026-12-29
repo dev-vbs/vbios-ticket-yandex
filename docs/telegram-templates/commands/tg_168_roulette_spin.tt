@@ -1,0 +1,7 @@
+{{# Шаблон tg_168_roulette_spin: /roulette:spin #}}
+
+{{# Тип: command; условие: CASE '/roulette:spin' #}}
+
+{{# /roulette:spin. Источник: docs/telegram-bot-template-vbios-local.txt:7741 #}}
+
+{{ tg_api(answerCallbackQuery = { callback_query_id = callback_query.id, text = '🎡 Запускайте рулетку через Web App — результат выбирается и начисляется сервером.', show_alert = true }) }}

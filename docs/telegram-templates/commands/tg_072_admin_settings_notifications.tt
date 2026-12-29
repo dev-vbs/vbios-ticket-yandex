@@ -1,0 +1,62 @@
+{{# Шаблон tg_072_admin_settings_notifications: admin:settings:notifications #}}
+
+{{# Тип: command; условие: CASE 'admin:settings:notifications' #}}
+
+{{# admin:settings:notifications. Источник: docs/telegram-bot-template-vbios-local.txt:3503 #}}
+
+{{# Общие определения, необходимые этому шаблону. #}}
+
+{{ MACRO redirect BLOCK }}
+    {
+        "shmRedirectCallback": { "callback_data": {{ toJson(callback) }} }
+    }
+    {{ STOP }}
+{{ END }}
+
+{{ MACRO sendAlert BLOCK }}
+    {
+        "answerCallbackQuery": {
+            "callback_query_id": {{ toJson(callback_query.id) }},
+            "parse_mode":"HTML",
+            "text": {{ toJson(errtext) }},
+            "show_alert": true
+        }
+    }
+    {{ IF redirect }}
+        ,{
+            "shmRedirectCallback": {
+                "callback_data": {{ toJson(redirect) }}
+            }
+        }
+    {{ END }}
+    {{ STOP }}
+{{ END }}
+
+{{ BLOCK checkAdminRights }}
+    {{ IF user.settings.role != "admin" && user.settings.role != "moderator" }}
+        {{ sendAlert(code=403, errtext='⭕️ Раздел закрыт', redirect=mainMenuCmd) }}
+    {{ END }}
+{{ END }}
+
+{{ MACRO adminAudit BLOCK }}
+    {{ logger.info('telegram_admin action=' _ action _ ' actor=' _ user.id _ ' args=' _ (args.join(' '))) }}
+{{ END }}
+
+{{ PROCESS checkAdminRights }}
+{{ IF callback_query.id }}{{ tg_api(deleteMessage = { message_id = message.message_id }) }}{{ END }}
+{{ adminAudit(action='admin:settings:notifications') }}
+{{ notificationThreshold = config.growth.low_balance_threshold || 50 }}
+{{ TEXT = BLOCK }}
+🔔 <b>Настройки умных уведомлений</b>
+
+💰 Порог низкого баланса: <b>{{ notificationThreshold }} ₽</b>
+⏰ Уведомление об окончании: <b>за 3 дня</b>
+📱 HWID: <b>после успешного удаления устройства</b>
+
+Порог изменяется в конфигурации SHM:
+<code>growth.low_balance_threshold = 50</code>
+{{ END }}
+{{ tg_api(sendMessage = { text = TEXT, parse_mode = 'HTML', reply_markup = { inline_keyboard = [
+  [{ text = '⚙️ Основные настройки', callback_data = 'admin:settings' }],
+  [{ text = '⬅️ Система', callback_data = 'admin:menu:system' }]
+] } }) }}

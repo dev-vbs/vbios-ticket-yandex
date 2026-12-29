@@ -1,0 +1,124 @@
+{{# Шаблон tg_112_admin_users_id_bonuses: admin:users:id:bonuses #}}
+
+{{# Тип: command; условие: CASE 'admin:users:id:bonuses' #}}
+
+{{# admin:users:id:bonuses. Источник: docs/telegram-bot-template-vbios-local.txt:5327 #}}
+
+{{# Общие определения, необходимые этому шаблону. #}}
+
+{{ MACRO redirect BLOCK }}
+    {
+        "shmRedirectCallback": { "callback_data": {{ toJson(callback) }} }
+    }
+    {{ STOP }}
+{{ END }}
+
+{{ MACRO sendAlert BLOCK }}
+    {
+        "answerCallbackQuery": {
+            "callback_query_id": {{ toJson(callback_query.id) }},
+            "parse_mode":"HTML",
+            "text": {{ toJson(errtext) }},
+            "show_alert": true
+        }
+    }
+    {{ IF redirect }}
+        ,{
+            "shmRedirectCallback": {
+                "callback_data": {{ toJson(redirect) }}
+            }
+        }
+    {{ END }}
+    {{ STOP }}
+{{ END }}
+
+{{ BLOCK checkAdminRights }}
+    {{ IF user.settings.role != "admin" && user.settings.role != "moderator" }}
+        {{ sendAlert(code=403, errtext='⭕️ Раздел закрыт', redirect=mainMenuCmd) }}
+    {{ END }}
+{{ END }}
+
+{{ MACRO checkModeratorRights BLOCK }}
+    {{ IF user.settings.role == "moderator" && user.settings.moderate.$right != 1 }}
+        {{ sendAlert(code=403, errtext="⭕️ Доступ запрещён!", redirect=mainMenuCmd) }}
+    {{ END }}
+{{ END }}
+
+{{ tg_api( deleteMessage = { message_id = message.message_id } ) }}
+
+{{
+    # Проверка прав администратора или модератора
+    PROCESS checkAdminRights;
+    checkModeratorRights(right="listBonus");
+
+    # Параметры пагинации
+    limit = 5;
+    offset = args.1 || 0;
+
+    # Получаем данные пользователя и бонусы
+    userData = user.id(args.0);
+    userBonuses = ref(bonus.list_for_api('admin', 1, 'limit', limit, 'offset', offset, 'filter', {"user_id" = userData.user_id}));
+}}
+
+{{ TEXT = BLOCK }}
+👨‍💻 <b>Управление бонусами</b> пользователя {{ userData.full_name.replace('"', '\"') }} ({{ userData.user_id }}) 🧑
+
+🎁 Баланс бонусов: {{ userData.get_bonus }} руб.
+{{ END }}
+
+{{ buttons = [] }}
+
+{{# Список бонусов }}
+{{ FOR item in userBonuses }}
+{{ buttons.push(
+    [
+        { text = "(ID: " _ item.id _ "), " _ item.bonus _ " руб., " _ item.date,
+          callback_data = "admin:bonuses:id " _ item.id _ " " _ offset }
+    ]
+) }}
+{{ END }}
+
+{{# Кнопки пагинации }}
+{{ IF offset > 0 }}
+{{ buttons.push(
+    [
+        { text = "⬅️ Назад", callback_data = "admin:users:id:bonuses " _ userData.user_id _ " " _ (offset - limit) }
+    ]
+) }}
+{{ END }}
+
+{{ IF userBonuses.size == limit }}
+{{ buttons.push(
+    [
+        { text = "Ещё ➡️", callback_data = "admin:users:id:bonuses " _ userData.user_id _ " " _ (offset + limit) }
+    ]
+) }}
+{{ END }}
+
+{{# Добавление бонусов }}
+{{ IF user.settings.role == 'admin' || user.settings.moderate.addBonus == 1 }}
+{{ buttons.push([{ text = "➕ Добавить бонусы", callback_data = "admin:bonuses:add " _ userData.user_id }]) }}
+{{ END }}
+
+{{# Навигация обратно к пользователю }}
+{{ buttons.push(
+    [
+        { text = "⬅️ Информация о пользователе", callback_data = "admin:users:id " _ userData.user_id }
+    ]
+) }}
+
+{{# Основное меню }}
+{{ buttons.push(
+    [
+        { text = "👨‍💻 Меню " _ (user.settings.role == 'admin' ? 'администратора' : 'модератора'), callback_data = "admin:menu" },
+        { text = "🏠 Главное меню", callback_data = "/menu" }
+    ]
+) }}
+
+{{ tg_api(
+    sendMessage = {
+        text = TEXT,
+        parse_mode = "HTML",
+        reply_markup = { inline_keyboard = buttons }
+    }
+) }}

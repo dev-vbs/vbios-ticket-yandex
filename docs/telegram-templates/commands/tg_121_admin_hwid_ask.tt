@@ -1,0 +1,13 @@
+{{# Шаблон tg_121_admin_hwid_ask: admin:hwid:ask #}}
+
+{{# Тип: command; условие: CASE 'admin:hwid:ask' #}}
+
+{{# admin:hwid:ask. Источник: docs/telegram-bot-template-vbios-local.txt:5747 #}}
+
+{{ IF user.settings.role != 'admin' }}{{ STOP }}{{ END }}
+{{ target_id = args.0 || '' }}{{ service_id = args.1 || '' }}{{ token = args.2 || '' }}
+{{ IF !callback_query.id || !target_id.match('^[0-9]+$') || !service_id.match('^[0-9]+$') || !token.match('^[0-9]+$') }}{{ STOP }}{{ END }}
+{{ key = 'shm:admin:hwid:' _ user.id _ ':' _ target_id _ ':' _ service_id _ ':' _ token }}
+{{ IF !cache.get(key) }}{{ tg_api(sendMessage = { text = '⚠️ Кнопка устарела. Обновите список устройств.' }) }}{{ STOP }}{{ END }}
+{{ tg_api(sendMessage = { text = '⚠️ Удалить выбранное устройство пользователя #' _ target_id _ ' из услуги #' _ service_id _ '?', reply_markup = { inline_keyboard = [[{ text = '🗑️ Удалить', callback_data = 'admin:hwid:del ' _ target_id _ ' ' _ service_id _ ' ' _ token }], [{ text = '⬅️ Отмена', callback_data = 'admin:hwid:list ' _ target_id _ ' ' _ service_id }]] } }) }}
+{{ STOP }}

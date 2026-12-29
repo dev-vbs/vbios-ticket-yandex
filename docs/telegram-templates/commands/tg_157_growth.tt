@@ -1,0 +1,35 @@
+{{# Шаблон tg_157_growth: /growth #}}
+
+{{# Тип: command; условие: CASE '/growth' #}}
+
+{{# /growth. Источник: docs/telegram-bot-template-vbios-local.txt:7230 #}}
+
+{{ growthButtons = [
+  [{ text = '🎄 Новогодний подарок', callback_data = '/newyear' }],
+  [{ text = '🤝 Пригласить друга', callback_data = '/growth:share' }],
+  [{ text = '🎡 Ежедневный бонус', callback_data = '/growth:roulette' }],
+  [{ text = '✅ Квест новичка', callback_data = '/growth:quest' }],
+  [{ text = '📣 Пробный VPN за подписку', callback_data = '/growth:channel' }],
+  [{ text = '📢 Партнёрская ссылка', callback_data = '/growth:partner' }],
+  [{ text = '🔥 Сезонная акция', callback_data = '/growth:season' }],
+  [{ text = '🏆 Рейтинг приглашений', callback_data = '/growth:leaderboard' }],
+  [{ text = '🏠 Главное меню', callback_data = '/menu' }]
+] }}
+{{ TEXT = BLOCK }}
+🚀 <b>Бонусы и приглашения</b>
+
+💎 Приглашайте друзей, выполняйте простые задания и получайте бонусы на баланс.
+
+✨ <b>Что доступно:</b>
+🤝 Реферальные ссылки
+🎡 Ежедневные бонусы
+✅ Квесты для новичков
+🏆 Рейтинг приглашений
+{{ END }}
+{{ tg_api(sendMessage = {
+  text = TEXT,
+  parse_mode = 'HTML',
+  reply_markup = { inline_keyboard = growthButtons }
+}) }}
+
+{{# ── Новогодний подарок новым пользователям ── #}}

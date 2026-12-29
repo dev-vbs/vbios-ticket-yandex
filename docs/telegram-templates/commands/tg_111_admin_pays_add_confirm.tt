@@ -1,0 +1,39 @@
+{{# Шаблон tg_111_admin_pays_add_confirm: admin:pays:add:confirm #}}
+
+{{# Тип: command; условие: CASE 'admin:pays:add:confirm' #}}
+
+{{# admin:pays:add:confirm. Источник: docs/telegram-bot-template-vbios-local.txt:5298 #}}
+
+{{# Общие определения, необходимые этому шаблону. #}}
+
+{{ MACRO adminAudit BLOCK }}
+    {{ logger.info('telegram_admin action=' _ action _ ' actor=' _ user.id _ ' args=' _ (args.join(' '))) }}
+{{ END }}
+
+{{ IF !callback_query.id || !message.message_id || !args.0 || !args.0.match('^[1-9][0-9]*$') ||
+      !args.1 || !args.1.match('^([1-9][0-9]{0,5})(\.[0-9]{1,2})?$') || args.1 > 1000000 }}
+  {{ tg_api(sendMessage = { text = 'Некорректное подтверждение. Вернитесь к карточке пользователя.', parse_mode = 'HTML'  }) }}
+  {{ STOP }}
+{{ END }}
+{{ client = user.id(args.0) }}
+{{ IF !client.id }}{{ tg_api(sendMessage = { text = 'Пользователь не найден.', parse_mode = 'HTML'  }) }}{{ STOP }}{{ END }}
+{{ claimKey = 'shm:admin:pay:confirm:' _ message.chat.id _ ':' _ message.message_id }}
+{{ claim = cache.increment(claimKey, 2592000) }}
+{{ IF claim != 1 }}
+  {{ tg_api(sendMessage = { text = 'ℹ️ Это подтверждение уже использовано. Проверьте историю платежей пользователя.', parse_mode = 'HTML',
+      reply_markup = { inline_keyboard = [[{ text = '💳 История пользователя', callback_data = 'admin:users:id:pays ' _ client.id }]] } }) }}
+  {{ STOP }}
+{{ END }}
+{{ paymentKey = 'telegram_admin_pay_' _ message.chat.id _ '_' _ message.message_id }}
+{{ adminComment = user.settings.creditComment || 'Ручное начисление через бот, администратор #' _ user.id }}
+{{ payment = client.payment('money', args.1, 'pay_system_id', 'manual', 'uniq_key', paymentKey,
+    'comment', adminComment) }}
+{{ IF payment.id }}
+  {{ ret = user.set_settings({'creditComment' => '', 'pendingCreditUserId' => '', 'pendingCreditAmount' => ''}) }}
+  {{ adminAudit(action='admin:pays:add:confirm') }}
+  {{ tg_api(sendMessage = { text = '✅ Зачислено ' _ args.1 _ ' ₽ пользователю #' _ client.id _ '. Платёж №' _ payment.id _ '.', parse_mode = 'HTML',
+      reply_markup = { inline_keyboard = [[{ text = '💳 Платежи пользователя', callback_data = 'admin:users:id:pays ' _ client.id }], [{ text = '🏠 Админ-панель', callback_data = 'admin:menu' }]] } }) }}
+{{ ELSE }}
+  {{ logger.error('Admin manual payment failed: user=' _ client.id _ ' amount=' _ args.1 _ ' key=' _ paymentKey) }}
+  {{ tg_api(sendMessage = { text = '⚠️ Система не подтвердила зачисление. Перед повтором проверьте историю платежей и журнал сервера.', parse_mode = 'HTML'  }) }}
+{{ END }}

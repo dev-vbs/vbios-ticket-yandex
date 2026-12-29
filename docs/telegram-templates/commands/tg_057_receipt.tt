@@ -1,0 +1,26 @@
+{{# Шаблон tg_057_receipt: /receipt #}}
+
+{{# Тип: command; условие: CASE '/receipt' #}}
+
+{{# /receipt. Источник: docs/telegram-bot-template-vbios-local.txt:2959 #}}
+
+{{ receiptState = user.set_settings({ 'state' => 'awaiting_receipt' }) }}
+{{ tg_api(deleteMessage = { message_id = message.message_id }) }}
+
+{{ TEXT = BLOCK }}
+📸 <b>Прикрепите квитанцию одним сообщением</b>
+
+✅ Подойдёт фото, скриншот, PNG/JPEG или PDF.
+🔎 Проверьте, что читаются сумма, дата и реквизиты перевода.
+
+📨 После успешной передачи бот пришлёт номер квитанции.
+⏳ Баланс пополнится только после проверки платежа администратором.
+  {{ END }}
+{{ tg_api(sendMessage = {
+    text = TEXT,
+    parse_mode = 'HTML',
+    reply_markup = { inline_keyboard = [
+        [{ text = '✖️ Отмена', callback_data = '/receipt:cancel' }],
+        [{ text = '🏠 Главное меню', callback_data = '/menu' }]
+    ] }
+}) }}

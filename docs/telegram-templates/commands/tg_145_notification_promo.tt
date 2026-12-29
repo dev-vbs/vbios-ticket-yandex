@@ -1,0 +1,51 @@
+{{# Шаблон tg_145_notification_promo: notification:promo #}}
+
+{{# Тип: command; условие: CASE 'notification:promo' #}}
+
+{{# notification:promo. Источник: docs/telegram-bot-template-vbios-local.txt:6852 #}}
+
+{{# Общие определения, необходимые этому шаблону. #}}
+
+{{ MACRO notification BLOCK }}
+    {
+        "sendMessage": {
+            "parse_mode": "HTML",
+            "text": {{ toJson(TEXT) }},
+            "reply_markup": {
+            {{ IF force == 1 }}
+                "force_reply": true,
+                "input_field_placeholder": {{ toJson(placeholder) }}
+            {{ END }}
+            {{ IF BUTTONS }}
+                "inline_keyboard": [
+                    {{ BUTTONS }}
+                ]
+            {{ END }}
+            }
+        }
+    }
+{{ END }}
+
+{{ TEXT = BLOCK }}
+🎁 <b>Подарок по промокоду активирован!</b>
+
+Проверьте сообщение от бота и бонусный баланс или список услуг.
+{{ END }}
+
+{{ BUTTONS = BLOCK }}
+    [
+        {
+            "text": "👤 Личный кабинет",
+            "callback_data": "/profile"
+        }
+    ],
+    [
+        {
+            "text": "🏠 Главное меню",
+            "callback_data": "/menu"
+        }
+    ]
+{{ END }}
+{{ notification(TEXT=TEXT, BUTTONS=BUTTONS) }}
+
+{{# ── Промокоды и подарки ── #}}

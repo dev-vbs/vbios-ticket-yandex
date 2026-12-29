@@ -1,0 +1,104 @@
+{{# Шаблон tg_081_job_prolongate: job_prolongate #}}
+
+{{# Тип: command; условие: CASE 'job_prolongate' #}}
+
+{{# job_prolongate. Источник: docs/telegram-bot-template-vbios-local.txt:3782 #}}
+
+{{ IF user.settings.role != 'admin' && !(user.settings.role == 'moderator' && user.settings.moderate.services == 1) }}
+    {{ tg_api(sendMessage = { text = '⛔ Недостаточно прав для этой команды.', parse_mode = 'HTML'  }) }}
+    {{ STOP }}
+{{ END }}
+{{ tg_api( deleteMessage = { message_id = message.message_id } ) }}
+
+{{ USE date }}
+{{ now = date.format(date.now, '%Y-%m-%d') }}
+{{ current_month = date.format(date.now, '%Y-%m') }}
+
+{{ period = params.period || '600' }}
+{{ job_title = params.title || 'prolongate services' }}
+
+{{ services_prolongated = 0 }}
+{{ services_failed = 0 }}
+{{ services_active = 0 }}
+{{ services_near_expiry = 0 }}
+{{ services_expired = 0 }}
+
+{{ prolongation_days = period.to_i / 1440 }} 
+{{ IF prolongation_days == 0 }}
+    {{ prolongation_days = 1 }}
+{{ END }}
+
+{{ services = ref(user.services.list_for_api('admin', 1, 'limit', 0)) }}
+{{ FOR service IN services }}
+    {{ expire_ts = service.expire ? date.timestamp(service.expire) : 0 }}
+    {{ current_ts = date.timestamp(date.now) }}
+
+    {{ IF service.status == "ACTIVE" }}
+        {{ services_active = services_active + 1 }}
+        {{ IF expire_ts && expire_ts <= (current_ts + 7 * 24 * 60 * 60) && expire_ts > current_ts }}
+            {{ services_near_expiry = services_near_expiry + 1 }}
+            {{ new_expire_date = date.format(date.addDays(service.expire, prolongation_days), '%Y-%m-%d %H:%M:%S') }}
+            {{ result = ref(user.services.update(service.id, { 'expire' => new_expire_date })) }}
+            {{ IF result.success }}
+                {{ services_prolongated = services_prolongated + 1 }}
+            {{ ELSE }}
+                {{ services_failed = services_failed + 1 }}
+            {{ END }}
+        {{ END }}
+    {{ ELSIF service.status == "EXPIRED" }}
+        {{ services_expired = services_expired + 1 }}
+    {{ END }}
+{{ END }}
+
+{{ sum_prolongation_revenue = 0 }}
+{{ arr_payments = ref(user.pays.list_for_api('admin', 1, 'limit', 0, 'filter', { 'date' => now _ '%', 'type' => 'prolongation' })) }}
+{{ FOR item IN arr_payments }}
+    {{ IF item.pay_system_id == 'yookassa' }}
+        {{ sum_prolongation_revenue = sum_prolongation_revenue + (item.money || 0) }}
+    {{ END }}
+{{ END }}
+
+{{ TEXT = BLOCK }}
+#job_prolongate
+<b>📊 ОТЧЕТ ПО ПРОДЛЕНИЮ ПОДПИСОК НА <code>{{ now }}</code></b> 🗓️
+
+<b>🔄 РЕЗУЛЬТАТЫ ПРОДЛЕНИЯ (ПЕРИОД: {{ period }} минут)</b> ⏱️
+├ ✅ Успешно продлено: <code>{{ services_prolongated }}</code> подписок  
+├ ❌ Не удалось продлить: <code>{{ services_failed }}</code> подписок  
+├ 💰 Выручка от продлений сегодня: <code>{{ sum_prolongation_revenue }}</code> ₽  
+
+<b>📈 СТАТИСТИКА ПОДПИСОК</b> 📊
+├ 🟢 Всего активных: <code>{{ services_active }}</code>  
+├ ⏳ Заканчиваются (7 дней): <code>{{ services_near_expiry }}</code>  
+├ 🛑 Истекшие: <code>{{ services_expired }}</code>  
+
+<b>ℹ️ ДЕТАЛИ</b> ℹ️
+└ 📋 Задача: <code>{{ job_title }}</code>  
+└ ⏳ Период продления: <code>{{ prolongation_days }}</code> дней
+
+<b>👉 Выберите действие:</b> 🔽
+{{ END }}
+
+{{ buttons = [] }}
+
+{{ buttons.push(
+    [
+        { text = "🔄 Повторить продление", callback_data = "job_prolongate " _ period },
+        { text = "⬅️ Вернуться в меню", callback_data = "admin:menu" }
+    ]
+) }}
+
+{{ buttons.push(
+    [
+        { text = "🏠 Главное меню", callback_data = "/menu" }
+    ]
+) }}
+
+{{ tg_api(
+    sendMessage = {
+        text = TEXT,
+        parse_mode = "HTML",
+        reply_markup = { inline_keyboard = buttons },
+        edit = (cmd == 'job_prolongate' ? 1 : 0)
+    }
+) }}

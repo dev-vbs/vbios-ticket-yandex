@@ -1,0 +1,7 @@
+{{# Шаблон tg_076_admin_spool_pause: admin:spool:pause #}}
+
+{{# Тип: command; условие: CASE 'admin:spool:pause' #}}
+
+{{# admin:spool:pause. Источник: docs/telegram-bot-template-vbios-local.txt:3671 #}}
+
+{{ tg_api(sendMessage = { text = 'Архивные задачи нельзя приостановить.', parse_mode = 'HTML'  }) }}

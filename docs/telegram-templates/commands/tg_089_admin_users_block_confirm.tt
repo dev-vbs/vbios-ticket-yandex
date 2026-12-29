@@ -1,0 +1,28 @@
+{{# Шаблон tg_089_admin_users_block_confirm: admin:users:block:confirm #}}
+
+{{# Тип: command; условие: CASE 'admin:users:block:confirm' #}}
+
+{{# admin:users:block:confirm. Источник: docs/telegram-bot-template-vbios-local.txt:4403 #}}
+
+{{# Общие определения, необходимые этому шаблону. #}}
+
+{{ MACRO adminAudit BLOCK }}
+    {{ logger.info('telegram_admin action=' _ action _ ' actor=' _ user.id _ ' args=' _ (args.join(' '))) }}
+{{ END }}
+
+{{ IF !args.0 || !args.0.match('^[1-9][0-9]*$') || (args.1 != '0' && args.1 != '1') }}{{ STOP }}{{ END }}
+{{ targetUser = user.id(args.0) }}
+{{ IF !targetUser.id || targetUser.id == user.id }}{{ STOP }}{{ END }}
+{{ desiredBlock = args.1 }}
+{{ IF targetUser.block == desiredBlock }}
+  {{ tg_api(sendMessage = { text = 'ℹ️ Доступ пользователя #' _ targetUser.id _ ' уже имеет этот статус.', parse_mode = 'HTML', reply_markup = { inline_keyboard = [[{ text = '👤 Карточка', callback_data = 'admin:users:id ' _ targetUser.id }]] } }) }}
+{{ ELSE }}
+  {{ changed = targetUser.set('block', desiredBlock) }}
+  {{ IF changed }}
+    {{ adminAudit(action='admin:users:block:confirm') }}
+    {{ tg_api(sendMessage = { text = (desiredBlock == 1 ? '🔴 Доступ заблокирован.' : '🟢 Доступ восстановлен.') _ ' Пользователь #' _ targetUser.id,
+        reply_markup = { inline_keyboard = [[{ text = '👤 Открыть карточку', callback_data = 'admin:users:id ' _ targetUser.id }]] } }) }}
+  {{ ELSE }}
+    {{ tg_api(sendMessage = { text = 'Не удалось изменить доступ. Проверьте журнал сервера.', parse_mode = 'HTML'  }) }}
+  {{ END }}
+{{ END }}

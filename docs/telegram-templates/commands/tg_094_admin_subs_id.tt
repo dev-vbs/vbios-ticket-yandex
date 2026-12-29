@@ -1,0 +1,160 @@
+{{# Шаблон tg_094_admin_subs_id: admin:subs:id #}}
+
+{{# Тип: command; условие: CASE 'admin:subs:id' #}}
+
+{{# admin:subs:id. Источник: docs/telegram-bot-template-vbios-local.txt:4619 #}}
+
+{{# Общие определения, необходимые этому шаблону. #}}
+
+{{ MACRO delete BLOCK }}
+    {{ validMessageIds = [] }}
+    {{ FOREACH id IN msgID }}
+        {{ IF id && id.match('^\\d+$') }}{{ validMessageIds.push(id) }}{{ END }}
+    {{ END }}
+    {{ IF validMessageIds.size }}
+    {
+        "deleteMessages": {
+            "chat_id": {{ toJson(tg.chat_id) }},
+            "message_ids": {{ toJson(validMessageIds) }}
+        }
+    },
+    {{ END }}
+{{ END }}
+
+{{ MACRO redirect BLOCK }}
+    {
+        "shmRedirectCallback": { "callback_data": {{ toJson(callback) }} }
+    }
+    {{ STOP }}
+{{ END }}
+
+{{ MACRO sendAlert BLOCK }}
+    {
+        "answerCallbackQuery": {
+            "callback_query_id": {{ toJson(callback_query.id) }},
+            "parse_mode":"HTML",
+            "text": {{ toJson(errtext) }},
+            "show_alert": true
+        }
+    }
+    {{ IF redirect }}
+        ,{
+            "shmRedirectCallback": {
+                "callback_data": {{ toJson(redirect) }}
+            }
+        }
+    {{ END }}
+    {{ STOP }}
+{{ END }}
+
+{{ BLOCK checkAdminRights }}
+    {{ IF user.settings.role != "admin" && user.settings.role != "moderator" }}
+        {{ sendAlert(code=403, errtext='⭕️ Раздел закрыт', redirect=mainMenuCmd) }}
+    {{ END }}
+{{ END }}
+
+{{ MACRO checkModeratorRights BLOCK }}
+    {{ IF user.settings.role == "moderator" && user.settings.moderate.$right != 1 }}
+        {{ sendAlert(code=403, errtext="⭕️ Доступ запрещён!", redirect=mainMenuCmd) }}
+    {{ END }}
+{{ END }}
+
+{{ tg_api( deleteMessage = { message_id = message.message_id } ) }}
+
+{{
+    # Проверка прав администратора или модератора
+    PROCESS checkAdminRights;
+    checkModeratorRights(right="listSubs");
+
+    # Переменные
+    USE date;
+    userData = user.id(args.1);
+    userService = userData.us.id(args.0);
+    userServiceData = service.id(userService.service_id);
+    userServiceNext = service.id(userService.next);
+
+    userSubUrl = userData.storage.read('name', config.remna.storage_prefix _ userService.user_service_id).response.subscriptionUrl
+                 || userData.storage.read('name', config.remna.storage_prefix _ userService.user_service_id).subscription_url
+                 || "https://notfound.com";
+
+    subData = http.get(userSubUrl _ '/info');
+}}
+
+{{ TEXT = BLOCK }}
+🔐 <b>Подписка {{ userServiceData.name }}</b> пользователя {{ userData.full_name.replace('"', '\"') }} ({{ userData.user_id }}) 🧑
+
+🆔 ID: {{ userService.user_service_id }}
+💸 ID списания: {{ userService.withdraw_id }}
+🔄 Статус: {{ userService.status }}
+📅 Создана: {{ userService.created }}
+⏰ Заканчивается: {{ userService.expire }}
+📋 Следующий тариф: {{ userServiceNext.name }}
+
+🌐 Последний онлайн: {{ subData.online_at ? date.format(subData.online_at, '%d.%m.%Y %R') : 'нет информации' }}
+{{ END }}
+
+{{ buttons = [] }}
+
+{{# Ссылка на веб-приложение подписки }}
+{{ buttons.push(
+    [
+        { text = "🔗 Подписка " _ userService.user_service_id _ " - " _ userServiceData.name,
+          url = userSubUrl }
+    ]
+) }}
+
+{{# Кнопка блокировки/активации или ожидания }}
+{{ IF (user.settings.role == 'admin' || user.settings.moderate.changeSubs == 1) && (userService.status == 'ACTIVE' || userService.status == 'BLOCK') }}
+{{ buttons.push(
+    [
+        { text = (userService.status == 'ACTIVE' ? "🔴 Заблокировать" : "🟢 Активировать"),
+          callback_data = "admin:subs:change:status " _ userService.user_service_id }
+    ]
+) }}
+{{ ELSIF userService.status == 'PROGRESS' }}
+{{ buttons.push(
+    [
+        { text = "⏳ Ожидание (обновите)",
+          callback_data = "admin:subs:id " _ userService.user_service_id _ " " _ userData.user_id }
+    ]
+) }}
+{{ END }}
+
+{{# Кнопка удаления подписки если BLOCK или NOT PAID }}
+{{ IF (user.settings.role == 'admin' || user.settings.moderate.deleteSubs == 1) && (userService.status == 'BLOCK' || userService.status == 'NOT PAID') }}
+{{ buttons.push(
+    [
+        { text = "❌ Удалить подписку", callback_data = "admin:subs:delete " _ userService.user_service_id }
+    ]
+) }}
+{{ END }}
+
+{{# Остальные кнопки управления подпиской }}
+{{ buttons.push(
+    [{ text = "🫰 Информация о списании", callback_data = "admin:withdraws:id " _ userService.withdraw_id }]
+) }}
+{{ IF user.settings.role == 'admin' || user.settings.moderate.changeSubs == 1 }}
+{{ buttons.push([{ text = "⎘ Сменить текущ. тариф", callback_data = "admin:subs:change:current " _ userService.user_service_id }]) }}
+{{ buttons.push([{ text = "⎘ Сменить след. тариф", callback_data = "admin:subs:change:next " _ userService.user_service_id }]) }}
+{{ END }}
+
+{{# Навигация назад }}
+{{ buttons.push(
+    [{ text = "⬅️ Назад", callback_data = "admin:users:id:subs " _ userData.user_id }]
+) }}
+
+{{# Навигационные кнопки меню }}
+{{ buttons.push(
+    [
+        { text = "👨‍💻 Меню " _ (user.settings.role == 'admin' ? 'администратора' : 'модератора'), callback_data = "admin:menu" },
+        { text = "🏠 Главное меню", callback_data = "/menu" }
+    ]
+) }}
+
+{{ tg_api(
+    sendMessage = {
+        text = TEXT,
+        parse_mode = "HTML",
+        reply_markup = { inline_keyboard = buttons }
+    }
+) }}

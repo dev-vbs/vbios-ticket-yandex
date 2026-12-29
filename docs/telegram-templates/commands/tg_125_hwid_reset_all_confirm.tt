@@ -1,0 +1,27 @@
+{{# Шаблон tg_125_hwid_reset_all_confirm: /hwid_reset_all_confirm #}}
+
+{{# Тип: command; условие: CASE '/hwid_reset_all_confirm' #}}
+
+{{# /hwid_reset_all_confirm. Источник: docs/telegram-bot-template-vbios-local.txt:6092 #}}
+
+{{ safety_target = args.0 }}
+{{ safety_nonce = cache.increment('vbios:confirm:seq:' _ user.id, 86400) }}
+{{ safety_key = 'vbios:confirm:' _ user.id _ ':reset:' _ safety_target _ ':' _ safety_nonce }}
+{{ saved = cache.set(safety_key, 'ready', 180) }}
+
+{{ us_id = args.0 }}
+{{ owned_service = user.services.list_for_api('usi', us_id) }}
+{{ IF !callback_query.id || !us_id.match('^[0-9]+$') || !owned_service.user_service_id }}
+    {{ tg_api(answerCallbackQuery = { callback_query_id = callback_query.id, text = "Ошибка: услуга не указана", show_alert = true }) }}
+    {{ STOP }}
+{{ END }}
+
+{{ tg_api(sendMessage = {
+    text = "⚠️ <b>Сбросить все HWID устройства этой услуги?</b>\n\nПосле подтверждения все устройства этой услуги будут отвязаны. Может потребоваться повторное подключение. Операция расходует дневной лимит сбросов по числу удалённых устройств. Сброс сам по себе не меняет срок и оплату услуги.",
+    parse_mode = "HTML",
+    reply_markup = { inline_keyboard = [
+        [{ text = "✅ Подтвердить сброс", callback_data = "/hwid_reset_all " _ us_id _ " " _ safety_nonce }],
+        [{ text = "↩️ Отмена", callback_data = "/safety:cancel reset " _ safety_target _ " " _ safety_nonce }]
+    ] }
+}) }}
+{{ STOP }}

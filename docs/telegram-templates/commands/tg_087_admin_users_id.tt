@@ -1,0 +1,101 @@
+{{# Шаблон tg_087_admin_users_id: admin:users:id #}}
+
+{{# Тип: command; условие: CASE 'admin:users:id' #}}
+
+{{# admin:users:id. Источник: docs/telegram-bot-template-vbios-local.txt:4288 #}}
+
+{{ IF callback_query.id }}{{ tg_api(deleteMessage = { message_id = message.message_id }) }}{{ END }}
+
+{{ IF !args.0 || !args.0.match('^[1-9][0-9]*$') }}
+  {{ tg_api(sendMessage = { text = 'Укажите корректный ID пользователя.', parse_mode = 'HTML', reply_markup = { inline_keyboard = [[{ text = '👥 Список пользователей', callback_data = 'admin:users:list' }]] } }) }}
+  {{ STOP }}
+{{ END }}
+
+{{
+    userData = user.id(args.0);
+    offset = args.1;
+}}
+
+{{ IF !userData.id }}
+  {{ tg_api(sendMessage = { text = 'Пользователь не найден.', parse_mode = 'HTML', reply_markup = { inline_keyboard = [[{ text = '👥 Список пользователей', callback_data = 'admin:users:list' }]] } }) }}
+  {{ STOP }}
+{{ END }}
+{{ userServicesCount = userData.services.count('where', { 'parent' => undef }).rows_count || 0 }}
+{{ IF userData.partner_id }}{{ userPartner = user.id(userData.partner_id) }}{{ END }}
+{{ partnerName = userPartner.full_name FILTER html }}
+{{ userHwidTotal = 0 }}
+{{ FOR cardService IN ref(userData.services.list_for_api('limit', 100)) }}
+  {{ cardStorage = userData.storage.read('name', config.remna.storage_prefix _ cardService.user_service_id) || {} }}
+  {{ userHwidTotal = userHwidTotal + (cardStorage.hwid_total || cardStorage.hwidDevicesTotal || 0) }}
+{{ END }}
+{{ referralUsers = ref(user.list_for_api('admin', 1, 'limit', 100, 'filter', { 'partner_id' => userData.user_id })) }}
+{{ adminUserHistory = ref(spool.history.list_for_api('admin', 1, 'limit', 5, 'user_id', userData.user_id, 'sort', 'created_desc')) }}
+
+{{ TEXT = BLOCK }}
+👤 <b>Карточка пользователя</b>
+
+🆔 ID: <code>{{ userData.user_id }}</code>
+📛 Имя: {{ userData.full_name FILTER html }}
+🔄 Доступ: {{ userData.block == 0 ? '🟢 открыт' : '🔴 заблокирован' }}
+
+<b>Контакты и вход</b>
+💬 Telegram: {{ userData.settings.telegram.login FILTER html }}
+🔐 Логин: {{ userData.login FILTER html }}
+
+<b>Услуги и средства</b>
+🌐 Подписок: {{ userServicesCount }}
+💰 Баланс: {{ userData.balance }} ₽
+🎁 Бонусы: {{ userData.get_bonus }} ₽
+🏷️ Скидка: {{ userData.discount }}
+
+<b>Дополнительно</b>
+📅 Регистрация: {{ userData.created }}
+⏰ Последний вход: {{ userData.last_login || 'нет данных' }}
+🤝 Пригласил: {{ partnerName || '—' }}
+👥 Приглашено пользователей: {{ referralUsers.size || 0 }}
+📱 HWID устройств: {{ userHwidTotal }}
+
+<b>Последние действия администратора</b>
+{{ IF adminUserHistory.size }}
+{{ FOR action IN adminUserHistory }}• {{ action.created }} — {{ action.status }} — {{ action.event.title || action.event.method || 'действие' }}
+{{ END }}
+{{ ELSE }}• История действий отсутствует{{ END }}
+{{ END }}
+
+{{ buttons = [] }}
+{{ IF user.settings.role == 'admin' || (user.settings.moderate.services == 1 && user.settings.moderate.listSubs == 1) }}
+{{ buttons.push([{ text = "🔐 Управление подписками", callback_data = "admin:users:id:subs " _ userData.user_id _ " " _ offset }]) }}
+{{ END }}
+{{ IF user.settings.role == 'admin' || (user.settings.moderate.services == 1 && user.settings.moderate.listPays == 1) }}
+{{ buttons.push([{ text = "💸 Управление платежами", callback_data = "admin:users:id:pays " _ userData.user_id }]) }}
+{{ END }}
+{{ IF user.settings.role == 'admin' || (user.settings.moderate.bonuses == 1 && user.settings.moderate.listBonus == 1) }}
+{{ buttons.push([{ text = "🎁 Управление бонусами", callback_data = "admin:users:id:bonuses " _ userData.user_id }]) }}
+{{ END }}
+{{ IF user.settings.role == 'admin' }}
+{{ buttons.push([{ text = "📱 Управление HWID", callback_data = "admin:reset_hwid" }]) }}
+{{ END }}
+{{ IF user.settings.role == 'admin' || (user.settings.moderate.users == 1 && user.settings.moderate.blockUser == 1) }}
+{{ buttons.push([{ text = (userData.block == 0 ? '🔴 Заблокировать доступ' : '🟢 Восстановить доступ'), callback_data = 'admin:users:block ' _ userData.user_id }]) }}
+{{ END }}
+
+{{ buttons.push(
+    [
+        { text = "⬅️ Назад", callback_data = "admin:users:list " _ offset }
+    ]
+) }}
+
+{{ buttons.push(
+    [
+        { text = "👨‍💻 Меню " _ (user.settings.role == 'admin' ? 'администратора' : 'модератора'), callback_data = "admin:menu" },
+        { text = "🏠 Главное меню", callback_data = "/menu" }
+    ]
+) }}
+
+{{ tg_api(
+    sendMessage = {
+        text = TEXT,
+        parse_mode = "HTML",
+        reply_markup = { inline_keyboard = buttons }
+    }
+) }}

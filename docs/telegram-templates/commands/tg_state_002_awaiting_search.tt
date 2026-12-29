@@ -1,0 +1,74 @@
+{{# Шаблон tg_state_002_awaiting_search: Состояние awaiting_search #}}
+
+{{# Тип: state; условие: ELSIF user.settings.state == 'awaiting_search' #}}
+
+{{# Состояние awaiting_search. Источник: docs/telegram-bot-template-vbios-local.txt:7779 #}}
+
+{{# Общие определения, необходимые этому шаблону. #}}
+
+{{ MACRO delete BLOCK }}
+    {{ validMessageIds = [] }}
+    {{ FOREACH id IN msgID }}
+        {{ IF id && id.match('^\\d+$') }}{{ validMessageIds.push(id) }}{{ END }}
+    {{ END }}
+    {{ IF validMessageIds.size }}
+    {
+        "deleteMessages": {
+            "chat_id": {{ toJson(tg.chat_id) }},
+            "message_ids": {{ toJson(validMessageIds) }}
+        }
+    },
+    {{ END }}
+{{ END }}
+
+{{ MACRO redirect BLOCK }}
+    {
+        "shmRedirectCallback": { "callback_data": {{ toJson(callback) }} }
+    }
+    {{ STOP }}
+{{ END }}
+
+{{ IF user.settings.role != 'admin' && !(user.settings.role == 'moderator' && user.settings.moderate.users == 1) }}
+    {{ ret = user.set_settings({'state' => ''}) }}
+    {{ STOP }}
+{{ END }}
+{{ IF message.text == '/cancel' || message.text == 'Отмена' }}
+    {{ ret = user.set_settings({'state' => ''}) }}
+    {{ tg_api(sendMessage = { text = 'Поиск отменён.', parse_mode = 'HTML', reply_markup = { inline_keyboard = [[{ text = '👥 Пользователи', callback_data = 'admin:menu:users' }]] } }) }}
+    {{ STOP }}
+{{ END }}
+{{ prevMsg = message.message_id - 1 }}
+{{ delete(msgID=[message.message_id, prevMsg]) }}
+
+{{ IF message.text.match('^[1-9]\\d*$') }}
+    {{ searchString = message.text }}
+    {{ ret = user.set_settings({'state' => ''}) }}
+    {{ foundUser = user.id(searchString) }}
+
+    {{ IF foundUser && foundUser.id }}
+        {{ resultID = foundUser.user_id || foundUser.id }}
+        {{ redirect(callback = "admin:users:id " _ resultID) }}
+    {{ ELSE }}
+        {{ TEXT = "⭕️ Пользователь с ID " _ searchString _ " не найден!" }}
+        {{ tg_api(
+            sendMessage = {
+                text = TEXT
+            }
+        ) }}
+    {{ END }}
+{{ ELSE }}
+    {{ searchString = message.text.replace('^@', '') }}
+    {{ foundUsers = ref(user.list_for_api('admin', 1, 'limit', 5, 'filter', { 'login' => searchString })) }}
+    {{ ret = user.set_settings({'state' => ''}) }}
+    {{ IF foundUsers.size == 1 }}
+      {{ redirect(callback = "admin:users:id " _ (foundUsers.0.user_id || foundUsers.0.id)) }}
+    {{ ELSIF foundUsers.size > 1 }}
+      {{ searchButtons = [] }}
+      {{ FOR found IN foundUsers }}{{ searchButtons.push([{ text = (found.full_name || found.login || found.user_id), callback_data = 'admin:users:id ' _ (found.user_id || found.id) }]) }}{{ END }}
+      {{ tg_api(sendMessage = { text = '🔎 Найдено пользователей: ' _ foundUsers.size, parse_mode = 'HTML', reply_markup = { inline_keyboard = searchButtons } }) }}
+    {{ ELSE }}
+      {{ tg_api(sendMessage = { text = '⭕️ Пользователь не найден. Проверьте ID, логин или username.', parse_mode = 'HTML' }) }}
+    {{ END }}
+{{ END }}
+
+{{ STOP }}

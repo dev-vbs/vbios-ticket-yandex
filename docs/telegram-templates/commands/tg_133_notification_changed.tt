@@ -1,0 +1,30 @@
+{{# Шаблон tg_133_notification_changed: notification:changed #}}
+
+{{# Тип: command; условие: CASE 'notification:changed' #}}
+
+{{# notification:changed. Источник: docs/telegram-bot-template-vbios-local.txt:6477 #}}
+
+{{ us = user.us.filter('user_service_id' = args.0).items.0 }}
+{{ USE date }}
+{{ service = us }}
+{{ tg_api( deleteMessage = { message_id = message.message_id } ) }}
+
+{{ TEXT = BLOCK }}
+🔄 <b>Статус ключа #{{ service.user_service_id }} – {{ service.name }} изменён!</b> ℹ️
+
+📋 <b>Детали услуги</b>
+🔄 Новый статус: <i>{{ service.status || 'Не указан' }}</i>
+🗓️ Действует до: <i>{{ date.format(service.expire, '%d.%m.%Y') }}</i>
+👤 Владелец: <i>{{ user.id(service.user_id).login || 'N/A' }}</i> (ID: {{ service.user_id }})
+
+🌟 <b>Проверьте обновления!</b>
+{{ END }}
+
+{{ buttons = [] }}
+{{ buttons.push([ { text = 'ℹ️ Подробности', callback_data = '/service_info ' _ service.user_service_id } ]) }}
+{{ buttons.push([
+    { text = '🔑 Мои ключи', callback_data = '/list' },
+    { text = '🏠 Главное меню', callback_data = '/menu' }
+]) }}
+
+{{ tg_api(sendMessage = { text = TEXT, parse_mode = 'HTML', reply_markup = { inline_keyboard = buttons } }) }}

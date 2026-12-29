@@ -1,0 +1,69 @@
+{{# Шаблон tg_086_admin_users_list: admin:users:list #}}
+
+{{# Тип: command; условие: CASE 'admin:users:list' #}}
+
+{{# admin:users:list. Источник: docs/telegram-bot-template-vbios-local.txt:4223 #}}
+
+{{ IF callback_query.id }}{{ tg_api(deleteMessage = { message_id = message.message_id }) }}{{ END }}
+
+{{
+    limit = 7;
+    offset = args.0 || 0;
+    users = ref(user.list_for_api('admin', 1, 'limit', limit, 'offset', offset,
+        'filter', { 'block' => { '-in' => [0, 1] } },
+        'sort_field', 'user_id', 'sort_direction', 'asc'));
+    getCountUsers = user.found_rows;
+}}
+
+{{ TEXT = BLOCK }}
+👥 <b>Пользователи</b>
+
+Всего зарегистрировано: <b>{{ getCountUsers }}</b>
+
+🟢 Доступ открыт
+🔴 Доступ заблокирован
+
+Нажмите на имя, чтобы открыть карточку и доступные действия.
+{{ END }}
+
+{{ buttons = [] }}
+
+{{# Список пользователей }}
+{{ FOR item in users }}
+{{ status = (item.block == 0 ? "🟢" : "🔴") }}
+{{ buttons.push(
+    [
+        { text = status _ ' #' _ item.user_id _ ' — ' _ (item.full_name || item.login || 'Без имени'),
+          callback_data = "admin:users:id " _ item.user_id _ " " _ offset }
+    ]
+) }}
+{{ END }}
+
+{{# Пагинация }}
+{{ pagination_buttons = [] }}
+{{ IF offset > 0 }}
+{{ pagination_buttons.push({ text = "⬅️ Назад", callback_data = "admin:users:list " _ (offset - limit) }) }}
+{{ END }}
+{{ IF users.size == limit }}
+{{ pagination_buttons.push({ text = "Ещё ➡️", callback_data = "admin:users:list " _ (offset + limit) }) }}
+{{ END }}
+{{ IF pagination_buttons.size > 0 }}
+{{ buttons.push(pagination_buttons) }}
+{{ END }}
+
+{{# Поиск по ID }}
+{{ buttons.push([{ text = "🔎 Найти по ID", callback_data = "admin:users:search" }]) }}
+
+{{# Навигационные кнопки }}
+{{ buttons.push([
+    { text = "👨‍💻 Меню " _ (user.settings.role == 'admin' ? 'администратора' : 'модератора'), callback_data = "admin:menu" },
+    { text = "🏠 Главное меню", callback_data = "/menu" }
+]) }}
+
+{{ tg_api(
+    sendMessage = {
+        text = TEXT,
+        parse_mode = "HTML",
+        reply_markup = { inline_keyboard = buttons }
+    }
+) }}

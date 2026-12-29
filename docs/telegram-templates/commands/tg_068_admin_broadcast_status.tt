@@ -1,0 +1,53 @@
+{{# Шаблон tg_068_admin_broadcast_status: admin:broadcast:status #}}
+
+{{# Тип: command; условие: CASE 'admin:broadcast:status' #}}
+
+{{# admin:broadcast:status. Источник: docs/telegram-bot-template-vbios-local.txt:3392 #}}
+
+{{ IF user.settings.role != 'admin' }}{{ STOP }}{{ END }}
+{{ queueId = args.0 || user.settings.bot.broadcastQueueId }}
+{{ IF !queueId || !queueId.match('^[1-9][0-9]*$') }}
+  {{ tg_api(sendMessage = { text = 'Очередь рассылки пока не выбрана.', parse_mode = 'HTML'  }) }}
+  {{ STOP }}
+{{ END }}
+{{ queueData = spool_queue.id(queueId).get }}
+{{ IF !queueData }}
+  {{ tg_api(sendMessage = { text = 'Очередь не найдена. Проверьте историю задач Spool.', parse_mode = 'HTML'  }) }}
+  {{ STOP }}
+{{ END }}
+{{ acceptedCount = cache.get('shm:broadcast:accepted:' _ queueId) || 0 }}
+{{ scannedCount = cache.get('shm:broadcast:scanned:' _ queueId) || 0 }}
+{{ queuedCount = cache.get('shm:broadcast:queued:' _ queueId) || 0 }}
+{{ skippedCount = cache.get('shm:broadcast:skipped:' _ queueId) || 0 }}
+{{ failedCount = cache.get('shm:broadcast:failed:' _ queueId) || 0 }}
+{{ remainingCount = queueData.cnt_pending || 0 }}
+{{ statusText = BLOCK }}
+📊 <b>Рассылка #{{ queueId }}</b>
+
+<b>Охват</b>
+👥 Просмотрено пользователей: {{ scannedCount }}
+📤 Поставлено на доставку: {{ queuedCount }}
+🚫 Без доступного чата: {{ skippedCount }}
+
+<b>Доставка</b>
+📬 Принято Telegram: <b>{{ acceptedCount }}</b>
+⏳ Ожидают обработки: {{ remainingCount }}
+⚠️ Ошибок Telegram: {{ failedCount }}
+🛠 Ошибок задач очереди: {{ queueData.cnt_fail || 0 }}
+
+<b>Очередь</b>
+⚙️ Состояние: {{ queueData.status }}
+🕒 Последняя обработка: {{ queueData.last_executed_at || 'ещё не было' }}
+
+<i>«Принято Telegram» означает успешную отправку, но не прочтение. Пока диспетчер обходит пользователей, число задач может расти.</i>
+
+Если обработка не начинается, проверьте сервис spool на сервере.
+{{ END }}
+{{ tg_api(sendMessage = {
+    text = statusText,
+    parse_mode = 'HTML',
+    reply_markup = { inline_keyboard = [
+        [{ text = '🔄 Обновить', callback_data = 'admin:broadcast:status ' _ queueId }],
+        [{ text = '↩️ Админ-меню', callback_data = 'admin:menu' }]
+    ] }
+}) }}

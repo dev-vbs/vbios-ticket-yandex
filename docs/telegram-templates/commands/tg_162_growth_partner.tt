@@ -1,0 +1,47 @@
+{{# Шаблон tg_162_growth_partner: /growth:partner #}}
+
+{{# Тип: command; условие: CASE '/growth:partner' #}}
+
+{{# /growth:partner. Источник: docs/telegram-bot-template-vbios-local.txt:7429 #}}
+
+{{ growthPartnerUsername = config.bot.botUsername || tpl.settings.telegram.username || tpl.settings.username || '' }}
+{{ IF !growthPartnerUsername.match('^[A-Za-z0-9_]{5,32}$') }}
+  {{ TEXT = BLOCK }}
+⚠️ <b>Не настроено имя бота</b>
+
+Для партнёрской ссылки укажите <code>telegram.username</code> в настройках.
+  {{ END }}
+  {
+    "editMessageText": {
+      "message_id": {{ message.message_id }},
+      "text": {{ toJson(TEXT) }},
+      "parse_mode": "HTML",
+      "reply_markup": { "inline_keyboard": [[{ "text": "⬅️ Назад", "callback_data": "/growth" }]] }
+    }
+  }
+{{ ELSE }}
+  {{ growthPartnerToken = toBase64Url(toQueryString({pid => user.id, src => 'partner'})) }}
+  {{ growthPartnerUrl = 'https://t.me/' _ growthPartnerUsername _ '?start=' _ growthPartnerToken }}
+  {{ TEXT = BLOCK }}
+📢 <b>Партнёрская ссылка</b>
+
+🔗 <code>{{ growthPartnerUrl }}</code>
+
+💡 <b>Как использовать:</b>
+📝 Размещайте ссылку в публикациях и постах
+👥 Все новые пользователи будут привязаны к вашему ID
+💰 Награда начисляется после активации первой услуги
+  {{ END }}
+  {
+    "editMessageText": {
+      "message_id": {{ message.message_id }},
+      "text": {{ toJson(TEXT) }},
+      "parse_mode": "HTML",
+      "disable_web_page_preview": true,
+      "reply_markup": { "inline_keyboard": [
+        [{ "text": "📊 Мои приглашения", "callback_data": "/referrals" }],
+        [{ "text": "⬅️ Назад", "callback_data": "/growth" }]
+      ] }
+    }
+  }
+{{ END }}

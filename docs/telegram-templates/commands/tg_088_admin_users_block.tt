@@ -1,0 +1,22 @@
+{{# Шаблон tg_088_admin_users_block: admin:users:block #}}
+
+{{# Тип: command; условие: CASE 'admin:users:block' #}}
+
+{{# admin:users:block. Источник: docs/telegram-bot-template-vbios-local.txt:4385 #}}
+
+{{ IF !args.0 || !args.0.match('^[1-9][0-9]*$') }}{{ STOP }}{{ END }}
+{{ targetUser = user.id(args.0) }}
+{{ IF !targetUser.id }}{{ tg_api(sendMessage = { text = 'Пользователь не найден.', parse_mode = 'HTML'  }) }}{{ STOP }}{{ END }}
+{{ nextBlock = targetUser.block == 1 ? 0 : 1 }}
+{{ IF targetUser.id == user.id }}
+  {{ tg_api(sendMessage = { text = 'Свой доступ изменить через бота нельзя.', parse_mode = 'HTML'  }) }}
+  {{ STOP }}
+{{ END }}
+{{ tg_api(sendMessage = {
+    text = (nextBlock == 1 ? '🔴 Заблокировать доступ' : '🟢 Восстановить доступ') _ ' пользователю #' _ targetUser.id _ '? Это повлияет на вход в личный кабинет.',
+    parse_mode = 'HTML',
+    reply_markup = { inline_keyboard = [
+        [{ text = '✅ Подтвердить', callback_data = 'admin:users:block:confirm ' _ targetUser.id _ ' ' _ nextBlock }],
+        [{ text = '↩️ Отмена', callback_data = 'admin:users:id ' _ targetUser.id }]
+    ] }
+}) }}

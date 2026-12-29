@@ -1,0 +1,21 @@
+{{# Шаблон tg_155_delete_gift: /delete_gift #}}
+
+{{# Тип: command; условие: CASE '/delete_gift' #}}
+
+{{# /delete_gift. Источник: docs/telegram-bot-template-vbios-local.txt:7191 #}}
+
+{
+   "answerCallbackQuery": {
+        "callback_query_id": {{ callback_query.id }},
+        "parse_mode":"HTML",
+        "text": "Заказ успешно отменен",
+        "show_alert": false
+    }
+},
+{
+    "shmServiceDelete": {
+        "usi": {{ toJson(args.0) }},
+        "callback_data": "/giftorder",
+        "error": "ОШИБКА"
+    }
+}

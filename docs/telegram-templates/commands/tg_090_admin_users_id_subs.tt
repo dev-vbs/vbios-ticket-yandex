@@ -1,0 +1,124 @@
+{{# Шаблон tg_090_admin_users_id_subs: admin:users:id:subs #}}
+
+{{# Тип: command; условие: CASE 'admin:users:id:subs' #}}
+
+{{# admin:users:id:subs. Источник: docs/telegram-bot-template-vbios-local.txt:4421 #}}
+
+{{# Общие определения, необходимые этому шаблону. #}}
+
+{{ MACRO redirect BLOCK }}
+    {
+        "shmRedirectCallback": { "callback_data": {{ toJson(callback) }} }
+    }
+    {{ STOP }}
+{{ END }}
+
+{{ MACRO sendAlert BLOCK }}
+    {
+        "answerCallbackQuery": {
+            "callback_query_id": {{ toJson(callback_query.id) }},
+            "parse_mode":"HTML",
+            "text": {{ toJson(errtext) }},
+            "show_alert": true
+        }
+    }
+    {{ IF redirect }}
+        ,{
+            "shmRedirectCallback": {
+                "callback_data": {{ toJson(redirect) }}
+            }
+        }
+    {{ END }}
+    {{ STOP }}
+{{ END }}
+
+{{ BLOCK checkAdminRights }}
+    {{ IF user.settings.role != "admin" && user.settings.role != "moderator" }}
+        {{ sendAlert(code=403, errtext='⭕️ Раздел закрыт', redirect=mainMenuCmd) }}
+    {{ END }}
+{{ END }}
+
+{{ MACRO checkModeratorRights BLOCK }}
+    {{ IF user.settings.role == "moderator" && user.settings.moderate.$right != 1 }}
+        {{ sendAlert(code=403, errtext="⭕️ Доступ запрещён!", redirect=mainMenuCmd) }}
+    {{ END }}
+{{ END }}
+
+{{ tg_api( deleteMessage = { message_id = message.message_id } ) }}
+
+{{
+    # Проверка прав администратора или модератора
+    PROCESS checkAdminRights;
+    checkModeratorRights(right="listSubs");
+
+    limit = 7;
+    last_offset = args.1 || 0;
+    offset = args.2 || 0;
+    userData = user.id(args.0);
+    userServices = ref(userData.services.list_for_api('limit', limit, 'offset', offset));
+}}
+
+{{ TEXT = BLOCK }}
+🔐 <b>Управление подписками</b> 📋
+
+📛 Имя: {{ userData.full_name.replace('"', '\"') }}
+🆔 ID: {{ userData.user_id }}
+💬 Telegram: {{ userData.settings.telegram.login }}
+🔐 Логин: {{ userData.login }}
+
+{{ IF userServices.size <= 0 }}
+<b>🕳️ У пользователя нет подписок!</b>
+{{ END }}
+{{ END }}
+
+{{ buttons = [] }}
+
+{{# Список подписок }}
+{{ FOR item in userServices }}
+{{ status = (item.status == 'ACTIVE' ? "🟢" : "🔴") }}
+{{ buttons.push(
+    [
+        { text = status _ " " _ item.user_service_id _ " - " _ item.name, callback_data = "admin:subs:id " _ item.user_service_id _ " " _ item.user_id }
+    ]
+) }}
+{{ END }}
+
+{{# Пагинация }}
+{{ pagination_buttons = [] }}
+{{ IF offset > 0 }}
+{{ pagination_buttons.push({ text = "⬅️ Назад", callback_data = "admin:users:id:subs " _ userData.user_id _ " " _ last_offset _ " " _ (offset - limit) }) }}
+{{ END }}
+{{ IF userServices.size == limit }}
+{{ pagination_buttons.push({ text = "Ещё ➡️", callback_data = "admin:users:id:subs " _ userData.user_id _ " " _ last_offset _ " " _ (offset + limit) }) }}
+{{ END }}
+{{ IF pagination_buttons.size > 0 }}
+{{ buttons.push(pagination_buttons) }}
+{{ END }}
+
+{{# Добавление услуги согласно правам модератора. #}}
+{{ IF user.settings.role == 'admin' || user.settings.moderate.addSubs == 1 }}
+{{ buttons.push([{ text = "➕ Добавить услугу", callback_data = "admin:subs:add " _ userData.user_id }]) }}
+{{ END }}
+{{ IF user.settings.role == 'admin' || user.settings.moderate.addFreeSubs == 1 }}
+{{ buttons.push([{ text = "➕ Добавить услугу (бесплатно)", callback_data = "admin:subs:add:free " _ userData.user_id }]) }}
+{{ END }}
+
+{{# Навигация назад к пользователю }}
+{{ buttons.push(
+    [{ text = "⬅️ Информация о пользователе", callback_data = "admin:users:id " _ userData.user_id _ " " _ last_offset }]
+) }}
+
+{{# Навигационные кнопки меню }}
+{{ buttons.push(
+    [
+        { text = "👨‍💻 Меню " _ (user.settings.role == 'admin' ? 'администратора' : 'модератора'), callback_data = "admin:menu" }
+    ]
+) }}
+
+{{ tg_api(
+    sendMessage = {
+        text = TEXT,
+        parse_mode = "HTML",
+        reply_markup = { inline_keyboard = buttons }
+    }
+) }}

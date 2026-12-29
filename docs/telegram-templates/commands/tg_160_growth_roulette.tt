@@ -1,0 +1,35 @@
+{{# Шаблон tg_160_growth_roulette: /growth:roulette #}}
+
+{{# Тип: command; условие: CASE '/growth:roulette' #}}
+
+{{# /growth:roulette. Источник: docs/telegram-bot-template-vbios-local.txt:7343 #}}
+
+{{ USE date }}
+{{ growthDay = date.format(date.now, '%Y%m%d') }}
+{{ growthKey = 'shm:growth:roulette:' _ user.id _ ':' _ growthDay }}
+{{ growthAttempt = cache.increment(growthKey, 172800) }}
+{{ IF growthAttempt != 1 }}
+  {{ tg_api(answerCallbackQuery = { callback_query_id = callback_query.id, text = '🎡 Вы уже получили ежедневный бонус. Возвращайтесь завтра!', show_alert = true }) }}
+{{ ELSE }}
+  {{ growthRoll = (user.id + growthDay) % 3 }}
+  {{ growthBonus = growthRoll == 0 ? (config.growth.roulette.small_bonus || 5) : (growthRoll == 1 ? (config.growth.roulette.medium_bonus || 10) : (config.growth.roulette.large_bonus || 15)) }}
+  {{ user.set_bonus('bonus', growthBonus, 'comment', {'msg' => 'Ежедневный бонус в Telegram'}) }}
+  {{ TEXT = BLOCK }}
+🎡 <b>Поздравляем!</b> 🎉
+
+💰 Сегодня вы получили <b>{{ growthBonus }} ₽</b> бонусами.
+
+✨ Бонусы можно использовать при оплате VPN-услуг.
+  {{ END }}
+  {
+    "editMessageText": {
+      "message_id": {{ message.message_id }},
+      "text": {{ toJson(TEXT) }},
+      "parse_mode": "HTML",
+      "reply_markup": { "inline_keyboard": [
+        [{ "text": "💳 Выбрать тариф", "callback_data": "/tariffs" }],
+        [{ "text": "⬅️ Назад", "callback_data": "/growth" }]
+      ] }
+    }
+  }
+{{ END }}

@@ -1,0 +1,27 @@
+{{# Шаблон tg_pre_012_elsif_cmd_ticket_reply: Предварительный обработчик: ELSIF cmd == '/ticket:reply' #}}
+
+{{# Тип: handler; условие: ELSIF cmd == '/ticket:reply' #}}
+
+{{# Предварительный обработчик: ELSIF cmd == '/ticket:reply'. Источник: docs/telegram-bot-template-vbios-local.txt:806 #}}
+
+{{ IF callback_query.id }}{{ CALL tg_api(answerCallbackQuery={callback_query_id=callback_query.id}) }}{{ END }}
+{{ TRY }}
+  {{ IF !callback_query.id || !args.0.match('^[1-9][0-9]*$') }}{{ THROW ticket.invalid }}{{ END }}
+  {{ item = user.srv('Ticket').api_get('ticket_id',args.0) }}
+  {{ IF !item.ticket_id }}{{ THROW ticket.invalid }}{{ END }}
+  {{ IF item.status == 'closed' }}
+    {{ saved = user.set_settings({'state'=>'','ticketDraftId'=>''}) }}
+    {{ CALL tg_api(sendMessage={text='🔒 Обращение закрыто. Создайте новое через раздел поддержки.'}) }}
+  {{ ELSE }}
+    {{ saved = user.set_settings({'state'=>'ticket_reply','ticketDraftId'=>item.ticket_id}) }}
+    {{ IF !saved }}{{ THROW ticket.save }}{{ END }}
+    {{ reply_text = BLOCK }}✍️ Ответ в обращение #{{ item.ticket_id }}
+
+Напишите текст ответом на это сообщение. Для отмены отправьте /start.
+Не отправляйте пароли, коды и ссылку подписки. Изображения можно приложить в кабинете.{{ END }}
+    {{ CALL tg_api(sendMessage={text=reply_text,reply_markup={force_reply=1,selective=1} }) }}
+  {{ END }}
+{{ CATCH }}
+  {{ CALL tg_api(sendMessage={text='❌ Не удалось открыть ответ. Проверьте обращение через /tickets.'}) }}
+{{ END }}
+{{ STOP }}

@@ -1,0 +1,23 @@
+{{# Шаблон tg_138_notification_device_disconnected: notification:device_disconnected #}}
+
+{{# Тип: command; условие: CASE 'notification:device_disconnected' #}}
+
+{{# notification:device_disconnected. Источник: docs/telegram-bot-template-vbios-local.txt:6584 #}}
+
+{{ deviceServiceId = args.0 }}
+{{ deviceName = args.1 || 'Название не передано устройством' }}
+{{ deviceHwid = args.2 || '' }}
+{{ deviceRowId = args.3 || '' }}
+{{ TEXT = BLOCK }}📱 <b>Устройство отключено</b>
+
+📛 <b>Название:</b> {{ deviceName FILTER html }}
+{{ IF deviceHwid }}🆔 <b>HWID:</b> <code>{{ deviceHwid FILTER html }}</code>
+{{ ELSE }}🆔 <b>HWID:</b> не передан источником события
+{{ END }}{{ IF deviceRowId }}🔎 <b>ID записи устройства:</b> <code>{{ deviceRowId FILTER html }}</code>
+{{ END }}🌐 <b>Услуга:</b> #{{ deviceServiceId FILTER html }}
+
+Устройство удалено из VPN-подписки.
+Если это сделали не вы, проверьте устройства и обратитесь к @itnoaim.
+{{ END }}
+{{ BUTTONS = [[{ text = '📱 Мои устройства', callback_data = '/hwid_list ' _ deviceServiceId }], [{ text = '🏠 Главное меню', callback_data = '/menu' }]] }}
+{{ tg_api(sendMessage = { text = TEXT, parse_mode = 'HTML', reply_markup = { inline_keyboard = BUTTONS } }) }}

@@ -1,0 +1,30 @@
+{{# Шаблон tg_110_admin_pays_add_review: admin:pays:add:review #}}
+
+{{# Тип: command; условие: CASE 'admin:pays:add:review' #}}
+
+{{# admin:pays:add:review. Источник: docs/telegram-bot-template-vbios-local.txt:5272 #}}
+
+{{ IF !args.0 || !args.0.match('^[1-9][0-9]*$') || !args.1 || !args.1.match('^([1-9][0-9]{0,5})(\.[0-9]{1,2})?$') || args.1 > 1000000 }}
+  {{ tg_api(sendMessage = { text = 'Укажите сумму от 1 до 1 000 000 ₽ и корректный ID пользователя.', parse_mode = 'HTML'  }) }}
+  {{ STOP }}
+{{ END }}
+{{ client = user.id(args.0) }}
+{{ IF !client.id }}{{ tg_api(sendMessage = { text = 'Пользователь не найден.', parse_mode = 'HTML'  }) }}{{ STOP }}{{ END }}
+{{ clientName = client.full_name FILTER html }}
+{{ reviewComment = user.settings.creditComment || '' }}
+{{ reviewText = BLOCK }}
+💳 <b>Проверьте начисление</b>
+
+👤 Получатель: {{ clientName }}
+🆔 ID: <code>{{ client.id }}</code>
+💰 Сумма: <b>{{ args.1 }} ₽</b>
+📝 Комментарий: {{ IF reviewComment }}{{ reviewComment FILTER html }}{{ ELSE }}<i>не добавлен</i>{{ END }}
+
+⚠️ Это ручное зачисление. Подтверждайте только после проверки основания для платежа. Для квитанции используйте защищённую HTML-форму из чата проверок.
+{{ END }}
+{{ tg_api(sendMessage = { text = reviewText, parse_mode = 'HTML',
+    reply_markup = { inline_keyboard = [
+        [{ text = '✅ Подтвердить начисление', callback_data = 'admin:pays:add:confirm ' _ client.id _ ' ' _ args.1 }],
+        [{ text = '↩️ Выбрать другую сумму', callback_data = 'admin:pays:add ' _ client.id }]
+    ] }
+}) }}

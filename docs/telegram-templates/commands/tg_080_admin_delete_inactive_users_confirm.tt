@@ -1,0 +1,91 @@
+{{# Шаблон tg_080_admin_delete_inactive_users_confirm: admin:delete_inactive_users_confirm #}}
+
+{{# Тип: command; условие: CASE 'admin:delete_inactive_users_confirm' #}}
+
+{{# admin:delete_inactive_users_confirm. Источник: docs/telegram-bot-template-vbios-local.txt:3716 #}}
+
+{{# Общие определения, необходимые этому шаблону. #}}
+
+{{ MACRO delete BLOCK }}
+    {{ validMessageIds = [] }}
+    {{ FOREACH id IN msgID }}
+        {{ IF id && id.match('^\\d+$') }}{{ validMessageIds.push(id) }}{{ END }}
+    {{ END }}
+    {{ IF validMessageIds.size }}
+    {
+        "deleteMessages": {
+            "chat_id": {{ toJson(tg.chat_id) }},
+            "message_ids": {{ toJson(validMessageIds) }}
+        }
+    },
+    {{ END }}
+{{ END }}
+
+{{ MACRO adminAudit BLOCK }}
+    {{ logger.info('telegram_admin action=' _ action _ ' actor=' _ user.id _ ' args=' _ (args.join(' '))) }}
+{{ END }}
+
+{{ IF user.settings.role != 'admin' }}{{ STOP }}{{ END }}
+{{ IF !callback_query.id || !message.message_id }}{{ STOP }}{{ END }}
+{{ cleanupOnce = cache.increment('shm:admin:delete-inactive:' _ message.chat.id _ ':' _ message.message_id, 86400) }}
+{{ IF cleanupOnce != 1 }}{{ tg_api(sendMessage = { text = 'Очистка по этому подтверждению уже запускалась. Проверьте результат перед повторением.', parse_mode = 'HTML'  }) }}{{ STOP }}{{ END }}
+{{ adminAudit(action='admin:delete_inactive_users_confirm') }}
+{{ tg_api( deleteMessage = { message_id = message.message_id } ) }}
+{{
+    arr = user.items('admin', 1);
+    profileName = config.broadcast.telegram_profile || tg.profile_name || 'telegram_bot';
+    blocked = [];
+    skipped_balance = [];
+    skipped_services = [];
+}}
+{{ FOR item IN arr }}
+{{ status = item.settings.telegram.$profileName.status || item.settings.telegram.status || '' }}
+{{ IF status == 'kicked' }}
+    {{ u = user.id(item.id) }}
+    {{ balance = u.balance || 0 }}
+    {{ IF balance > 0 }}
+        {{ skipped_balance.push(item.id) }}
+    {{ ELSE }}
+        {{ us_list = u.us.list_for_api() }}
+        {{ us_count = us_list ? us_list.size : 0 }}
+        {{ IF us_count > 0 }}
+            {{ skipped_services.push(item.id) }}
+        {{ ELSE }}
+            {{ deleted = u.delete }}
+            {{ IF deleted }}{{ blocked.push(item.id) }}{{ END }}
+        {{ END }}
+    {{ END }}
+{{ END }}
+{{ END }}
+{{ TEXT = BLOCK }}
+🗑 <b>Результаты очистки неактивных пользователей</b> 🧹
+
+<b>Удалено:</b> {{ blocked.size }} ❌
+<b>Пропущено (есть баланс):</b> {{ skipped_balance.size }} 💰
+<b>Пропущено (есть услуги):</b> {{ skipped_services.size }} 📋
+
+{{ IF blocked.size > 0 }}
+<b>Удалённые ID:</b> {{ blocked.join(', ') }} 🆔
+{{ END }}
+{{ IF skipped_balance.size > 0 }}
+<b>С балансом:</b> {{ skipped_balance.join(', ') }} 💳
+{{ END }}
+{{ IF skipped_services.size > 0 }}
+<b>С услугами:</b> {{ skipped_services.join(', ') }} 🗃️
+{{ END }}
+{{ END }}
+{{ buttons = [] }}
+{{ buttons.push(
+    [
+        { text = '🏠 Главное меню', callback_data = '/menu' }
+    ]
+) }}
+{{ tg_api( 
+    sendMessage = {
+        text = TEXT
+        parse_mode = 'HTML'
+        reply_markup = {
+            inline_keyboard = buttons
+        }
+    }
+) }}

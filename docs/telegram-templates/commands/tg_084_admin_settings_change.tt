@@ -1,0 +1,61 @@
+{{# Шаблон tg_084_admin_settings_change: admin:settings:change #}}
+
+{{# Тип: command; условие: CASE 'admin:settings:change' #}}
+
+{{# admin:settings:change. Источник: docs/telegram-bot-template-vbios-local.txt:4164 #}}
+
+{{# Общие определения, необходимые этому шаблону. #}}
+
+{{ MACRO redirect BLOCK }}
+    {
+        "shmRedirectCallback": { "callback_data": {{ toJson(callback) }} }
+    }
+    {{ STOP }}
+{{ END }}
+
+{{ MACRO sendAlert BLOCK }}
+    {
+        "answerCallbackQuery": {
+            "callback_query_id": {{ toJson(callback_query.id) }},
+            "parse_mode":"HTML",
+            "text": {{ toJson(errtext) }},
+            "show_alert": true
+        }
+    }
+    {{ IF redirect }}
+        ,{
+            "shmRedirectCallback": {
+                "callback_data": {{ toJson(redirect) }}
+            }
+        }
+    {{ END }}
+    {{ STOP }}
+{{ END }}
+
+{{ BLOCK checkAdminRights }}
+    {{ IF user.settings.role != "admin" && user.settings.role != "moderator" }}
+        {{ sendAlert(code=403, errtext='⭕️ Раздел закрыт', redirect=mainMenuCmd) }}
+    {{ END }}
+{{ END }}
+
+{{
+    # Check for admin or moderator rights
+    PROCESS checkAdminRights;
+
+    IF args.0 == 'notpaid'; 
+        IF checkNotPaidServices == 0;
+            ret = user.id(1).storage.save('bot_configuration', { 'checkNotPaidServices' => 1, 'messageType' => defaultMessageType, 'menuCmd' => mainMenuCmd });
+        ELSIF checkNotPaidServices == 1;
+            ret = user.id(1).storage.save('bot_configuration', { 'checkNotPaidServices' => 0, 'messageType' => defaultMessageType, 'menuCmd' => mainMenuCmd });
+        END;
+        sendAlert(errtext="✅ Запрет оформления новых ключей изменен!", redirect="admin:settings");
+    
+    ELSIF args.0 == 'msg';
+        IF defaultMessageType == 'sendMessage';
+            ret = user.id(1).storage.save('bot_configuration', { 'checkNotPaidServices' => checkNotPaidServices, 'messageType' => 'editMessageText', 'menuCmd' => 'menu' });
+        ELSIF defaultMessageType == 'editMessageText';
+            ret = user.id(1).storage.save('bot_configuration', { 'checkNotPaidServices' => checkNotPaidServices, 'messageType' => 'sendMessage', 'menuCmd' => 'start' });
+        END;
+        sendAlert(errtext="✅ Тип сообщений изменен!", redirect="admin:settings");
+    END;
+}}

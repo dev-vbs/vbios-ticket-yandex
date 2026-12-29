@@ -1,0 +1,8 @@
+{{# Шаблон tg_079_admin_delete_inactive_users: admin:delete_inactive_users #}}
+
+{{# Тип: command; условие: CASE 'admin:delete_inactive_users' #}}
+
+{{# admin:delete_inactive_users. Источник: docs/telegram-bot-template-vbios-local.txt:3712 #}}
+
+{{ IF user.settings.role != 'admin' }}{{ STOP }}{{ END }}
+{{ tg_api(sendMessage = { text = '⚠️ Удалить пользователей со статусом kicked, без баланса и услуг? Восстановить их автоматически нельзя.', parse_mode = 'HTML', reply_markup = { inline_keyboard = [ [{ text = '✅ Подтвердить', callback_data = 'admin:delete_inactive_users_confirm' }], [{ text = '↩️ Отмена', callback_data = 'admin:menu' }] ] } }) }}

@@ -1,0 +1,62 @@
+{{# Шаблон tg_069_admin_report_daily: admin:report:daily #}}
+
+{{# Тип: command; условие: CASE 'admin:report:daily' #}}
+
+{{# admin:report:daily. Источник: docs/telegram-bot-template-vbios-local.txt:3441 #}}
+
+{{# Общие определения, необходимые этому шаблону. #}}
+
+{{ MACRO redirect BLOCK }}
+    {
+        "shmRedirectCallback": { "callback_data": {{ toJson(callback) }} }
+    }
+    {{ STOP }}
+{{ END }}
+
+{{ MACRO sendAlert BLOCK }}
+    {
+        "answerCallbackQuery": {
+            "callback_query_id": {{ toJson(callback_query.id) }},
+            "parse_mode":"HTML",
+            "text": {{ toJson(errtext) }},
+            "show_alert": true
+        }
+    }
+    {{ IF redirect }}
+        ,{
+            "shmRedirectCallback": {
+                "callback_data": {{ toJson(redirect) }}
+            }
+        }
+    {{ END }}
+    {{ STOP }}
+{{ END }}
+
+{{ BLOCK checkAdminRights }}
+    {{ IF user.settings.role != "admin" && user.settings.role != "moderator" }}
+        {{ sendAlert(code=403, errtext='⭕️ Раздел закрыт', redirect=mainMenuCmd) }}
+    {{ END }}
+{{ END }}
+
+{{ MACRO adminAudit BLOCK }}
+    {{ logger.info('telegram_admin action=' _ action _ ' actor=' _ user.id _ ' args=' _ (args.join(' '))) }}
+{{ END }}
+
+{{ PROCESS checkAdminRights }}
+{{ adminAudit(action='admin:report:daily') }}
+{{ USE date }}
+{{ reportUsers = user.list_for_api('admin', 1, 'limit', 1, 'filter', { 'created' => { '>=' => date.format(date.now, '%Y-%m-%d') } }) }}
+{{ reportActive = us.list_for_api('admin', 1, 'limit', 1, 'filter', { 'status' => 'ACTIVE' }) }}
+{{ reportTasks = spool.query('select count(*) as cnt from spool where status = "FAIL"').0.cnt || 0 }}
+{{ TEXT = BLOCK }}
+📊 <b>Ежедневный отчёт</b>
+
+👥 Новых пользователей сегодня: <b>{{ user.found_rows || 0 }}</b>
+✅ Активных услуг: <b>{{ us.found_rows || 0 }}</b>
+🔴 Ошибок spool: <b>{{ reportTasks }}</b>
+💰 Баланс текущего пользователя: {{ user.balance || 0 }} ₽
+{{ END }}
+{{ tg_api(sendMessage = { text = TEXT, parse_mode = 'HTML', reply_markup = { inline_keyboard = [
+  [{ text = '🔄 Обновить', callback_data = 'admin:report:daily' }],
+  [{ text = '⬅️ Админ-панель', callback_data = 'admin:menu' }]
+] } }) }}

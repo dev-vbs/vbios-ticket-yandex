@@ -1,0 +1,97 @@
+{{# Шаблон tg_164_growth_channel: /growth:channel #}}
+
+{{# Тип: command; условие: CASE '/growth:channel' #}}
+
+{{# /growth:channel. Источник: docs/telegram-bot-template-vbios-local.txt:7508 #}}
+
+{{ growthConfig = config.growth || tpl.settings.growth || {} }}
+{{ growthTrialService = growthConfig.trial_service_id || growthConfig.trialServiceId || '' }}
+{{ growthChannelId = growthConfig.channel_id || growthConfig.channelId || '' }}
+{{ growthChannelUrl = growthConfig.channel_url || growthConfig.channelUrl || '' }}
+{{ growthTelegramUserId = callback_query.from.id || message.from.id || user.id }}
+{{ IF !growthTrialService || !growthTrialService.match('^[1-9][0-9]*$') || !growthChannelId }}
+  {{ TEXT = BLOCK }}
+⚠️ <b>Не найдены настройки пробного VPN</b>
+
+📌 Нужно указать:
+• <code>trial_service_id</code> — ID пробной услуги
+• <code>channel_id</code> — числовой ID канала, например <code>-1001234567890</code>
+
+💡 Настройки можно сохранить в <code>config.growth</code> или в настройках шаблона <code>telegram_bot</code>.
+  {{ END }}
+  {
+    "editMessageText": {
+      "message_id": {{ message.message_id }},
+      "text": {{ toJson(TEXT) }},
+      "parse_mode": "HTML",
+      "reply_markup": { "inline_keyboard": [
+        [{ "text": "📚 Помощь", "callback_data": "/help" }],
+        [{ "text": "⬅️ Назад", "callback_data": "/growth" }]
+      ] }
+    }
+  }
+{{ ELSIF user.settings.growthChannelTrialClaimed }}
+  {{ TEXT = BLOCK }}
+✅ <b>Пробный доступ уже выдан</b>
+
+🎁 Пробная VPN-услуга за подписку была активирована ранее.
+  {{ END }}
+  {
+    "editMessageText": {
+      "message_id": {{ message.message_id }},
+      "text": {{ toJson(TEXT) }},
+      "parse_mode": "HTML",
+      "reply_markup": { "inline_keyboard": [
+        [{ "text": "🔑 Мои VPN", "callback_data": "/list" }],
+        [{ "text": "⬅️ Назад", "callback_data": "/growth" }]
+      ] }
+    }
+  }
+{{ ELSE }}
+  {{ tg_api(getChatMember = { chat_id = growthChannelId, user_id = growthTelegramUserId }) }}
+  {{ growthMember = response || {} }}
+  {{ growthMemberStatus = growthMember.result.status || '' }}
+  {{ growthMemberActive = growthMemberStatus == 'creator' || growthMemberStatus == 'administrator' || growthMemberStatus == 'member' || (growthMemberStatus == 'restricted' && growthMember.result.is_member) }}
+  {{ IF growthMemberActive }}
+    {{ service.create_for_api('service_id', growthTrialService, 'check_allow_to_order', 0) }}
+    {{ user.set_settings({'growthChannelTrialClaimed' => 1}) }}
+    {{ TEXT = BLOCK }}
+✅ <b>Подписка подтверждена!</b> 🎉
+
+🎁 Пробная VPN-услуга добавлена в ваш аккаунт.
+
+🔑 Откройте раздел «Мои VPN», чтобы начать пользоваться.
+    {{ END }}
+    {
+      "editMessageText": {
+        "message_id": {{ message.message_id }},
+        "text": {{ toJson(TEXT) }},
+        "parse_mode": "HTML",
+        "reply_markup": { "inline_keyboard": [
+          [{ "text": "🔑 Мои VPN", "callback_data": "/list" }],
+          [{ "text": "⬅️ Назад", "callback_data": "/growth" }]
+        ] }
+      }
+    }
+  {{ ELSE }}
+    {{ growthChannelButtons = [] }}
+    {{ IF growthChannelUrl }}{{ growthChannelButtons.push([{ text = '📣 Подписаться на канал', url = growthChannelUrl }]) }}{{ END }}
+    {{ growthChannelButtons.push([{ text = '🔄 Проверить подписку', callback_data = '/growth:channel' }]) }}
+    {{ growthChannelButtons.push([{ text = '⬅️ Назад', callback_data = '/growth' }]) }}
+    {{ TEXT = BLOCK }}
+📣 <b>Пробный VPN за подписку</b>
+
+🎁 Подпишитесь на наш канал и получите пробную VPN-услугу бесплатно!
+
+⚠️ <b>Важно:</b> для проверки подписки бот должен быть администратором канала.
+    {{ END }}
+    {
+      "editMessageText": {
+        "message_id": {{ message.message_id }},
+        "text": {{ toJson(TEXT) }},
+        "parse_mode": "HTML",
+        "reply_markup": { "inline_keyboard": {{ toJson(growthChannelButtons) }} }
+      }
+    }
+  {{ END }}
+{{ END }}

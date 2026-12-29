@@ -1,0 +1,65 @@
+{{# Шаблон tg_108_admin_pays_add_comment: admin:pays:add:comment #}}
+
+{{# Тип: command; условие: CASE 'admin:pays:add:comment' #}}
+
+{{# admin:pays:add:comment. Источник: docs/telegram-bot-template-vbios-local.txt:5219 #}}
+
+{{# Общие определения, необходимые этому шаблону. #}}
+
+{{ MACRO redirect BLOCK }}
+    {
+        "shmRedirectCallback": { "callback_data": {{ toJson(callback) }} }
+    }
+    {{ STOP }}
+{{ END }}
+
+{{ MACRO sendAlert BLOCK }}
+    {
+        "answerCallbackQuery": {
+            "callback_query_id": {{ toJson(callback_query.id) }},
+            "parse_mode":"HTML",
+            "text": {{ toJson(errtext) }},
+            "show_alert": true
+        }
+    }
+    {{ IF redirect }}
+        ,{
+            "shmRedirectCallback": {
+                "callback_data": {{ toJson(redirect) }}
+            }
+        }
+    {{ END }}
+    {{ STOP }}
+{{ END }}
+
+{{ BLOCK checkAdminRights }}
+    {{ IF user.settings.role != "admin" && user.settings.role != "moderator" }}
+        {{ sendAlert(code=403, errtext='⭕️ Раздел закрыт', redirect=mainMenuCmd) }}
+    {{ END }}
+{{ END }}
+
+{{ MACRO checkModeratorRights BLOCK }}
+    {{ IF user.settings.role == "moderator" && user.settings.moderate.$right != 1 }}
+        {{ sendAlert(code=403, errtext="⭕️ Доступ запрещён!", redirect=mainMenuCmd) }}
+    {{ END }}
+{{ END }}
+
+{{ PROCESS checkAdminRights }}
+{{ checkModeratorRights(right='addPays') }}
+{{ IF !args.0.match('^[1-9][0-9]*$') || !args.1.match('^([1-9][0-9]{0,5})(\.[0-9]{1,2})?$') || args.1 > 1000000 }}
+  {{ tg_api(sendMessage = { text = '❌ Данные начисления устарели или некорректны. Начните операцию заново.', parse_mode = 'HTML'  }) }}
+  {{ STOP }}
+{{ END }}
+{{ ret = user.set_settings({'state' => 'awaiting_credit_comment', 'creditType' => 'pay_amount', 'creditUserId' => args.0, 'creditAmount' => args.1}) }}
+{{ commentPrompt = BLOCK }}
+📝 <b>Комментарий к начислению</b>
+
+Получатель: <code>#{{ args.0 }}</code>
+Сумма: <b>{{ args.1 }} ₽</b>
+
+Отправьте следующим сообщением причину начисления. Она будет сохранена в комментарии платежа.
+
+Пример: <i>Компенсация по обращению #123</i>
+{{ END }}
+{{ tg_api(sendMessage = { text = commentPrompt, parse_mode = 'HTML', reply_markup = { inline_keyboard = [[{ text = '↩️ Пропустить комментарий', callback_data = 'admin:pays:add:resume' }], [{ text = '✖️ Отменить ввод', callback_data = 'admin:credit:comment:cancel' }]] } }) }}
+{{ STOP }}

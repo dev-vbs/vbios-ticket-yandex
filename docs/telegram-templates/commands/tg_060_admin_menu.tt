@@ -1,0 +1,109 @@
+{{# Шаблон tg_060_admin_menu: admin:menu #}}
+
+{{# Тип: command; условие: CASE 'admin:menu' #}}
+
+{{# admin:menu. Источник: docs/telegram-bot-template-vbios-local.txt:3050 #}}
+
+{{# Общие определения, необходимые этому шаблону. #}}
+
+{{ MACRO adminAudit BLOCK }}
+    {{ logger.info('telegram_admin action=' _ action _ ' actor=' _ user.id _ ' args=' _ (args.join(' '))) }}
+{{ END }}
+
+{{ MACRO redirect BLOCK }}
+    {
+        "shmRedirectCallback": { "callback_data": {{ toJson(callback) }} }
+    }
+    {{ STOP }}
+{{ END }}
+
+{{ MACRO sendAlert BLOCK }}
+    {
+        "answerCallbackQuery": {
+            "callback_query_id": {{ toJson(callback_query.id) }},
+            "parse_mode":"HTML",
+            "text": {{ toJson(errtext) }},
+            "show_alert": true
+        }
+    }
+    {{ IF redirect }}
+        ,{
+            "shmRedirectCallback": {
+                "callback_data": {{ toJson(redirect) }}
+            }
+        }
+    {{ END }}
+    {{ STOP }}
+{{ END }}
+
+{{ BLOCK checkAdminRights }}
+    {{ IF user.settings.role != "admin" && user.settings.role != "moderator" }}
+        {{ sendAlert(code=403, errtext='⭕️ Раздел закрыт', redirect=mainMenuCmd) }}
+    {{ END }}
+{{ END }}
+
+{{ IF callback_query.id }}{{ tg_api(deleteMessage = { message_id = message.message_id }) }}{{ END }}
+{{ adminAudit(action='admin:menu') }}
+
+{{ adminStatsRaw = cache.get('shm:bot:admin:stats:v2') }}
+{{ IF adminStatsRaw }}
+    {{ adminStats = fromJson(adminStatsRaw) }}
+{{ ELSE }}
+    {{ countedUsers = ref(user.list_for_api('admin', 1, 'limit', 1, 'filter', { 'block' => { '-in' => [0, 1] } })) }}
+    {{ getCountUsers = user.found_rows }}
+    {{ unused = ref(us.list_for_api('admin', 1, 'limit', 1, 'filter', { 'status' => 'ACTIVE' })) }}
+    {{ getActUS = us.found_rows }}
+    {{ unused = ref(us.list_for_api('admin', 1, 'limit', 1, 'filter', { 'status' => 'BLOCK' })) }}
+    {{ getBlockUs = us.found_rows }}
+    {{ unused = ref(us.list_for_api('admin', 1, 'limit', 1, 'filter', { 'status' => 'NOT PAID' })) }}
+    {{ getNotPaidUs = us.found_rows }}
+    {{ unused = ref(us.list_for_api('admin', 1, 'limit', 1)) }}
+    {{ getAllus = us.found_rows }}
+    {{ adminStats = { 'users' => getCountUsers, 'all' => getAllus, 'active' => getActUS,
+                     'blocked' => getBlockUs, 'unpaid' => getNotPaidUs } }}
+    {{ statsSaved = cache.set('shm:bot:admin:stats:v2', adminStats, 30) }}
+{{ END }}
+
+{{ PROCESS checkAdminRights }}
+
+{{ TEXT = BLOCK }}
+🛠 <b>Панель {{ user.settings.role == 'admin' ? 'администратора' : 'модератора' }}</b>
+
+👥 <b>Пользователи</b>
+Зарегистрировано: <b>{{ adminStats.users }}</b>
+
+🌐 <b>Подписки</b>
+Всего: <b>{{ adminStats.all }}</b>
+✅ Активные: {{ adminStats.active }}
+⛔ Заблокированные: {{ adminStats.blocked }}
+⏳ Ожидают оплаты: {{ adminStats.unpaid }}
+
+<blockquote>Выберите раздел ниже. В каждом разделе доступны действия вашей роли и кнопка возврата.</blockquote>
+
+<i>Данные обновляются в течение 30 секунд.</i>
+{{ END }}
+
+{{ buttons = [] }}
+{{ IF user.settings.role == 'admin' || user.settings.moderate.users == 1 }}
+{{ buttons.push([{ text = '👥 Пользователи', callback_data = 'admin:menu:users' }]) }}
+{{ END }}
+{{ IF user.settings.role == 'admin' || user.settings.moderate.services == 1 || user.settings.moderate.bonuses == 1 }}
+{{ buttons.push([{ text = '🌐 Услуги и финансы', callback_data = 'admin:menu:finance' }]) }}
+{{ END }}
+{{ IF user.settings.role == 'admin' }}
+{{ buttons.push([{ text = '📢 Рассылки', callback_data = 'admin:menu:broadcast' }]) }}
+{{ buttons.push([{ text = '📊 Ежедневный отчёт', callback_data = 'admin:report:daily' }]) }}
+{{ END }}
+{{ IF user.settings.role == 'admin' || user.settings.moderate.settings == 1 }}
+{{ buttons.push([{ text = '⚙️ Система и настройки', callback_data = 'admin:menu:system' }]) }}
+{{ END }}
+{{ buttons.push([{ text = '🔄 Обновить', callback_data = 'admin:menu' },
+                 { text = '🏠 Бот', callback_data = '/menu' }]) }}
+
+{{ tg_api(
+    sendMessage = {
+        text = TEXT,
+        parse_mode = "HTML",
+        reply_markup = { inline_keyboard = buttons }
+    }
+) }}

@@ -1,0 +1,35 @@
+{{# Шаблон tg_147_sendpromo: /sendpromo #}}
+
+{{# Тип: command; условие: CASE '/sendpromo' #}}
+
+{{# /sendpromo. Источник: docs/telegram-bot-template-vbios-local.txt:6894 #}}
+
+{{ coupon = args.0 }}
+{{ partner = args.1 }}
+{{ promoBotUsername = config.bot.botUsername || tpl.settings.telegram.username || tpl.settings.username }}
+{{ IF !coupon || !partner || !partner.match('^[1-9][0-9]*$') || !promoBotUsername || !promoBotUsername.match('^[A-Za-z0-9_]{5,32}$') }}
+  {{ logger.error('Gift promo delivery skipped: invalid code, owner or Telegram username') }}
+  {{ tg_api(sendMessage = { text = '⚠️ Промокод создан, но не удалось подготовить ссылку для отправки. Скопируйте код и обратитесь в поддержку.', parse_mode = 'HTML', reply_markup = { inline_keyboard = [[{ text = '🎁 Мои подарки', callback_data = '/giftlist' }], [{ text = '🏠 Главное меню', callback_data = '/menu' }]] } }) }}
+{{ ELSE }}
+  {{ link = toBase64Url(toQueryString({'prm' => coupon, 'pid' => partner})) }}
+  {{ promoStartUrl = 'https://t.me/' _ promoBotUsername _ '?start=' _ link }}
+  {{ shareText = BLOCK }}
+🎁 Подарок от {{ config.company.name }}
+
+Промокод: {{ coupon }}
+
+Если у получателя ещё нет аккаунта, можно открыть персональную ссылку и активировать подарок при регистрации. Если аккаунт уже есть — введите этот промокод в боте.
+  {{ END }}
+  {{ shareTextEncoded = shareText FILTER uri }}
+  {{ promoStartUrlEncoded = promoStartUrl FILTER uri }}
+  {{ shareUrl = 'https://t.me/share/url?url=' _ promoStartUrlEncoded _ '&text=' _ shareTextEncoded }}
+  {{ ownerText = BLOCK }}
+🎉 <b>Подарок готов к отправке!</b>
+
+🏷 <b>Промокод:</b> <code>{{ coupon }}</code>
+🔗 Персональная ссылка: {{ promoStartUrl }}
+
+Нажмите «💌 Отправить подарок» или перешлите получателю код и ссылку. Новый пользователь активирует подарок при регистрации по ссылке, а действующий введёт код в боте.
+  {{ END }}
+  {{ tg_api(sendMessage = { text = ownerText, parse_mode = 'HTML', disable_web_page_preview = true, reply_markup = { inline_keyboard = [[{ text = '💌 Отправить подарок', url = shareUrl }], [{ text = '🎁 Мои подарки', callback_data = '/giftlist' }, { text = '🏠 Главное меню', callback_data = '/menu' }]] } }) }}
+{{ END }}

@@ -1,0 +1,71 @@
+{{# Шаблон tg_044_bonus_history: /bonus_history #}}
+
+{{# Тип: command; условие: CASE '/bonus_history' #}}
+
+{{# /bonus_history. Источник: docs/telegram-bot-template-vbios-local.txt:2439 #}}
+
+{{ tg_api( deleteMessage = { message_id = message.message_id } ) }}
+
+{{ limit = 5 }}
+{{ offset = args.0 || 0 }}
+
+{{ userBonuses = ref(bonus.list_for_api('limit', limit, 'offset', offset, 'filter', {"user_id" = user.id})) }}
+
+{{ TEXT = BLOCK }}
+🎁 <b>История бонусов</b>
+
+Здесь отображаются последние начисленные бонусы.  
+💡 <i>Нажмите на бонус, чтобы посмотреть детали.</i>
+
+{{ END }}
+
+{{ buttons = [] }}
+
+{{ IF userBonuses.size > 0 }}
+    {{ FOR item IN userBonuses }}
+        {{ buttons.push([
+            {
+                text = '📅 ' _ item.date _ ' | 💸 ' _ item.bonus _ ' руб.',
+                callback_data = '/bonus_details ' _ item.id _ ' ' _ offset
+            }
+        ]) }}
+    {{ END }}
+{{ ELSE }}
+    {{ buttons.push([
+        {
+            text = '❗️ У вас пока нет бонусов',
+            callback_data = '/menu'
+        }
+    ]) }}
+{{ END }}
+
+{{# Пагинация }}
+{{ IF userBonuses.size == limit || offset > 0 }}
+    {{ navButtons = [] }}
+    {{ IF offset > 0 }}
+        {{ navButtons.push({ text = '⬅️ Назад', callback_data = '/bonus_history ' _ (offset - limit) }) }}
+    {{ END }}
+    {{ IF userBonuses.size == limit }}
+        {{ navButtons.push({ text = '➡️ Далее', callback_data = '/bonus_history ' _ (offset + limit) }) }}
+    {{ END }}
+    {{ IF navButtons.size > 0 }}
+        {{ buttons.push(navButtons) }}
+    {{ END }}
+{{ END }}
+
+{{# Кнопка возврата в главное меню }}
+{{ buttons.push([
+    {
+        text = '🏠 Главное меню',
+        callback_data = config.bot.mainMenuCmd
+    }
+]) }}
+
+{{# Отправка сообщения через tg_api }}
+{{ tg_api(
+    sendMessage = {
+        text = TEXT,
+        reply_markup = { inline_keyboard = buttons },
+        parse_mode = 'HTML'
+    }
+) }}

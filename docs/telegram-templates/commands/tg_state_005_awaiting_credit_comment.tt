@@ -1,0 +1,54 @@
+{{# Шаблон tg_state_005_awaiting_credit_comment: Состояние awaiting_credit_comment #}}
+
+{{# Тип: state; условие: ELSIF user.settings.state == 'awaiting_credit_comment' #}}
+
+{{# Состояние awaiting_credit_comment. Источник: docs/telegram-bot-template-vbios-local.txt:7964 #}}
+
+{{# Общие определения, необходимые этому шаблону. #}}
+
+{{ MACRO redirect BLOCK }}
+    {
+        "shmRedirectCallback": { "callback_data": {{ toJson(callback) }} }
+    }
+    {{ STOP }}
+{{ END }}
+
+{{ IF user.settings.role != 'admin' && !(user.settings.role == 'moderator' && ((user.settings.creditType == 'bonus' && user.settings.moderate.bonuses == 1 && user.settings.moderate.addBonus == 1) || ((user.settings.creditType == 'pay' || user.settings.creditType == 'pay_amount') && user.settings.moderate.services == 1 && user.settings.moderate.addPays == 1))) }}
+    {{ ret = user.set_settings({'state' => ''}) }}
+    {{ ret = user.set_settings({'creditType' => ''}) }}
+    {{ ret = user.set_settings({'creditUserId' => ''}) }}
+    {{ tg_api(sendMessage = { text = '⛔ Недостаточно прав для продолжения начисления.', parse_mode = 'HTML'  }) }}
+    {{ STOP }}
+  {{ END }}
+  {{ creditText = message.text || '' }}
+  {{ IF creditText == '/cancel' || creditText == 'Отмена' }}
+    {{ cancelCreditType = user.settings.creditType }}
+    {{ ret = user.set_settings({'state' => ''}) }}
+    {{ ret = user.set_settings({'creditType' => ''}) }}
+    {{ ret = user.set_settings({'creditUserId' => ''}) }}
+    {{ IF cancelCreditType == 'pay_amount' }}
+      {{ redirect(callback = 'admin:pays:add:resume') }}
+      {{ STOP }}
+    {{ END }}
+    {{ tg_api(sendMessage = { text = '📝 Комментарий отменён.', parse_mode = 'HTML'  }) }}
+    {{ STOP }}
+  {{ END }}
+  {{ IF !creditText.trim || creditText.length > 500 }}
+    {{ tg_api(sendMessage = { text = '❌ Комментарий должен содержать от 1 до 500 символов. Попробуйте ещё раз или отправьте /cancel.', parse_mode = 'HTML'  }) }}
+    {{ STOP }}
+  {{ END }}
+  {{ ret = user.set_settings({'state' => ''}) }}
+  {{ ret = user.set_settings({'creditComment' => creditText}) }}
+  {{ savedCreditType = user.settings.creditType }}
+  {{ savedCreditUserId = user.settings.creditUserId }}
+  {{ ret = user.set_settings({'creditType' => ''}) }}
+  {{ ret = user.set_settings({'creditUserId' => ''}) }}
+  {{ IF savedCreditType == 'pay_amount' }}
+    {{ ret = user.set_settings({'creditAmount' => ''}) }}
+    {{ redirect(callback = 'admin:pays:add:resume') }}
+  {{ ELSIF savedCreditType == 'bonus' }}
+    {{ redirect(callback = 'admin:bonuses:add ' _ savedCreditUserId) }}
+  {{ ELSE }}
+    {{ redirect(callback = 'admin:pays:add ' _ savedCreditUserId) }}
+  {{ END }}
+  {{ STOP }}

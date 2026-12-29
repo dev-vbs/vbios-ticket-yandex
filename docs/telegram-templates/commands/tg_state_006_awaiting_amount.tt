@@ -1,0 +1,49 @@
+{{# Шаблон tg_state_006_awaiting_amount: Состояние awaiting_amount #}}
+
+{{# Тип: state; условие: ELSIF user.settings.state == 'awaiting_amount' #}}
+
+{{# Состояние awaiting_amount. Источник: docs/telegram-bot-template-vbios-local.txt:8005 #}}
+
+{{# Общие определения, необходимые этому шаблону. #}}
+
+{{ MACRO redirect BLOCK }}
+    {
+        "shmRedirectCallback": { "callback_data": {{ toJson(callback) }} }
+    }
+    {{ STOP }}
+{{ END }}
+
+{{ IF user.settings.role != 'admin' && !(user.settings.role == 'moderator' && user.settings.moderate.services == 1 && user.settings.moderate.addPays == 1) }}
+        {{ ret = user.set_settings({'state' => '', 'adminAmountUserId' => ''}) }}
+        {{ tg_api(sendMessage = { text = '⛔ Недостаточно прав. Ввод суммы отменён.', parse_mode = 'HTML'  }) }}
+        {{ STOP }}
+    {{ END }}
+    {{ clientId = user.settings.adminAmountUserId }}
+    {{ IF !clientId || !clientId.match('^[1-9][0-9]*$') }}
+      {{ ret = user.set_settings({'state' => '', 'adminAmountUserId' => ''}) }}
+      {{ logger.error('Admin custom payment amount state missing recipient: admin=' _ user.id) }}
+      {{ tg_api(sendMessage = { text = '⚠️ Не удалось восстановить получателя для произвольного начисления. Операция отменена. Откройте платежи клиента и нажмите «Ввести свою сумму» ещё раз.', parse_mode = 'HTML'  }) }}
+      {{ STOP }}
+    {{ END }}
+    {{ IF message.text == '/cancel' || message.text == 'Отмена' }}
+      {{ ret = user.set_settings({'state' => '', 'adminAmountUserId' => ''}) }}
+      {{ tg_api(sendMessage = { text = '✖️ Ввод суммы отменён.', parse_mode = 'HTML', reply_markup = { inline_keyboard = [[{ text = '💳 К платежам клиента', callback_data = 'admin:users:id:pays ' _ clientId }]] } }) }}
+      {{ STOP }}
+    {{ END }}
+    {{ IF !message.text || !message.text.match('^([1-9][0-9]{0,5})(\.[0-9]{1,2})?$') || message.text > 1000000 }}
+      {{ tg_api(sendMessage = { text = '❌ Неверный формат суммы. Введите число от 1 до 1 000 000 ₽, например 125.50. Попробуйте ещё раз или отправьте /cancel.',
+          reply_markup = { inline_keyboard = [[{ text = '✖️ Отменить начисление', callback_data = 'admin:pays:add:manual:cancel ' _ clientId }]] } }) }}
+      {{ STOP }}
+    {{ END }}
+    {{ amount = message.text }}
+    {{ amountClient = user.id(clientId) }}
+    {{ IF !amountClient.id }}
+      {{ ret = user.set_settings({ 'state' => '', 'adminAmountUserId' => '' }) }}
+      {{ tg_api(sendMessage = { text = '❌ Получатель не найден. Ввод суммы сброшен.', parse_mode = 'HTML'  }) }}
+      {{ STOP }}
+    {{ END }}
+    {{ ret = user.set_settings({ 'state' => '', 'adminAmountUserId' => '' }) }}
+    {{ ret = user.set_settings({'pendingCreditUserId' => clientId, 'pendingCreditAmount' => amount, 'creditComment' => ''}) }}
+    {{ redirect(callback = 'admin:pays:add:resume') }}
+
+{{ # Массовая рассылка SHM 3.6.3: ставим задания в очередь, не вызываем Telegram в цикле webhook. }}

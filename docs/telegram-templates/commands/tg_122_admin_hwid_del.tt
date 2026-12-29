@@ -1,0 +1,52 @@
+{{# Шаблон tg_122_admin_hwid_del: admin:hwid:del #}}
+
+{{# Тип: command; условие: CASE 'admin:hwid:del' #}}
+
+{{# admin:hwid:del. Источник: docs/telegram-bot-template-vbios-local.txt:5756 #}}
+
+{{# Общие определения, необходимые этому шаблону. #}}
+
+{{ MACRO delete BLOCK }}
+    {{ validMessageIds = [] }}
+    {{ FOREACH id IN msgID }}
+        {{ IF id && id.match('^\\d+$') }}{{ validMessageIds.push(id) }}{{ END }}
+    {{ END }}
+    {{ IF validMessageIds.size }}
+    {
+        "deleteMessages": {
+            "chat_id": {{ toJson(tg.chat_id) }},
+            "message_ids": {{ toJson(validMessageIds) }}
+        }
+    },
+    {{ END }}
+{{ END }}
+
+{{ IF user.settings.role != 'admin' }}{{ STOP }}{{ END }}
+{{ target_id = args.0 || '' }}{{ service_id = args.1 || '' }}{{ token = args.2 || '' }}
+{{ IF !callback_query.id || !target_id.match('^[0-9]+$') || !service_id.match('^[0-9]+$') || !token.match('^[0-9]+$') }}{{ STOP }}{{ END }}
+{{ key = 'shm:admin:hwid:' _ user.id _ ':' _ target_id _ ':' _ service_id _ ':' _ token }}
+{{ hwid = cache.get(key) }}
+{{ IF !hwid }}{{ tg_api(sendMessage = { text = '⚠️ Кнопка устарела. Обновите список устройств.' }) }}{{ STOP }}{{ END }}
+{{ target_user = user.id(target_id) }}
+{{ owned = target_user.services.list_for_api('usi', service_id) }}
+{{ IF !target_user || !owned.user_service_id }}{{ tg_api(sendMessage = { text = '❌ Услуга не найдена у указанного пользователя.' }) }}{{ STOP }}{{ END }}
+{{ data = target_user.storage.read('name', config.remna.storage_prefix _ service_id) }}
+{{ remna_id = data.id || data.user.id || data.response.user.id }}
+{{ HOST = config.remna.url }}{{ TOKEN = config.remna.api_token }}
+{{ headers = { 'Authorization' => 'Bearer ' _ TOKEN } }}
+{{ IF !remna_id && data.shortUuid && HOST && TOKEN }}{{ resolved = http.get(HOST _ '/api/users/by-short-uuid/' _ data.shortUuid, 'headers', headers) }}{{ remna_id = resolved.response.id }}{{ END }}
+{{ IF !remna_id || !remna_id.match('^[0-9]+$') || !HOST || !TOKEN }}{{ tg_api(sendMessage = { text = '❌ Не найден числовой ID Remnawave или не настроено подключение.' }) }}{{ STOP }}{{ END }}
+{{ remna_id = remna_id * 1 }}
+{{ result = http.post(HOST _ '/api/hwid/devices/delete', 'headers', headers, 'content', { userId = remna_id, hwid = hwid }) }}
+{{ IF !result || result.error || !result.response || !result.response.devices }}
+  {{ tg_api(sendMessage = { text = '⚠️ Не удалось подтвердить удаление. Обновите список устройств перед повторной попыткой.', reply_markup = { inline_keyboard = [[{ text = '🔄 Проверить', callback_data = 'admin:hwid:list ' _ target_id _ ' ' _ service_id }]] } }) }}{{ STOP }}
+{{ END }}
+{{ still_found = 0 }}{{ FOR device IN result.response.devices }}{{ IF device.hwid == hwid }}{{ still_found = 1 }}{{ END }}{{ END }}
+{{ IF still_found }}
+  {{ tg_api(sendMessage = { text = '⚠️ Устройство осталось в списке. Обновите его и проверьте ответ Remnawave.' }) }}
+{{ ELSE }}
+  {{ removed = cache.delete(key) }}
+  {{ logger.info('telegram_admin action=hwid_delete actor=' _ user.id _ ' target=' _ target_id _ ' service=' _ service_id) }}
+  {{ tg_api(sendMessage = { text = '✅ Устройство удалено из услуги #' _ service_id _ ' пользователя #' _ target_id, reply_markup = { inline_keyboard = [[{ text = '📱 Список устройств', callback_data = 'admin:hwid:list ' _ target_id _ ' ' _ service_id }]] } }) }}
+{{ END }}
+{{ STOP }}

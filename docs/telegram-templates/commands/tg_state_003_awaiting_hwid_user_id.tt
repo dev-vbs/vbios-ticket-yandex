@@ -1,0 +1,90 @@
+{{# Шаблон tg_state_003_awaiting_hwid_user_id: Состояние awaiting_hwid_user_id #}}
+
+{{# Тип: state; условие: ELSIF user.settings.state == 'awaiting_hwid_user_id' #}}
+
+{{# Состояние awaiting_hwid_user_id. Источник: docs/telegram-bot-template-vbios-local.txt:7825 #}}
+
+{{# Общие определения, необходимые этому шаблону. #}}
+
+{{ MACRO delete BLOCK }}
+    {{ validMessageIds = [] }}
+    {{ FOREACH id IN msgID }}
+        {{ IF id && id.match('^\\d+$') }}{{ validMessageIds.push(id) }}{{ END }}
+    {{ END }}
+    {{ IF validMessageIds.size }}
+    {
+        "deleteMessages": {
+            "chat_id": {{ toJson(tg.chat_id) }},
+            "message_ids": {{ toJson(validMessageIds) }}
+        }
+    },
+    {{ END }}
+{{ END }}
+
+{{ IF user.settings.role != 'admin' }}
+    {{ ret = user.set_settings({'state' => ''}) }}
+    {{ STOP }}
+{{ END }}
+{{ prevMsg = message.message_id - 1 }}
+{{ delete(msgID=[message.message_id, prevMsg]) }}
+
+{{ searchString = message.text }}
+
+{{# Ищем пользователя }}
+{{ target_user = null }}
+
+{{ IF searchString.match('^[1-9]\\d*$') }}
+    {{ target_user = user.id(searchString) }}
+{{ ELSE }}
+    {{ all_users = ref(user.list_for_api('admin', 1, 'limit', 1000)) }}
+    {{ FOR u IN all_users }}
+        {{ IF u.login == searchString }}
+            {{ target_user = u }}
+        {{ END }}
+    {{ END }}
+{{ END }}
+
+{{ IF !target_user }}
+    {{ TEXT = "❌ Пользователь не найден!" }}
+    {{ tg_api( sendMessage = { text = TEXT, parse_mode = "HTML" } ) }}
+    {{ ret = user.set_settings({'state' => ''}) }}
+    {{ STOP }}
+{{ END }}
+
+{{# Получаем список услуг }}
+{{ user_services = ref(target_user.services.list_for_api) }}
+
+{{ IF user_services.size == 0 }}
+    {{ TEXT = "⚠️ У пользователя " _ target_user.full_name _ " нет услуг." }}
+    {{ buttons = [[{ text = "🔙 Назад", callback_data = "admin:reset_hwid" }]] }}
+    {{ tg_api( sendMessage = { text = TEXT, parse_mode = "HTML", reply_markup = { inline_keyboard = buttons } } ) }}
+    {{ ret = user.set_settings({'state' => ''}) }}
+    {{ STOP }}
+{{ END }}
+
+{{# Формируем кнопки }}
+{{ service_buttons = [] }}
+{{ FOR service IN user_services }}
+    {{ status_emoji = service.status == 'ACTIVE' ? '✅' : (service.status == 'BLOCK' ? '🔒' : '⚠️') }}
+    {{ service_buttons.push(
+        [{
+            text = status_emoji _ " " _ service.name _ " (ID: " _ service.user_service_id _ ")",
+            callback_data = "admin:reset_hwid_service " _ target_user.id _ " " _ service.user_service_id
+        }]
+    ) }}
+{{ END }}
+
+{{ service_buttons.push(
+    [{ text = "🔙 Назад в админ-панель", callback_data = "admin:menu" }]
+) }}
+
+{{ tg_api(
+    sendMessage = {
+        text = "👤 <b>Пользователь:</b> " _ target_user.full_name _ " (" _ target_user.login _ ")\n🆔 <b>ID:</b> " _ target_user.id _ "\n\n📱 <b>Выберите услугу:</b>",
+        parse_mode = "HTML",
+        reply_markup = { inline_keyboard = service_buttons }
+    }
+) }}
+
+{{ ret = user.set_settings({'state' => ''}) }}
+{{ STOP }}

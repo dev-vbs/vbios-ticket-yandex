@@ -1,0 +1,54 @@
+{{# Шаблон tg_012_show_phone_instructions: /show_phone_instructions #}}
+
+{{# Тип: command; условие: CASE '/show_phone_instructions' #}}
+
+{{# /show_phone_instructions. Источник: docs/telegram-bot-template-vbios-local.txt:1054 #}}
+
+{{# Общие определения, необходимые этому шаблону. #}}
+
+{{ BLOCK phone_instructions }}
+
+{{ TEXT = BLOCK }}
+📱 <b>Контактный номер</b>
+
+{{ IF user.phone }}
+✅ Номер сохранён в профиле: <code>{{ user.phone FILTER html }}</code>
+{{ ELSE }}
+Номер пока не указан. Добавьте его с помощью кнопки ниже.
+{{ END }}
+{{ END }}
+
+{{ buttons = [] }}
+{{ buttons.push([
+    { text = (user.phone ? '📱 Изменить номер' : '📱 Добавить номер'), callback_data = '/change_phone' }
+]) }}
+{{ buttons.push([
+    { text = '⬅️ Назад в профиль', callback_data = '/profile' }
+]) }}
+{{ buttons.push([
+    { text = '🏠 Главное меню', callback_data = '/menu' }
+]) }}
+
+{{ IF config.logo.url }}
+  {{ tg_api(sendPhoto = {
+      photo = config.logo.url,
+      caption = TEXT,
+      parse_mode = 'HTML',
+      reply_markup = { inline_keyboard = buttons }
+  }) }}
+{{ ELSE }}
+  {{ tg_api(sendMessage = {
+      text = TEXT,
+      parse_mode = 'HTML',
+      reply_markup = { inline_keyboard = buttons }
+  }) }}
+{{ END }}
+
+{{ END }}
+
+{{ IF !user.id || ((callback_query.id || message.message_id || message.from.id) && message.chat.type != 'private') }}{{ STOP }}{{ END }}
+{{ IF callback_query.id }}{{ tg_api(answerCallbackQuery = { callback_query_id = callback_query.id }) }}{{ END }}
+{{ IF !message.chat.type && !user.phone }}{{ STOP }}{{ END }}
+{{ PROCESS phone_instructions }}
+
+{{# ── История платежей и проверка оплаты ── #}}

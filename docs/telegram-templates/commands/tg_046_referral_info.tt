@@ -1,0 +1,63 @@
+{{# Шаблон tg_046_referral_info: /referral_info #}}
+
+{{# Тип: command; условие: CASE '/referral_info' #}}
+
+{{# /referral_info. Источник: docs/telegram-bot-template-vbios-local.txt:2551 #}}
+
+{{ referral_id = args.0 || 0 }}
+{{ referral = user.id(referral_id).info_for_api() }}
+
+{{ tg_api( answerCallbackQuery = { callback_query_id = callback_query.id }) }}
+
+{{ IF !referral }}
+    {{ tg_api( answerCallbackQuery = {
+        callback_query_id = callback_query.id,
+        show_alert = true,
+        text = "⚠️ Реферал не найден или недоступен."
+    }) }}
+    {{ STOP }}
+{{ END }}
+
+{{ USE date }}
+
+{{ IF referral.registered_at }}
+    {{ reg_date = date.format(referral.registered_at, '%d.%m.%Y %H:%M') }}
+{{ ELSE }}
+    {{ reg_date = 'Неизвестно' }}
+{{ END }}
+
+{{ TEXT = BLOCK }}
+👤 <b>Информация о реферале</b>
+
+<b>Имя:</b> {{ referral.full_name || 'Не указано' }}
+<b>ID:</b> {{ referral.user_id }}
+<b>Дата регистрации:</b> {{ reg_date }}
+<b>Статус:</b> {{ referral.status || 'Неизвестен' }}
+<b>Баланс:</b> {{ referral.balance || 0 }} ₽
+<b>Роль:</b> {{ referral.role || 'Пользователь' }}
+
+{{ IF referral.bonus }}
+<b>🎁 Бонус от этого реферала:</b> {{ referral.bonus }} ₽
+{{ END }}
+{{ END }}
+
+{{ buttons = [] }}
+{{ buttons.push([{ text = "⬅️ Назад к списку", callback_data = "/userreferralslist" }]) }}
+{{ buttons.push(
+    [{
+      text = '🏠 Главное меню',
+      callback_data = config.bot.mainMenuCmd
+    }]
+  )
+}}
+
+{{ tg_api(
+    sendMessage = {
+        parse_mode = "HTML",
+        text = TEXT,
+        reply_markup = { inline_keyboard = buttons }
+    }
+) }}
+{{ END_CASE }}
+
+{{# ── Помощь и инструкции ── #}}

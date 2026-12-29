@@ -1,0 +1,10 @@
+{{# Шаблон tg_005_status: /status #}}
+
+{{# Тип: command; условие: CASE '/status' #}}
+
+{{# /status. Источник: docs/telegram-bot-template-vbios-local.txt:903 #}}
+
+{{ tg_api(sendMessage = { text = '📡 <b>Статус сервисов</b>\n\nПроверить доступность серверов можно в личном кабинете.', parse_mode = 'HTML', reply_markup = { inline_keyboard = [[{ text = '📡 Открыть статус', url = config.cli.url _ '/status' }], [{ text = '🏠 Главное меню', callback_data = '/start' }]] } }) }}
+{{ STOP }}
+
+{{ # Вызываем шаблон ref_bonus с переданными переменными }}

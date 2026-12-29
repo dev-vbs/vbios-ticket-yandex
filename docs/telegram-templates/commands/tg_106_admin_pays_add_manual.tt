@@ -1,0 +1,72 @@
+{{# Шаблон tg_106_admin_pays_add_manual: admin:pays:add:manual #}}
+
+{{# Тип: command; условие: CASE 'admin:pays:add:manual' #}}
+
+{{# admin:pays:add:manual. Источник: docs/telegram-bot-template-vbios-local.txt:5184 #}}
+
+{{# Общие определения, необходимые этому шаблону. #}}
+
+{{ MACRO redirect BLOCK }}
+    {
+        "shmRedirectCallback": { "callback_data": {{ toJson(callback) }} }
+    }
+    {{ STOP }}
+{{ END }}
+
+{{ MACRO sendAlert BLOCK }}
+    {
+        "answerCallbackQuery": {
+            "callback_query_id": {{ toJson(callback_query.id) }},
+            "parse_mode":"HTML",
+            "text": {{ toJson(errtext) }},
+            "show_alert": true
+        }
+    }
+    {{ IF redirect }}
+        ,{
+            "shmRedirectCallback": {
+                "callback_data": {{ toJson(redirect) }}
+            }
+        }
+    {{ END }}
+    {{ STOP }}
+{{ END }}
+
+{{ BLOCK checkAdminRights }}
+    {{ IF user.settings.role != "admin" && user.settings.role != "moderator" }}
+        {{ sendAlert(code=403, errtext='⭕️ Раздел закрыт', redirect=mainMenuCmd) }}
+    {{ END }}
+{{ END }}
+
+{{ MACRO checkModeratorRights BLOCK }}
+    {{ IF user.settings.role == "moderator" && user.settings.moderate.$right != 1 }}
+        {{ sendAlert(code=403, errtext="⭕️ Доступ запрещён!", redirect=mainMenuCmd) }}
+    {{ END }}
+{{ END }}
+
+{{ PROCESS checkAdminRights }}
+{{ checkModeratorRights(right='addPays') }}
+{{ IF !args.0 || !args.0.match('^[1-9][0-9]*$') }}
+  {{ tg_api(sendMessage = { text = '❌ Некорректный ID пользователя.', parse_mode = 'HTML'  }) }}
+  {{ STOP }}
+{{ END }}
+{{ amountTarget = user.id(args.0) }}
+{{ IF !amountTarget.id }}
+  {{ tg_api(sendMessage = { text = '❌ Пользователь не найден.', parse_mode = 'HTML'  }) }}
+  {{ STOP }}
+{{ END }}
+{{ ret = user.set_settings({'state' => 'awaiting_amount', 'adminAmountUserId' => amountTarget.user_id}) }}
+{{ amountPrompt = BLOCK }}
+💰 <b>Произвольное начисление</b>
+
+Получатель: {{ amountTarget.full_name FILTER html }}
+ID: <code>{{ amountTarget.user_id }}</code>
+
+Введите сумму в рублях от 1 до 1 000 000.
+Допускается до двух знаков после запятой, например: <code>125.50</code>
+
+Это ещё не зачисление: следующим шагом появится подтверждение.
+Для отмены отправьте <code>/cancel</code>.
+{{ END }}
+{{ tg_api(sendMessage = { text = amountPrompt, parse_mode = 'HTML', reply_markup = { force_reply = true, input_field_placeholder = 'Например: 125.50', selective = true } }) }}
+{{ STOP }}

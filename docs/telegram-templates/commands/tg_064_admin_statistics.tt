@@ -1,0 +1,129 @@
+{{# Шаблон tg_064_admin_statistics: admin:statistics #}}
+
+{{# Тип: command; условие: CASE 'admin:statistics' #}}
+
+{{# admin:statistics. Источник: docs/telegram-bot-template-vbios-local.txt:3203 #}}
+
+{{ IF user.settings.role != 'admin' }}
+  {{ tg_api(sendMessage = { text = '⛔ Статистика доступна только главному администратору.', parse_mode = 'HTML'  }) }}
+  {{ STOP }}
+{{ END }}
+{{ IF callback_query.id }}{{ tg_api(deleteMessage = { message_id = message.message_id }) }}{{ END }}
+{{ USE date }}
+{{ statsStop = date.format(date.now, '%Y-%m-%d') }}
+{{ statsStart = date.format(date.addDays(date.now, -29), '%Y-%m-%d') }}
+{{ statisticsService = user.srv('statistics') }}
+{{ statisticsRows = ref(statisticsService.list_for_api('admin', 1, 'field', 'date', 'start', statsStart, 'stop', statsStop, 'sort_field', 'date', 'sort_direction', 'desc', 'limit', 1000)) }}
+
+{{ payCount = 0 }}
+{{ paySum = 0 }}
+{{ payMin = 0 }}
+{{ payMax = 0 }}
+{{ newUsers = 0 }}
+{{ newServices = 0 }}
+{{ bonusesSum = 0 }}
+{{ maxDayPay = 0 }}
+{{ paymentDays = [] }}
+{{ FOR stat IN statisticsRows }}
+  {{ IF stat.kind == 'pay' && stat.field == 'money' }}
+    {{ payCount = payCount + stat.count }}
+    {{ paySum = paySum + stat.sum }}
+    {{ IF !payMin || stat.min < payMin }}{{ payMin = stat.min }}{{ END }}
+    {{ IF stat.max > payMax }}{{ payMax = stat.max }}{{ END }}
+    {{ maxDayPay = stat.sum > maxDayPay ? stat.sum : maxDayPay }}
+    {{ paymentDays.push(stat) }}
+  {{ ELSIF stat.kind == 'user' && stat.field == 'created' }}
+    {{ newUsers = newUsers + stat.count }}
+  {{ ELSIF stat.kind == 'usobject' && stat.field == 'created' }}
+    {{ newServices = newServices + stat.count }}
+  {{ ELSIF stat.kind == 'bonus' && stat.field == 'bonus' }}
+    {{ bonusesSum = bonusesSum + stat.sum }}
+  {{ END }}
+{{ END }}
+{{ avgPay = payCount > 0 ? paySum / payCount : 0 }}
+{{ avgPayText = avgPay FILTER format('%.2f') }}
+{{ paySumText = paySum FILTER format('%.2f') }}
+{{ IF payCount > 0 }}
+  {{ payMinText = payMin FILTER format('%.2f') }}
+  {{ payMaxText = payMax FILTER format('%.2f') }}
+{{ ELSE }}
+  {{ payMinText = '—' }}
+  {{ payMaxText = '—' }}
+{{ END }}
+{{ bonusText = bonusesSum FILTER format('%.2f') }}
+{{ graphScale = maxDayPay > 0 ? maxDayPay : 1 }}
+{{ statsPageSize = 5 }}
+{{ statsOffset = args.0 || '0' }}
+{{ IF !statsOffset.match('^[0-9]+$') }}{{ statsOffset = 0 }}{{ END }}
+{{ IF paymentDays.size == 0 }}
+  {{ statsOffset = 0 }}
+{{ ELSIF statsOffset >= paymentDays.size }}
+  {{ statsOffset = 0 }}
+{{ END }}
+{{ statsPageEnd = statsOffset + statsPageSize }}
+{{ statisticsGraph = '' }}
+{{ statsRowIndex = 0 }}
+{{ FOR dayStat IN paymentDays }}
+  {{ IF statsRowIndex >= statsOffset && statsRowIndex < statsPageEnd }}
+    {{# Statistics API returns calendar dates as YYYY-MM-DD; Date plugin expects HH:MM:SS DD:MM:YYYY. #}}
+    {{ IF dayStat.date && dayStat.date.match('^[0-9]{4}-[0-9]{2}-[0-9]{2}') }}
+      {{ graphLabel = dayStat.date.substr(8, 2) _ '.' _ dayStat.date.substr(5, 2) _ '.' _ dayStat.date.substr(0, 4) }}
+    {{ ELSE }}
+      {{ graphLabel = dayStat.date }}
+    {{ END }}
+    {{ dayPay = dayStat.sum }}
+    {{ dayPayCount = dayStat.count }}
+    {{ payFilledRaw = dayPay * 12 / graphScale }}
+    {{ payFilled = payFilledRaw FILTER format('%.0f') }}
+    {{ IF payFilled < 1 }}
+      {{ payFilled = 1 }}
+    {{ END }}
+    {{ IF payFilled > 12 }}{{ payFilled = 12 }}{{ END }}
+    {{ graphBar = '' }}
+    {{ FOR barIndex IN [1 .. 12] }}{{ graphBar = graphBar _ (barIndex <= payFilled ? '▰' : '▱') }}{{ END }}
+    {{ dayPayText = dayPay FILTER format('%.2f') }}
+    {{ graphLine = graphLabel _ '  ' _ graphBar _ '  ' _ dayPayText _ ' ₽ · платежей: ' _ dayPayCount }}
+    {{ statisticsGraph = statisticsGraph _ graphLine _ "\n" }}
+  {{ END }}
+  {{ statsRowIndex = statsRowIndex + 1 }}
+{{ END }}
+{{ IF !statisticsGraph }}{{ statisticsGraph = 'За выбранный период платежей нет.' }}{{ END }}
+{{ statsDisplayStart = statsOffset + 1 }}
+{{ statsDisplayEnd = statsPageEnd }}
+{{ IF statsDisplayEnd > paymentDays.size }}{{ statsDisplayEnd = paymentDays.size }}{{ END }}
+{{ payCountText = payCount }}
+{{ payCountText = payCountText FILTER html }}
+{{ statsCompany = config.company.name || 'проекта' }}
+{{ statsCompany = statsCompany FILTER html }}
+{{ statisticsText = BLOCK }}
+📊 <b>Статистика {{ statsCompany }}</b>
+
+📅 <b>Период:</b> {{ date.format(date.addDays(date.now, -29), '%d.%m.%Y') }} — {{ date.format(date.now, '%d.%m.%Y') }}
+
+💳 <b>Платежи</b>
+Зачислено: <b>{{ paySumText }} ₽</b>
+Количество: <b>{{ payCountText }}</b>
+Средний платёж: <b>{{ avgPayText }} ₽</b>
+Минимальный / максимальный: <b>{{ payMinText }} / {{ payMaxText }} ₽</b>
+
+👥 <b>Новые клиенты:</b> {{ newUsers }}
+🌐 <b>Создано услуг:</b> {{ newServices }}
+🎁 <b>Изменение бонусного баланса:</b> {{ bonusText }}
+
+📈 <b>Оплаты по дням</b>
+<code>{{ statisticsGraph }}</code>
+{{ IF paymentDays.size > 0 }}
+<i>Показаны дни {{ statsDisplayStart }}–{{ statsDisplayEnd }} из {{ paymentDays.size }} с оплатами.</i>
+{{ END }}
+
+ℹ️ Данные берутся из дневных агрегатов статистики. Платёжные суммы — это записи в истории платежей, а не выручка по заказам. Новые значения появятся после включения модуля; старые операции задним числом не восстановятся. Срок хранения задаётся в настройках биллинга.
+{{ END }}
+{{ statsButtons = [] }}
+{{ IF statsOffset > 0 }}{{ statsButtons.push({ text = '⬅️ Назад', callback_data = 'admin:statistics ' _ (statsOffset - statsPageSize) }) }}{{ END }}
+{{ IF paymentDays.size > statsPageEnd }}{{ statsButtons.push({ text = 'Далее ➡️', callback_data = 'admin:statistics ' _ statsPageEnd }) }}{{ END }}
+{{ statsKeyboard = [] }}
+{{ IF statsButtons.size > 0 }}{{ statsKeyboard.push(statsButtons) }}{{ END }}
+{{ statsKeyboard.push([{ text = '🔄 Обновить', callback_data = 'admin:statistics ' _ statsOffset }]) }}
+{{ statsKeyboard.push([{ text = '📈 Воронка покупки VPN', callback_data = 'admin:funnel' }]) }}
+{{ statsKeyboard.push([{ text = '⬅️ Услуги и финансы', callback_data = 'admin:menu:finance' }]) }}
+{{ tg_api(sendMessage = { text = statisticsText, parse_mode = 'HTML', reply_markup = { inline_keyboard = statsKeyboard } }) }}

@@ -1,0 +1,255 @@
+{{# Шаблон tg_020_service: /service (+1) #}}
+
+{{# Тип: command; условие: CASE [ '/service', '/active_service' ] #}}
+
+{{# /service (+1). Источник: docs/telegram-bot-template-vbios-local.txt:1486 #}}
+
+{{# Общие определения, необходимые этому шаблону. #}}
+
+{{ MACRO calculateRemainingTime BLOCK }}  {{# Новый макрос для расчета остатка времени }}
+    {{ USE date }}
+    {{ now = date.now }}
+    {{ expire = date.format(expire, '%s') }}
+    {{ remaining = expire - now }}
+    {{ IF remaining > 0 }}
+        {{ days = remaining DIV (24 * 60 * 60) }}
+        {{ hours = (remaining MOD (24 * 60 * 60)) DIV (60 * 60) }}
+        {{ minutes = (remaining MOD (60 * 60)) DIV 60 }}
+        {{ output = "" }}
+        {{ IF days > 0 }}{{ output = output _ days _ " дн. 📅 " }}{{ END }}
+        {{ IF hours > 0 }}{{ output = output _ hours _ " ч. ⏰ " }}{{ END }}
+        {{ IF minutes > 0 }}{{ output = output _ minutes _ " мин. ⏳ " }}{{ END }}
+        {{ output ? output : "менее минуты" }}
+    {{ ELSE }}
+        Истёк ⚠️
+    {{ END }}
+{{ END }}
+
+{{ MACRO delete BLOCK }}
+    {{ validMessageIds = [] }}
+    {{ FOREACH id IN msgID }}
+        {{ IF id && id.match('^\\d+$') }}{{ validMessageIds.push(id) }}{{ END }}
+    {{ END }}
+    {{ IF validMessageIds.size }}
+    {
+        "deleteMessages": {
+            "chat_id": {{ toJson(tg.chat_id) }},
+            "message_ids": {{ toJson(validMessageIds) }}
+        }
+    },
+    {{ END }}
+{{ END }}
+
+{{ MACRO sendBotContent BLOCK }}
+{{ IF config.logo.url }}
+{{ tg_api(sendPhoto = {
+    photo = config.logo.url
+    caption = content
+    parse_mode = 'HTML'
+    reply_markup = { inline_keyboard = buttons }
+}) }}
+{{ ELSE }}
+{{ tg_api(sendMessage = {
+    text = content
+    parse_mode = 'HTML'
+    reply_markup = { inline_keyboard = buttons }
+}) }}
+{{ END }}
+{{ END }}
+
+{{ us = user.services.list_for_api('usi', args.0) }}
+{{ IF !us.user_service_id || us.user_id != user.id }}
+  {{ tg_api(sendMessage = { text = '⚠️ Не удалось найти эту услугу в вашем аккаунте. Откройте список «Мои VPN» и выберите услугу заново.', parse_mode = 'HTML', reply_markup = { inline_keyboard = [[{ text = '🌐 Мои VPN', callback_data = '/list' }], [{ text = '🏠 Главное меню', callback_data = '/menu' }]] } }) }}
+  {{ STOP }}
+{{ END }}
+{{ IF us.status == 'ACTIVE' }}
+  {{ USE date }}
+  {{ funnelDay = date.format(date.now, '%Y%m%d') }}
+  {{ connectOnceKey = 'shm:bot:funnel:connection_once:' _ user.id _ ':' _ us.user_service_id }}
+  {{ IF !cache.get(connectOnceKey) }}
+    {{ connectOnce = cache.set(connectOnceKey, 1, 2592000) }}
+    {{ funnelCount = cache.increment('shm:bot:funnel:connection_opened:' _ funnelDay, 2592000) }}
+  {{ END }}
+{{ END }}
+{{# Данные услуги читаются из storage один раз; поддерживаются оба исторических имени URL. #}}
+{{ user_data = storage.read('name', config.remna.storage_prefix _ us.user_service_id) || {} }}
+{{ subscription_url = user_data.subscription_url || user_data.subscriptionUrl || user_data.response.subscriptionUrl || '' }}
+
+{{ USE date }}
+{{# Расчёт срока вынесен в общий макрос, используемый в карточке услуги. #}}
+{{ remaining_text = calculateRemainingTime(expire = us.expire) }}
+
+{{ SWITCH us.status }}
+    {{ CASE 'ACTIVE' }}
+    {{ icon = '✅' }}
+    {{ status = 'Доступ открыт' }}
+    {{ CASE 'BLOCK' }}
+    {{ icon = '❌' }}
+    {{ status = 'Доступ заблокирован' }}
+    {{ CASE 'NOT PAID' }}
+    {{ icon = '💰' }}
+    {{ status = 'Ожидает оплаты' }}
+    {{ CASE 'EXPIRED' }}
+    {{ icon = '⌛' }}
+    {{ status = 'Срок действия истёк' }}
+    {{ CASE 'PROGRESS' }}
+    {{ icon = '🔄' }}
+    {{ status = 'Подключение в обработке' }}
+    {{ CASE }}
+    {{ icon = 'ℹ️' }}
+    {{ status = 'Статус: ' _ us.status }}
+{{ END }}
+
+{{# Получаем информацию об HWID устройствах через API Remnawave #}}
+{{ IF us.status == 'ACTIVE' }}
+    {{ HOST = config.remna.url }}
+    {{ TOKEN = config.remna.api_token }}
+    {{ headers = { 'Authorization' => 'Bearer ' _ TOKEN } }}
+    {{ IF HOST.match('^http:') }}
+        {{ headers.import( 'X-Forwarded-For' = '127.0.0.1' ) }}
+        {{ headers.import( 'X-Forwarded-Proto' = 'https' ) }}
+    {{ END }}
+    
+    {{# Получаем UUID пользователя из данных услуги #}}
+    {{ user_uuid = user_data.id || user_data.user.id || user_data.response.user.id }}
+    {{ IF !user_uuid && user_data.shortUuid }}
+        {{ resolved = http.get(HOST _ '/api/users/by-short-uuid/' _ user_data.shortUuid, 'headers', headers) }}
+        {{ user_uuid = resolved.response.id }}
+    {{ END }}
+    {{ IF user_uuid }}{{ user_uuid = user_uuid * 1 }}{{ END }}
+    {{ IF user_uuid }}
+        {{ URL = HOST _ '/api/hwid/devices/' _ user_uuid }}
+        {{ result = http.get(URL, 'headers',headers) }}
+        {{ totalDevices = result.total || result.response.total || result.data.size || result.response.data.size || 0 }}
+        {{ limitDevices = user_data.hwidDeviceLimit || 0 }}
+        
+        {{# Обновляем кэш счётчиков в уже загруженном объекте услуги. #}}
+        {{ user_data.hwid_total = totalDevices }}
+        {{ user_data.hwid_limit = limitDevices }}
+        {{ save_result = storage.save(config.remna.storage_prefix _ us.user_service_id, user_data) }}
+
+        {{# Обновляем трафик из Remnawave, если API вернул карточку пользователя. #}}
+        {{ userApi = http.get(HOST _ '/api/users/' _ user_uuid, 'headers', headers) }}
+        {{ IF userApi.response.username }}
+            {{ user_data = userApi.response }}
+            {{ save_result = storage.save(config.remna.storage_prefix _ us.user_service_id, user_data) }}
+        {{ END }}
+    {{ END }}
+{{ END }}
+
+{{ TRAFFIC = BLOCK }}
+    {{ key = user_data || {} }}
+
+    {{ traffic = key.userTraffic || key.user.traffic || key.response.userTraffic || {} }}
+    {{ bytes = traffic.lifetimeUsedTrafficBytes || traffic.usedTrafficBytes || traffic.trafficUsedBytes || key.lifetimeUsedTrafficBytes || key.usedTrafficBytes || key.trafficUsedBytes || 0 }}
+    {{ limit_bytes = key.trafficLimitBytes || key.user.trafficLimitBytes || key.response.trafficLimitBytes || 0 }}
+    {{ limit_gb = limit_bytes / 1073741824 }}
+    {{ used_gb = bytes / 1073741824 }}
+    {{ used_gb_display = used_gb FILTER format("%.2f") }}
+    {{ limit_gb_display = limit_gb FILTER format("%.2f") }}
+    {{ IF limit_gb > 0 }}
+        {{ percent = (bytes / limit_bytes) * 100 }}
+        {{ percent = percent FILTER format("%.2f") }}
+        {{ filled = bytes * 20 / limit_bytes }}
+        {{ filled = filled FILTER format("%.0f") }}
+        {{ filled = filled < 1 && bytes > 0 ? 1 : filled }}
+        {{ filled = filled > 20 ? 20 : filled }}
+        {{ empty = 20 - filled }}
+        {{ bar = '' }}
+        {{ FOR i IN [1 .. filled] }}
+            {{ bar = bar _ "█" }}
+        {{ END }}
+        {{ FOR i IN [1 .. empty] }}
+            {{ bar = bar _ "▒" }}
+        {{ END }}
+    {{ END }}
+<b>📊 Использовано:</b> <code>{{ used_gb_display }}</code> ГБ{{ IF limit_gb > 0 }} из <code>{{ limit_gb_display }}</code> ГБ{{ ELSE }} · Безлимит{{ END }}
+{{ IF limit_gb > 0 }}
+{{ bar }} {{ percent }} %
+{{ END }}
+
+{{ END }}
+
+{{ HWID_INFO = BLOCK }}
+{{ IF us.status == 'ACTIVE' && limitDevices > 0 }}
+    
+<b>📱 Подключенные устройства (HWID)</b>:
+<code>{{ totalDevices }} / {{ limitDevices }}</code>
+    {{ IF totalDevices >= limitDevices }}
+⚠️ <b>Достигнут лимит устройств!</b>
+    {{ ELSE }}
+✅ Свободно: <code>{{ limitDevices - totalDevices }}</code>
+    {{ END }}
+
+{{ END }}
+{{ END }}
+
+{{ serviceTitle = us.service.name || us.name || 'VPN-подписка' }}
+{{ serviceTitle = serviceTitle FILTER html }}
+{{ serviceDescription = us.description FILTER html }}
+{{ safeServiceStatus = status FILTER html }}
+{{ serviceCategory = us.category FILTER html }}
+{{ serviceCreated = us.created ? date.format(us.created, '%d.%m.%Y %H:%M') : '' }}
+{{ serviceExpire = us.expire ? date.format(us.expire, '%d.%m.%Y %H:%M') : '' }}
+{{ TEXT = BLOCK }}
+🔐 <b>Информация о VPN-подписке</b>
+
+🆔 <b>ID услуги:</b> <code>{{ us.user_service_id }}</code>
+📦 <b>Тариф:</b> {{ serviceTitle }}
+📍 <b>Статус:</b> {{ icon }} {{ safeServiceStatus }}
+{{ IF serviceCategory }}🗂 <b>Категория:</b> <code>{{ serviceCategory }}</code>{{ END }}
+
+📅 <b>Создана:</b> <code>{{ serviceCreated || 'не указана' }}</code>
+⏳ <b>Действует до:</b> <code>{{ serviceExpire || 'не указано' }}</code>
+{{ IF us.status == 'ACTIVE' }}⌛ <b>Осталось:</b> <code>{{ remaining_text }}</code>{{ END }}
+
+{{ IF serviceDescription }}📝 <b>Описание тарифа:</b>
+<blockquote>{{ serviceDescription }}</blockquote>
+{{ END }}
+
+{{ IF us.status == 'ACTIVE' }}
+📊 <b>Использование</b>
+{{ TRAFFIC }}
+{{ HWID_INFO }}
+{{ END }}
+
+📂 <b>Действия</b>
+<blockquote>{{ IF us.status == 'ACTIVE' }}Подключите устройство или откройте инструкцию с помощью кнопок ниже.{{ ELSIF us.status == 'NOT PAID' }}Услуга ожидает оплаты. Пополните баланс и затем обновите её статус.{{ ELSIF us.status == 'BLOCK' || us.status == 'EXPIRED' }}Доступ закрыт. Проверьте баланс и доступные действия; если причина непонятна, обратитесь в поддержку.{{ ELSIF us.status == 'PROGRESS' }}Услуга создаётся. Попробуйте обновить карточку немного позже.{{ ELSE }}Выберите нужное действие с помощью кнопок ниже.{{ END }}</blockquote>
+{{ END }}
+
+{{# Этот блок расположен после получения user_data и subscription_url в /service. #}}
+{{ buttons = [] }}
+
+{{ IF us.status == 'ACTIVE' }}
+  {{ IF subscription_url && subscription_url.grep('^https:').first }}
+    {{ buttons.push([{ text = '📲 Настроить VPN', url = subscription_url }]) }}
+    {{ buttons.push([{ text = '🔳 Показать QR-код', callback_data = '/show_sub_qr ' _ args.0 }]) }}
+  {{ ELSE }}
+    {{ buttons.push([{ text = '⚠️ Ссылка ещё не готова', callback_data = '/service ' _ args.0 }]) }}
+  {{ END }}
+
+  {{ IF us.category.match('^vpn-(mz|marz|remna)') }}
+    {{ buttons.push([{ text = '➕ Устройства и трафик', callback_data = '/svc_addons ' _ us.user_service_id }]) }}
+{{ buttons.push([
+  {
+    text = '📱 Управление устройствами',
+    callback_data = '/hwid_list ' _ args.0
+  }
+]) }}
+  {{ END }}
+{{ END }}
+
+{{ IF us.status == 'NOT PAID' || us.status == 'BLOCK' || us.status == 'EXPIRED' }}
+  {{ buttons.push([{ text = '💳 Выбрать способ оплаты', callback_data = '/payment:webapp' }]) }}
+{{ END }}
+
+{{ IF us.status != 'PROGRESS' }}
+  {{ buttons.push([{ text = '🔄 Сменить тариф', callback_data = '/change ' _ args.0 }]) }}
+  {{ IF us.status == 'BLOCK' || us.status == 'NOT PAID' }}{{ buttons.push([{ text = '🗑️ Удалить услугу', callback_data = '/delete ' _ args.0 }]) }}{{ END }}
+{{ END }}
+
+{{ IF us.status == 'ACTIVE' }}{{ buttons.push([{ text = (us.next == '-1' ? '✅ Включить автопродление' : '⛔ Выключить автопродление'), callback_data = '/renewal ' _ args.0 }]) }}{{ END }}
+{{ IF config.api.url }}{{ buttons.push([{ text = '📖 Инструкция по подключению', url = config.api.url _ '/shm/v1/template/instructions?format=html&session_id=' _ user.gen_session.id _ '&uid=' _ user.id _ '&us_id=' _ args.0 }]) }}{{ END }}
+{{ buttons.push([{ text = '↩️ Все услуги', callback_data = '/list' }, { text = '♻️ Обновить', callback_data = '/service ' _ args.0 }]) }}
+
+{{ sendBotContent(content = TEXT, buttons = buttons) }}

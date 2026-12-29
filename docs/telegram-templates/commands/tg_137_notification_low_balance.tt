@@ -1,0 +1,18 @@
+{{# Шаблон tg_137_notification_low_balance: notification:low_balance #}}
+
+{{# Тип: command; условие: CASE 'notification:low_balance' #}}
+
+{{# notification:low_balance. Источник: docs/telegram-bot-template-vbios-local.txt:6570 #}}
+
+{{ lowBalanceThreshold = config.growth.low_balance_threshold || 50 }}
+{{ IF (user.balance || 0) <= lowBalanceThreshold }}
+  {{ TEXT = BLOCK }}
+💰 <b>Баланс почти закончился</b>
+
+Текущий баланс: <b>{{ user.balance || 0 }} ₽</b>
+
+Пополните баланс заранее, чтобы автопродление VPN не остановилось.
+  {{ END }}
+  {{ BUTTONS = [[{ text = '💳 Пополнить баланс', callback_data = '/payment:webapp' }], [{ text = '🏠 Главное меню', callback_data = '/menu' }]] }}
+  {{ tg_api(sendMessage = { text = TEXT, parse_mode = 'HTML', reply_markup = { inline_keyboard = BUTTONS } }) }}
+{{ END }}

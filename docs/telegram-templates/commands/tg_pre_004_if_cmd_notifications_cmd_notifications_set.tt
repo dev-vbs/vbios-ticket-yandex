@@ -1,0 +1,19 @@
+{{# Шаблон tg_pre_004_if_cmd_notifications_cmd_notifications_set: Предварительный обработчик: IF cmd == '/notifications' || cmd == '/notifications:set' #}}
+
+{{# Тип: handler; условие: IF cmd == '/notifications' || cmd == '/notifications:set' #}}
+
+{{# Предварительный обработчик: IF cmd == '/notifications' || cmd == '/notifications:set'. Источник: docs/telegram-bot-template-vbios-local.txt:553 #}}
+
+{{ IF cmd == '/notifications:set' && callback_query.id && (args.0 == 'on' || args.0 == 'off') }}
+    {{ saved = user.set_settings({ 'vbios_info_notifications' => (args.0 == 'on' ? 'on' : 'off') }) }}
+    {{ tg_api(answerCallbackQuery = { callback_query_id = callback_query.id, text = 'Настройка сохранена' }) }}
+  {{ END }}
+  {{ info_enabled = user.settings.vbios_info_notifications != 'off' }}
+  {{ TEXT = BLOCK }}🔔 <b>Уведомления vBios</b>
+
+Информационные сообщения: <b>{{ info_enabled ? 'включены' : 'выключены' }}</b>.
+
+Оплата, безопасность, блокировка, продление и другие важные изменения услуг продолжат приходить. Настройка не блокирует ваши команды и ответы поддержки.{{ END }}
+  {{ buttons = [[{ text = info_enabled ? '🔕 Отключить информационные' : '🔔 Включить информационные', callback_data = info_enabled ? '/notifications:set off' : '/notifications:set on' }], [{ text = '🏠 Главное меню', callback_data = '/start' }]] }}
+  {{ tg_api(sendMessage = { text = TEXT, parse_mode = 'HTML', reply_markup = { inline_keyboard = buttons } }) }}
+  {{ STOP }}

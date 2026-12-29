@@ -1,0 +1,11 @@
+{{# Шаблон tg_003_cancel: /cancel (+1) #}}
+
+{{# Тип: command; условие: CASE ['/cancel', '/back'] #}}
+
+{{# /cancel (+1). Источник: docs/telegram-bot-template-vbios-local.txt:892 #}}
+
+{{ IF callback_query.id }}{{ tg_api(answerCallbackQuery = { callback_query_id = callback_query.id }) }}{{ END }}
+{{ ret = user.set_settings({'state' => '', 'ticketDraftSubject' => '', 'ticketDraftId' => '', 'ticketDraftServiceId' => ''}) }}
+{{ phone_cancelled = user.phone_verification_cancel }}
+{{ tg_api(sendMessage = { text = '↩️ Действие отменено. Выберите раздел в меню.', reply_markup = { inline_keyboard = [[{ text = '🏠 Главное меню', callback_data = '/start' }], [{ text = '🌐 Мои VPN', callback_data = '/list' }, { text = '👤 Профиль', callback_data = '/profile' }]] } }) }}
+{{ STOP }}

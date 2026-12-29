@@ -1,0 +1,48 @@
+{{# Шаблон tg_120_admin_hwid_list: admin:hwid:list #}}
+
+{{# Тип: command; условие: CASE 'admin:hwid:list' #}}
+
+{{# admin:hwid:list. Источник: docs/telegram-bot-template-vbios-local.txt:5703 #}}
+
+{{ IF user.settings.role != 'admin' }}{{ STOP }}{{ END }}
+{{ target_id = args.0 || '' }}
+{{ service_id = args.1 || '' }}
+{{ IF !target_id.match('^[0-9]+$') || !service_id.match('^[0-9]+$') }}
+  {{ tg_api(sendMessage = { text = '❌ Неверный ID пользователя или услуги.' }) }}{{ STOP }}
+{{ END }}
+{{ target_user = user.id(target_id) }}
+{{ owned = target_user.services.list_for_api('usi', service_id) }}
+{{ IF !target_user || !owned.user_service_id }}
+  {{ tg_api(sendMessage = { text = '❌ Услуга не найдена у указанного пользователя.' }) }}{{ STOP }}
+{{ END }}
+{{ data = target_user.storage.read('name', config.remna.storage_prefix _ service_id) }}
+{{ remna_id = data.id || data.user.id || data.response.user.id }}
+{{ HOST = config.remna.url }}
+{{ TOKEN = config.remna.api_token }}
+{{ headers = { 'Authorization' => 'Bearer ' _ TOKEN } }}
+{{ IF !remna_id && data.shortUuid && HOST && TOKEN }}
+  {{ resolved = http.get(HOST _ '/api/users/by-short-uuid/' _ data.shortUuid, 'headers', headers) }}
+  {{ remna_id = resolved.response.id }}
+{{ END }}
+{{ IF !remna_id || !remna_id.match('^[0-9]+$') || !HOST || !TOKEN }}
+  {{ tg_api(sendMessage = { text = '❌ Не найден числовой ID Remnawave или не настроено подключение.' }) }}{{ STOP }}
+{{ END }}
+{{ result = http.get(HOST _ '/api/hwid/devices/' _ remna_id, 'headers', headers) }}
+{{ IF !result || result.error || !result.response || !result.response.devices }}
+  {{ tg_api(sendMessage = { text = '⚠️ Не удалось получить список устройств Remnawave.' }) }}{{ STOP }}
+{{ END }}
+{{ devices = result.response.devices }}
+{{ TEXT = BLOCK }}📱 <b>Устройства пользователя #{{ target_id FILTER html }}</b>{{ "\n" }}Услуга #{{ service_id FILTER html }}{{ "\n" }}Всего: {{ devices.size }}{{ "\n\n" }}Выберите устройство для удаления.{{ END }}
+{{ buttons = [] }}
+{{ FOR device IN devices }}
+  {{ token = cache.increment('shm:admin:hwid:sequence', 2592000) }}
+  {{ IF token && device.hwid }}
+    {{ key = 'shm:admin:hwid:' _ user.id _ ':' _ target_id _ ':' _ service_id _ ':' _ token }}
+    {{ saved = cache.set(key, device.hwid, 900) }}
+    {{ IF saved }}{{ buttons.push([{ text = '🗑️ ' _ (device.deviceModel || device.platform || 'Устройство'), callback_data = 'admin:hwid:ask ' _ target_id _ ' ' _ service_id _ ' ' _ token }]) }}{{ END }}
+  {{ END }}
+{{ END }}
+{{ buttons.push([{ text = '🔄 Обновить', callback_data = 'admin:hwid:list ' _ target_id _ ' ' _ service_id }]) }}
+{{ buttons.push([{ text = '⬅️ К пользователю', callback_data = 'admin:users:id ' _ target_id }]) }}
+{{ tg_api(sendMessage = { text = TEXT, parse_mode = 'HTML', reply_markup = { inline_keyboard = buttons } }) }}
+{{ STOP }}

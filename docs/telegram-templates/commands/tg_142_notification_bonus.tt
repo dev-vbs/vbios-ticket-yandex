@@ -1,0 +1,51 @@
+{{# Шаблон tg_142_notification_bonus: notification:bonus #}}
+
+{{# Тип: command; условие: CASE 'notification:bonus' #}}
+
+{{# notification:bonus. Источник: docs/telegram-bot-template-vbios-local.txt:6738 #}}
+
+{{ USE date }}
+
+{{ bonus_amount = args.0 }}                 <!-- Количество начисленных бонусов -->
+{{ comment = args.1 }}                      <!-- Комментарий -->
+{{ old_bonus = user.get_bonus }}            <!-- Предыдущее кол-во бонусов -->
+
+{{ user.add_bonus(bonus_amount, comment) }} <!-- Начисление -->
+
+{{ new_bonus = user.get_bonus }}            <!-- Текущее количество после начисления -->
+
+{{ tg_api(deleteMessage = { message_id = message.message_id }) }}
+
+{{ TEXT = BLOCK }}
+
+{{ IF bonus_amount == 0 }}
+
+❌ Ошибка: бонусы не были начислены.
+
+{{ ELSE }}
+
+🎁 <b>Бонусы успешно начислены!</b>
+
+🗓️ Дата начисления: <b>{{ date.format(date.now(), '%d.%m.%Y') }}</b>
+
+✨ Начислено бонусов: <b>{{ bonus_amount }}</b>
+💰 Было: <b>{{ old_bonus }}</b>  
+💳 Текущий баланс бонусов: <b>{{ new_bonus }}</b>
+
+📝 Комментарий: <i>{{ comment }}</i>
+
+{{ END }}
+{{ END }}
+
+{{ buttons = [] }}
+
+{{ IF bonus_amount == 0 }}
+    {{ buttons.push([
+        { text = '🔄 Повторить начисление', callback_data = '/bonus_add' }
+    ]) }}
+{{ END }}
+
+{{ buttons.push([
+    { text = '🎁 Мои бонусы', callback_data = '/bonus_list' },
+    { text = '🏠 Главное меню', callback_data = '/menu' }
+]) }}

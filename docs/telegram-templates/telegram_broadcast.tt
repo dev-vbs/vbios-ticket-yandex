@@ -1,0 +1,42 @@
+{{# Шаблон telegram_broadcast: доставка фоновой рассылки пользователю Telegram. #}}
+{{# Используется дочерней задачей BOT_BROADCAST_RECIPIENT. #}}
+
+{{ broadcast_text = task.settings.broadcast_text || '' }}
+{{ broadcast_photo = task.settings.broadcast_photo || '' }}
+{{ broadcast_button_text = task.settings.broadcast_button_text || '' }}
+{{ broadcast_button_callback = task.settings.broadcast_button_callback || '/menu' }}
+{{ broadcast_parse_mode = task.settings.broadcast_parse_mode || 'HTML' }}
+
+{{ IF broadcast_photo && broadcast_text.length <= 1024 }}
+{
+    "sendPhoto": {
+        "photo": {{ toJson(broadcast_photo) }},
+        "caption": {{ toJson(broadcast_text) }},
+        "parse_mode": {{ toJson(broadcast_parse_mode) }}{{ IF broadcast_button_text }},
+        "reply_markup": { "inline_keyboard": [[{ "text": {{ toJson(broadcast_button_text) }}, "callback_data": {{ toJson(broadcast_button_callback) }} }]] }{{ END }}
+    }
+}
+{{ ELSIF broadcast_photo }}
+[
+    {
+        "sendPhoto": {
+            "photo": {{ toJson(broadcast_photo) }}
+        }
+    },
+    {
+        "sendMessage": {
+            "text": {{ toJson(broadcast_text) }},
+            "parse_mode": {{ toJson(broadcast_parse_mode) }}{{ IF broadcast_button_text }},
+            "reply_markup": { "inline_keyboard": [[{ "text": {{ toJson(broadcast_button_text) }}, "callback_data": {{ toJson(broadcast_button_callback) }} }]] }{{ END }}
+        }
+    }
+]
+{{ ELSE }}
+{
+    "sendMessage": {
+        "text": {{ toJson(broadcast_text) }},
+        "parse_mode": {{ toJson(broadcast_parse_mode) }}{{ IF broadcast_button_text }},
+        "reply_markup": { "inline_keyboard": [[{ "text": {{ toJson(broadcast_button_text) }}, "callback_data": {{ toJson(broadcast_button_callback) }} }]] }{{ END }}
+    }
+}
+{{ END }}

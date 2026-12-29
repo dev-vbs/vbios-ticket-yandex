@@ -1,0 +1,8 @@
+{{# Шаблон tg_077_admin_truncate_spool_history: admin:truncate_spool_history #}}
+
+{{# Тип: command; условие: CASE 'admin:truncate_spool_history' #}}
+
+{{# admin:truncate_spool_history. Источник: docs/telegram-bot-template-vbios-local.txt:3674 #}}
+
+{{ IF user.settings.role != 'admin' }}{{ STOP }}{{ END }}
+{{ tg_api(sendMessage = { text = '⚠️ Очистить всю историю задач? Это действие нельзя отменить.', parse_mode = 'HTML', reply_markup = { inline_keyboard = [ [{ text = '✅ Подтвердить', callback_data = 'admin:truncate_spool_history_confirm' }], [{ text = '↩️ Отмена', callback_data = 'admin:menu' }] ] } }) }}

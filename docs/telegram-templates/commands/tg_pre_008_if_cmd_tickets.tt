@@ -1,0 +1,118 @@
+{{# Шаблон tg_pre_008_if_cmd_tickets: Предварительный обработчик: IF cmd == '/tickets' #}}
+
+{{# Тип: handler; условие: IF cmd == '/tickets' #}}
+
+{{# Предварительный обработчик: IF cmd == '/tickets'. Источник: docs/telegram-bot-template-vbios-local.txt:641 #}}
+
+{{ page = args.0 || 1 }}
+{{ IF !page.match('^[1-9][0-9]*$') }}{{ page = 1 }}{{ END }}
+
+{{ per_page = 8 }}
+{{ start_item = ((page - 1) * per_page) + 1 }}
+{{ end_item = page * per_page }}
+
+{{ saved = user.set_settings({
+  'state' => '',
+  'ticketDraftSubject' => '',
+  'ticketDraftId' => ''
+}) }}
+
+{{ buttons = [] }}
+
+{{ TRY }}
+  {{ items = user.srv('Ticket').api_list }}
+  {{ total_items = items.size || 0 }}
+  {{ total_pages = (total_items + per_page - 1) div per_page }}
+
+  {{ TEXT = BLOCK }}
+🎫 <b>Мои обращения</b>
+
+{{ IF total_items }}
+Страница <b>{{ page }}</b> из <b>{{ total_pages }}</b>
+
+Выберите обращение:
+{{ ELSE }}
+У вас пока нет обращений.
+{{ END }}
+  {{ END }}
+
+  {{ FOREACH item IN items }}
+    {{ IF loop.count >= start_item && loop.count <= end_item }}
+      {{ subject = item.subject || 'Без темы' }}
+      {{ IF subject.length > 35 }}
+        {{ subject = subject.substr(0, 35) _ '…' }}
+      {{ END }}
+
+      {{ status_icon = '🟡' }}
+      {{ IF item.status == 'closed' }}
+        {{ status_icon = '✅' }}
+      {{ ELSIF item.status == 'waiting' }}
+        {{ status_icon = '🔵' }}
+      {{ END }}
+
+      {{ buttons.push([{
+        text = status_icon _ ' #' _ item.ticket_id _ ' · ' _ subject,
+        callback_data = '/ticket:view ' _ item.ticket_id
+      }]) }}
+    {{ END }}
+  {{ END }}
+
+  {{ IF page > 1 || page < total_pages }}
+    {{ navigation = [] }}
+
+    {{ IF page > 1 }}
+      {{ navigation.push({
+        text = '◀️ Назад',
+        callback_data = '/tickets ' _ (page - 1)
+      }) }}
+    {{ END }}
+
+    {{ navigation.push({
+      text = page _ '/' _ total_pages,
+      callback_data = '/tickets ' _ page
+    }) }}
+
+    {{ IF page < total_pages }}
+      {{ navigation.push({
+        text = 'Вперёд ▶️',
+        callback_data = '/tickets ' _ (page + 1)
+      }) }}
+    {{ END }}
+
+    {{ buttons.push(navigation) }}
+  {{ END }}
+
+  {{ buttons.push([{
+    text = '➕ Создать обращение',
+    callback_data = '/ticket:new'
+  }]) }}
+
+{{ CATCH }}
+  {{ logger.error('telegram ticket list failed') }}
+  {{ TEXT = BLOCK }}
+❌ Не удалось загрузить обращения. Попробуйте позже.
+  {{ END }}
+{{ END }}
+
+{{ buttons.push([{ text = '🔔 Настройки уведомлений', callback_data = '/notifications' }]) }}
+{{ buttons.push([{
+  text = '🏠 Главное меню',
+  callback_data = '/menu'
+}]) }}
+
+{{ IF config.logo.url && TEXT.length <= 900 }}
+  {{ tg_api(sendPhoto = {
+    photo = config.logo.url,
+    caption = TEXT,
+    parse_mode = 'HTML',
+    reply_markup = { inline_keyboard = buttons }
+  }) }}
+{{ ELSE }}
+  {{ tg_api(sendMessage = {
+    text = TEXT,
+    parse_mode = 'HTML',
+    reply_markup = { inline_keyboard = buttons }
+  }) }}
+{{ END }}
+
+{{ STOP }}

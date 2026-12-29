@@ -1,0 +1,61 @@
+{{# Шаблон tg_034_tariff: /tariff #}}
+
+{{# Тип: command; условие: CASE '/tariff' #}}
+
+{{# /tariff. Источник: docs/telegram-bot-template-vbios-local.txt:2063 #}}
+
+{{ IF callback_query.id }}{{ tg_api(deleteMessage = { message_id = message.message_id }) }}{{ END }}
+{{ USE date }}
+{{ funnelDay = date.format(date.now, '%Y%m%d') }}
+{{ funnelCount = cache.increment('shm:bot:funnel:tariff_detail:' _ funnelDay, 2592000) }}
+{{ selectedTariff = null }}
+{{ FOR tariff IN ref(service.api_price_list('category', 'vpn%')) }}
+  {{ IF tariff.service_id == args.0 }}{{ selectedTariff = tariff }}{{ END }}
+{{ END }}
+{{ IF !selectedTariff.service_id }}
+  {{ tg_api(sendMessage = { text = '⚠️ Этот тариф сейчас недоступен. Обновите список тарифов.', parse_mode = 'HTML', reply_markup = { inline_keyboard = [[{ text = '🔄 Обновить тарифы', callback_data = '/pricelist' }], [{ text = '🏠 Главное меню', callback_data = '/menu' }]] } }) }}
+  {{ STOP }}
+{{ END }}
+{{ tariffName = selectedTariff.name FILTER html }}
+{{ tariffDescr = selectedTariff.descr FILTER html }}
+{{ tariffCompany = config.company.name FILTER html }}
+{{ tariffPeriod = selectedTariff.period }}
+{{ IF tariffPeriod == 0.07 }}{{ tariffPeriodText = '7 дней' }}
+{{ ELSIF tariffPeriod == 1 }}{{ tariffPeriodText = '1 месяц' }}
+{{ ELSIF tariffPeriod == 3 }}{{ tariffPeriodText = '3 месяца' }}
+{{ ELSIF tariffPeriod == 6 }}{{ tariffPeriodText = '6 месяцев' }}
+{{ ELSIF tariffPeriod == 12 }}{{ tariffPeriodText = '12 месяцев' }}
+{{ ELSE }}{{ tariffPeriodText = tariffPeriod }}{{ END }}
+{{ tariffPeriodText = tariffPeriodText FILTER html }}
+{{ tariffText = BLOCK }}
+📦 <b>Информация о тарифе</b>
+
+🏷 <b>Название:</b> {{ tariffName }}
+
+💰 <b>Цена:</b> {{ selectedTariff.cost }} ₽
+{{ IF selectedTariff.period }}⏳ <b>Период:</b> {{ tariffPeriodText }}{{ END }}
+{{ IF selectedTariff.discount > 0 }}🎟 <b>Скидка:</b> {{ selectedTariff.discount }}%{{ END }}
+{{ IF selectedTariff.cost_bonus > 0 }}🎁 <b>Списать бонусов:</b> {{ selectedTariff.cost_bonus }} ₽{{ END }}
+
+💳 <b>Итого к оплате:</b> {{ selectedTariff.real_cost_with_bonuses }} ₽
+👛 <b>Ваш баланс:</b> {{ user.balance || 0 }} ₽
+
+{{ IF tariffDescr }}📝 <b>Описание тарифа:</b>
+<blockquote>{{ tariffDescr }}</blockquote>
+{{ END }}
+
+📌 <b>Перед подтверждением</b>
+
+Проверьте условия тарифа и сумму к оплате. Если средств на балансе не хватит, сначала пополните его, а затем вернитесь к заказу.
+
+🔒 {{ tariffCompany }} проверит неоплаченные услуги перед созданием заказа, чтобы не допустить дубликат.
+{{ END }}
+{{ tariffButtons = [] }}
+{{ tariffButtons.push([{ text = '➡️ Продолжить к подтверждению', callback_data = '/serviceorder:review ' _ selectedTariff.service_id }]) }}
+{{ tariffButtons.push([{ text = '⬅️ Все тарифы', callback_data = '/pricelist' }]) }}
+{{ tariffButtons.push([{ text = '🏠 Главное меню', callback_data = '/menu' }]) }}
+{{ IF config.logo.url }}
+  {{ tg_api(sendPhoto = { photo = config.logo.url, caption = tariffText, parse_mode = 'HTML', reply_markup = { inline_keyboard = tariffButtons } }) }}
+{{ ELSE }}
+  {{ tg_api(sendMessage = { text = tariffText, parse_mode = 'HTML', reply_markup = { inline_keyboard = tariffButtons } }) }}
+{{ END }}

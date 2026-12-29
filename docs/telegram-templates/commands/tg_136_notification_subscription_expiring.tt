@@ -1,0 +1,20 @@
+{{# Шаблон tg_136_notification_subscription_expiring: notification:subscription_expiring #}}
+
+{{# Тип: command; условие: CASE 'notification:subscription_expiring' #}}
+
+{{# notification:subscription_expiring. Источник: docs/telegram-bot-template-vbios-local.txt:6554 #}}
+
+{{ us = user.us.filter('user_service_id' = args.0).items.0 }}
+{{ USE date }}
+{{ IF us && us.status == 'ACTIVE' }}
+  {{ TEXT = BLOCK }}
+⏰ <b>Подписка скоро закончится</b>
+
+🔑 Услуга: <b>{{ us.name FILTER html }}</b>
+📅 Дата окончания: <b>{{ us.expire ? date.format(us.expire, '%d.%m.%Y %H:%M') : 'скоро' }}</b>
+
+💡 Продлите VPN заранее, чтобы не потерять доступ.
+  {{ END }}
+  {{ BUTTONS = [[{ text = '💳 Продлить', callback_data = '/service ' _ args.0 }], [{ text = '🏠 Главное меню', callback_data = '/menu' }]] }}
+  {{ tg_api(sendMessage = { text = TEXT, parse_mode = 'HTML', reply_markup = { inline_keyboard = BUTTONS } }) }}
+{{ END }}

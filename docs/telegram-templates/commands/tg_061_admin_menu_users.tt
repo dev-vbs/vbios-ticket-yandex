@@ -1,0 +1,27 @@
+{{# Шаблон tg_061_admin_menu_users: admin:menu:users #}}
+
+{{# Тип: command; условие: CASE 'admin:menu:users' #}}
+
+{{# admin:menu:users. Источник: docs/telegram-bot-template-vbios-local.txt:3118 #}}
+
+{{ IF callback_query.id }}{{ tg_api(deleteMessage = { message_id = message.message_id }) }}{{ END }}
+{{ sectionText = BLOCK }}
+👥 <b>Пользователи</b>
+
+Откройте список всех зарегистрированных пользователей, включая заблокированных.
+
+В карточке доступны подписки, платежи и действия в пределах ваших прав.
+
+🔎 Для быстрого поиска введите числовой ID.
+{{ END }}
+{{ sectionButtons = [
+    [{ text = '👥 Список пользователей', callback_data = 'admin:users:list' }],
+    [{ text = '🔎 Найти по ID', callback_data = 'admin:users:search' }],
+    [{ text = '📜 История задач', callback_data = 'admin:spool:history' }],
+    [{ text = '🩺 Мониторинг SHM/spool', callback_data = 'admin:spool:monitor' }]
+] }}
+{{ IF user.settings.role == 'admin' }}
+  {{ sectionButtons.push([{ text = '🔧 Сброс привязки устройства', callback_data = 'admin:reset_hwid' }]) }}
+{{ END }}
+{{ sectionButtons.push([{ text = '⬅️ Панель администратора', callback_data = 'admin:menu' }]) }}
+{{ tg_api(sendMessage = { text = sectionText, parse_mode = 'HTML', reply_markup = { inline_keyboard = sectionButtons } }) }}

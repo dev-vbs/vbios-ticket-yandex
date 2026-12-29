@@ -1,0 +1,36 @@
+{{# Шаблон tg_037_pricelist_android_tv: /pricelist_android_tv #}}
+
+{{# Тип: command; условие: CASE '/pricelist_android_tv' #}}
+
+{{# /pricelist_android_tv. Источник: docs/telegram-bot-template-vbios-local.txt:2209 #}}
+
+{{ hasnotpaidus = ref(user.services.list_for_api('category', '%', 'filter', 'status', 'NOT PAID')).size }}
+{{ hasblocked = ref(user.services.list_for_api('category', '%', 'filter', 'status', 'BLOCK')).size }}
+
+{{ TEXT = BLOCK }}
+📺 <b>Тарифы для Android TV</b>
+<i>Выберите подходящий план для вашего устройства.</i>
+{{ END }}
+
+{{ buttons = [] }}
+
+{{ FOR item IN ref(user.services.list_for_api('category', 'vpn-mz-tv')) }}
+{{ buttons.push([
+    {
+        text = item.name _ " – " _ item.cost _ " ₽",
+        callback_data = (hasnotpaidus > 0 || hasblocked > 0 ? "/hint" : "/tariff " _ item.service_id)
+    }
+]) }}
+{{ END }}
+
+{{ buttons.push([
+    { text = "⬅️ Назад", callback_data = "/list_android_tv" }
+]) }}
+
+{{ tg_api(
+    sendMessage = {
+        text = TEXT,
+        parse_mode = "HTML",
+        reply_markup = { inline_keyboard = buttons }
+    }
+) }}

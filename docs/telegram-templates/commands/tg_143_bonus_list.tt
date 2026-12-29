@@ -1,0 +1,42 @@
+{{# Шаблон tg_143_bonus_list: /bonus_list #}}
+
+{{# Тип: command; условие: CASE '/bonus_list' #}}
+
+{{# /bonus_list. Источник: docs/telegram-bot-template-vbios-local.txt:6786 #}}
+
+{{ USE date }}
+
+{{ list = user.bonus.items() }}
+{{ total = user.get_bonus }}
+
+{{ tg_api(deleteMessage = { message_id = message.message_id }) }}
+
+{{ TEXT = BLOCK }}
+🎁 <b>Ваши бонусы</b>
+
+💳 Текущий баланс: <b>{{ total }}</b>
+
+{{ IF list.size() == 0 }}
+
+У вас пока нет начисленных бонусов.
+
+{{ ELSE }}
+
+🕒 <b>История начислений:</b>
+
+{{ FOR b IN list }}
+— <b>{{ b.value }}</b> бонусов  
+📅 {{ date.format(b.date, '%d.%m.%Y %H:%M') }}  
+📝 {{ b.comment }}
+
+{{ END }}
+
+{{ END }}
+{{ END }}
+
+{{ buttons = [] }}
+
+{{ buttons.push([
+    { text = '🎁 Получить бонусы', callback_data = '/bonus_add' },
+    { text = '🏠 Главное меню', callback_data = '/menu' }
+]) }}

@@ -1,0 +1,66 @@
+{{# Шаблон tg_166_roulette: /roulette #}}
+
+{{# Тип: command; условие: CASE '/roulette' #}}
+
+{{# /roulette. Источник: docs/telegram-bot-template-vbios-local.txt:7657 #}}
+
+{{ roulette = config.roulette || config.rollet }}
+{{ IF !roulette || roulette.enabled != 1 }}
+  {{ TEXT = BLOCK }}
+🎡 <b>Колесо подарков</b>
+
+😔 Раздел временно закрыт.
+
+🔔 Попробуйте позже!
+  {{ END }}
+  {
+    "editMessageText": {
+      "message_id": {{ message.message_id }},
+      "text": {{ toJson(TEXT) }},
+      "parse_mode": "HTML",
+      "reply_markup": { "inline_keyboard": [[{ "text": "🏠 Главное меню", "callback_data": "/menu" }]] }
+    }
+  }
+{{ ELSE }}
+  {{ IF config.api.url }}
+    {{ rouletteWebAppUrl = config.api.url _ '/shm/v1/template/roulette_casino_gold?format=html&session_id=' _ user.gen_session.id }}
+    {{ TEXT = BLOCK }}
+🎡 <b>{{ roulette.title || 'Колесо подарков' }}</b>
+
+✨ Откройте красивое колесо и попробуйте получить:
+💰 пополнение баланса
+🎁 бонусы
+🔑 VPN-услугу
+    {{ END }}
+    {
+      "editMessageText": {
+        "message_id": {{ message.message_id }},
+        "text": {{ toJson(TEXT) }},
+        "parse_mode": "HTML",
+        "reply_markup": { "inline_keyboard": [
+          [{ "text": "🎯 Открыть рулетку", "url": {{ toJson(rouletteWebAppUrl) }} }],
+          [{ "text": "🏠 Главное меню", "callback_data": "/menu" }]
+        ] }
+      }
+    }
+  {{ ELSE }}
+    {{ TEXT = BLOCK }}
+🎡 <b>{{ roulette.title || 'Колесо подарков' }}</b>
+
+🎰 Рулетка открывается в защищённом Web App.
+
+⚠️ Онлайн-адрес SHM не настроен. Попробуйте позже или обратитесь к администратору.
+    {{ END }}
+    {
+      "editMessageText": {
+        "message_id": {{ message.message_id }},
+        "text": {{ toJson(TEXT) }},
+        "parse_mode": "HTML",
+        "reply_markup": { "inline_keyboard": [
+          [{ "text": "📜 Условия", "callback_data": "/roulette:terms" }],
+          [{ "text": "🏠 Главное меню", "callback_data": "/menu" }]
+        ] }
+      }
+    }
+  {{ END }}
+{{ END }}

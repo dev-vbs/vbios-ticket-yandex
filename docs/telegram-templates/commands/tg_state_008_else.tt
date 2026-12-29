@@ -1,0 +1,71 @@
+{{# Шаблон tg_state_008_else: Состояние по умолчанию #}}
+
+{{# Тип: state; условие: ELSE #}}
+
+{{# Состояние по умолчанию. Источник: docs/telegram-bot-template-vbios-local.txt:8213 #}}
+
+{{ 
+    # Сбрасываем временные настройки
+    ret = user.set_settings({
+        'bot' => { 'switchUser' => '' },
+        'state' => 'ru'
+    })
+}}
+
+{{# --- СОЗДАЁМ МЕНЮ И ТЕКСТ --- }}
+{{ buttons = [] }}
+
+{{ 
+    active_subscriptions = ref(user.services.list_for_api('category', '%', 'filter', { 'status' => 'ACTIVE' }))
+    canceled_subscriptions = ref(user.services.list_for_api('category', '%', 'filter', { 'status' => 'BLOCK' }))
+}}
+
+{{ unknownCommand = cmd || 'неизвестно' }}
+{{ IF unknownCommand }}{{ unknownCommand = unknownCommand FILTER html }}{{ END }}
+{{ TEXT = BLOCK }}
+🤔 <b>Такой команды пока нет</b>
+
+Вы отправили: <code>{{ unknownCommand }}</code>
+
+💳 Баланс: <b>{{ user.balance || 0 }} ₽</b>
+🌐 Активных подписок: <b>{{ active_subscriptions.size }}</b>
+🔴 Заблокированных: <b>{{ canceled_subscriptions.size }}</b>
+
+Выберите нужный раздел ниже или откройте «Помощь» — там собраны инструкции по оплате, подключению и настройке VPN.
+{{ END }}
+
+{{# --- КНОПКИ МЕНЮ --- }}
+
+
+{{ IF config.api.url }}
+  {{ buttons.push([{ 
+      text = '🤖 ИИ-помощник', 
+      url = config.api.url _ '/shm/v1/public/helper?format=html&session_id=' _ user.gen_session.id _ '&uid=' _ user.id
+  }]) }}
+{{ END }}
+{{ buttons.push([
+  { text = '🌐 Мои VPN', callback_data = '/list' },
+  { text = '➕ Купить VPN', callback_data = '/pricelist' }
+]) }}
+{{ buttons.push([
+  { text = '💳 Пополнить баланс', callback_data = '/topup' },
+  { text = '👤 Профиль', callback_data = '/profile' }
+]) }}
+{{ buttons.push([{ text = '📚 Помощь и инструкции', callback_data = '/help' }]) }}
+
+{{ buttons.push(
+    [{
+      text = '🏠 Главное меню',
+      callback_data = config.bot.mainMenuCmd
+    }]
+  )
+}}
+
+{{# --- ОТПРАВКА ПОЛЬЗОВАТЕЛЮ --- }}
+{{ IF config.logo.url }}
+  {{ tg_api(sendPhoto = { photo = config.logo.url, caption = TEXT, parse_mode = 'HTML', reply_markup = { inline_keyboard = buttons } }) }}
+{{ ELSE }}
+  {{ tg_api(sendMessage = { text = TEXT, parse_mode = 'HTML', reply_markup = { inline_keyboard = buttons } }) }}
+{{ END }}
+
+    {{ STOP }}

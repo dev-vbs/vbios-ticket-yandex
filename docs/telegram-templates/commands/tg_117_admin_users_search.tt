@@ -1,0 +1,31 @@
+{{# Шаблон tg_117_admin_users_search: admin:users:search #}}
+
+{{# Тип: command; условие: CASE 'admin:users:search' #}}
+
+{{# admin:users:search. Источник: docs/telegram-bot-template-vbios-local.txt:5632 #}}
+
+{{
+    # Set state for user
+    ret = user.set_settings({'state' => 'awaiting_search'});
+}}
+{{ IF callback_query.id }}{{ tg_api(deleteMessage = { message_id = message.message_id }) }}{{ END }}
+{{ SEARCH_TEXT = BLOCK }}
+🔎 <b>Поиск клиента</b>
+
+Введите ID, логин или Telegram username:
+<code>12345</code>
+
+📌 <i>Пример:</i>
+<code>Введите 12345 и отправьте сообщение</code>
+
+Для отмены отправьте: <code>/cancel</code>
+{{ END }}
+{{ tg_api(sendMessage = {
+    text = SEARCH_TEXT,
+    parse_mode = 'HTML',
+    reply_markup = {
+        force_reply = true,
+        input_field_placeholder = 'Например: 12345',
+        selective = true
+    }
+}) }}

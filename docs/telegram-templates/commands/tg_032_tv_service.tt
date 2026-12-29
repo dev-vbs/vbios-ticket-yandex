@@ -1,0 +1,24 @@
+{{# Шаблон tg_032_tv_service: /tv_service #}}
+
+{{# Тип: command; условие: CASE '/tv_service' #}}
+
+{{# /tv_service. Источник: docs/telegram-bot-template-vbios-local.txt:2009 #}}
+
+{{ IF !args.0.match('^[1-9][0-9]*$') }}{{ tg_api(sendMessage = { text = '⚠️ Некорректная услуга.' }) }}{{ STOP }}{{ END }}
+{{ service = user.services.id(args.0) }}
+{{ IF !service || service.category != 'vpn-mz-tv' }}{{ tg_api(sendMessage = { text = '⚠️ ТВ-услуга не найдена.' }) }}{{ STOP }}{{ END }}
+{{ TEXT = BLOCK }}📺 <b>{{ service.name FILTER html }}</b>
+
+🆔 Услуга: <code>{{ service.user_service_id }}</code>
+📅 Статус: <b>{{ service.status FILTER html }}</b>{{ IF service.expire }}
+⏳ До: {{ service.expire }}{{ END }}{{ END }}
+{{ buttons = [
+  [{ text = '⚙️ Настройка ТВ', callback_data = '/setup_android ' _ service.user_service_id }],
+  [{ text = '🎫 Написать в поддержку', callback_data = '/ticket:new' }],
+  [{ text = '⬅️ Мои ТВ-услуги', callback_data = '/list_android_tv' }]
+] }}
+{{ tg_api(sendMessage = { text = TEXT, parse_mode = 'HTML', reply_markup = { inline_keyboard = buttons } }) }}
+{{ STOP }}
+
+{{ # === ПРАЙС-ЛИСТ === }}
+{{# ── Магазин и оформление заказа ── #}}

@@ -1,0 +1,68 @@
+{{# Шаблон tg_059_receipt_status: /receipt:status #}}
+
+{{# Тип: command; условие: CASE '/receipt:status' #}}
+
+{{# /receipt:status. Источник: docs/telegram-bot-template-vbios-local.txt:2987 #}}
+
+{{ receiptId = user.settings.bot.lastReceiptId }}
+{{ IF !receiptId || !receiptId.match('^[0-9_-]{3,90}$') || !receiptId.match('^' _ user.id _ '_') }}
+  {{ statusText = BLOCK }}
+🧾 <b>Статус квитанции</b>
+
+У вас пока нет квитанции, переданной на проверку.
+
+Чтобы отправить чек, нажмите «Отправить квитанцию» ниже.
+  {{ END }}
+{{ ELSE }}
+  {{ paymentKey = 'telegram_receipt_' _ receiptId }}
+  {{ receiptPayment = ref(user.pays.list_for_api('limit', 1, 'filter', { 'uniq_key' => paymentKey })).first }}
+  {{ IF receiptPayment.id }}
+    {{ statusText = BLOCK }}
+✅ <b>Средства зачислены</b>
+
+💰 <b>Сумма:</b> {{ receiptPayment.money }} ₽
+
+🧾 Квитанция: <code>{{ receiptId }}</code>
+🔖 Платёж {{ config.company.name }}: <code>№{{ receiptPayment.id }}</code>
+
+Проверка завершена. Средства поступили на ваш баланс. 💚
+    {{ END }}
+  {{ ELSIF cache.get('shm:manual-payment:receipt:' _ receiptId) == user.id }}
+    {{ statusText = BLOCK }}
+⏳ <b>Квитанция на проверке</b>
+
+🧾 Номер: <code>{{ receiptId }}</code>
+
+✅ Мы получили вашу квитанцию.
+🔎 Администратор проверяет поступление перевода.
+
+💰 Деньги пока <b>не зачислены</b>. Когда платёж подтвердят, бот попробует отправить уведомление. Статус можно обновить здесь.
+    {{ END }}
+  {{ ELSE }}
+    {{ statusText = BLOCK }}
+⚠️ <b>Не удалось определить статус</b>
+
+🧾 Квитанция: <code>{{ receiptId }}</code>
+
+Срок хранения данных для проверки истёк. Если перевод был выполнен, обратитесь в поддержку и назовите номер квитанции.
+    {{ END }}
+  {{ END }}
+{{ END }}
+{{ tg_api(sendMessage = {
+    text = statusText,
+    parse_mode = 'HTML',
+    reply_markup = { inline_keyboard = [
+        [{ text = '🔄 Обновить статус', callback_data = '/receipt:status' }],
+        [{ text = '🧾 Отправить квитанцию', callback_data = '/receipt' }],
+        [{ text = '💬 Поддержка', callback_data = '/help' }],
+        [{ text = '🏠 Главное меню', callback_data = config.bot.mainMenuCmd || '/menu' }]
+    ] }
+}) }}
+
+{{ ########################################################################################### }}
+{{ ############################### ADMIN PANEL ############################################### }}
+{{ # Единая проверка admin: callback выполняется перед SWITCH; действия пишутся в журнал.     # }}
+{{ # Навигация использует единые callback: admin:menu, /menu и admin:users:list.              # }}
+{{ ########################################################################################### }}
+
+{{# ── Админ-панель, статистика и рассылки ── #}}

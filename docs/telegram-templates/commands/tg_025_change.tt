@@ -1,0 +1,24 @@
+{{# Шаблон tg_025_change: /change #}}
+
+{{# Тип: command; условие: CASE '/change' #}}
+
+{{# /change. Источник: docs/telegram-bot-template-vbios-local.txt:1864 #}}
+
+{{ IF !args.0.match('^[1-9][0-9]*$') }}
+  {{ tg_api(sendMessage = { text = 'Выберите подписку в разделе «Мои подписки».', reply_markup = { inline_keyboard = [[{ text = 'Мои подписки', callback_data = '/list' }]] } }) }}
+  {{ STOP }}
+{{ END }}
+{{ current = ref(user.services.list_for_api('usi', args.0)).first }}
+{{ IF current.user_service_id != args.0 || current.user_id != user.id || !current.status.match('^(ACTIVE|BLOCK|NOT PAID)$') }}
+  {{ tg_api(sendMessage = { text = 'Для этой подписки смена тарифа недоступна.' }) }}
+  {{ STOP }}
+{{ END }}
+{{ buttons = [] }}
+{{ FOR tariff IN ref(service.api_price_list).nsort('cost') }}
+  {{ IF tariff.service_id != current.service_id && tariff.cost > 0 }}
+    {{ buttons.push([{ text = tariff.name _ ' · ' _ tariff.cost _ ' ₽', callback_data = '/change_id ' _ current.user_service_id _ ' ' _ tariff.service_id }]) }}
+  {{ END }}
+{{ END }}
+{{ change_text = buttons.size ? 'Выберите новый тариф. Нажатие на тариф запустит смену подписки.' : 'Сейчас нет доступных тарифов для перехода.' }}
+{{ buttons.push([{ text = '↩️ К подписке', callback_data = '/service ' _ current.user_service_id }]) }}
+{{ tg_api(sendMessage = { text = change_text, reply_markup = { inline_keyboard = buttons } }) }}

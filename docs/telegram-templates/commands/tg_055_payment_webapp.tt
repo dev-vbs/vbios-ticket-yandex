@@ -1,0 +1,14 @@
+{{# Шаблон tg_055_payment_webapp: /payment:webapp #}}
+
+{{# Тип: command; условие: CASE '/payment:webapp' #}}
+
+{{# /payment:webapp. Источник: docs/telegram-bot-template-vbios-local.txt:2909 #}}
+
+{{ IF !config.api.url }}
+  {{ tg_api(sendMessage = { text = '⚠️ Онлайн-оплата сейчас не настроена. Используйте перевод по реквизитам или обратитесь в поддержку.', parse_mode = 'HTML', reply_markup = { inline_keyboard = [[{ text = '🧾 Пополнить переводом', callback_data = '/topup' }], [{ text = '🏠 Главное меню', callback_data = '/menu' }]] } }) }}
+  {{ STOP }}
+{{ END }}
+{{ orderServiceId = args.0 && args.0.match('^[1-9][0-9]*$') ? args.0 : '' }}
+{{ paymentWebAppUrl = config.api.url _ '/shm/v1/template/telegram_payment?format=html&session_id=' _ user.gen_session.id _ '&uid=' _ user.id _ '&profile=' _ (tpl.settings.telegram.username || tpl.settings.username || 'telegram_bot') }}
+{{ IF orderServiceId }}{{ paymentWebAppUrl = paymentWebAppUrl _ '&service_id=' _ orderServiceId }}{{ END }}
+{{ tg_api(sendMessage = { text = '💳 <b>Онлайн-оплата</b>\n\nОткройте защищённую форму, введите сумму пополнения и выберите способ оплаты. Сумма будет указана на странице платёжной системы.', parse_mode = 'HTML', reply_markup = { inline_keyboard = [[{ text = '💳 Открыть форму оплаты', url = paymentWebAppUrl }], [{ text = '🧾 Пополнить переводом', callback_data = '/topup' }], [{ text = '🏠 Главное меню', callback_data = '/menu' }]] } }) }}

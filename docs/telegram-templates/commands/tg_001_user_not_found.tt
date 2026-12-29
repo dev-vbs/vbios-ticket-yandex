@@ -1,0 +1,35 @@
+{{# Шаблон tg_001_user_not_found: USER_NOT_FOUND #}}
+
+{{# Тип: command; условие: CASE 'USER_NOT_FOUND' #}}
+
+{{# USER_NOT_FOUND. Источник: docs/telegram-bot-template-vbios-local.txt:851 #}}
+
+{{ registrationPartnerId = start_args.pid || args.0 }}
+{{ IF start_args.prm }}
+{
+    "shmRegister": {
+        {{ IF registrationPartnerId && registrationPartnerId.match('^[1-9][0-9]*$') }}
+        "partner_id": {{ toJson(registrationPartnerId) }},
+        {{ END }}
+        "callback_data": "/promoapply",
+        "error": {{ toJson('Не удалось зарегистрировать Telegram-пользователя ' _ (message.chat.username || message.chat.id) _ '. Возможно, аккаунт уже привязан. Обратитесь в поддержку.') }}
+    }
+}
+{{ ELSIF registrationPartnerId && registrationPartnerId.match('^[1-9][0-9]*$') }}
+{
+    "shmRegister": {
+        "partner_id": {{ toJson(registrationPartnerId) }},
+        "callback_data": "/start",
+        "error": {{ toJson('Не удалось зарегистрировать Telegram-пользователя ' _ (message.chat.username || message.chat.id) _ '. Возможно, аккаунт уже привязан. Обратитесь в поддержку.') }}
+    }
+}
+{{ ELSE }}
+{
+    "shmRegister": {
+        "callback_data": "/start",
+        "error": {{ toJson('Не удалось зарегистрировать Telegram-пользователя ' _ (message.chat.username || message.chat.id) _ '. Возможно, аккаунт уже привязан. Обратитесь в поддержку.') }}
+    }
+}
+{{ END }}
+
+{{ # Вызываем шаблон start с переданными переменными }}

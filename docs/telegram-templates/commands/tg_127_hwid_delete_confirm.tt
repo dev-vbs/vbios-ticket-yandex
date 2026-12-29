@@ -1,0 +1,31 @@
+{{# Шаблон tg_127_hwid_delete_confirm: /hwid_delete_confirm #}}
+
+{{# Тип: command; условие: CASE '/hwid_delete_confirm' #}}
+
+{{# /hwid_delete_confirm. Источник: docs/telegram-bot-template-vbios-local.txt:6195 #}}
+
+{{ safety_target = args.0 _ ':' _ args.1 }}
+{{ safety_nonce = cache.increment('vbios:confirm:seq:' _ user.id, 86400) }}
+{{ safety_key = 'vbios:confirm:' _ user.id _ ':device:' _ safety_target _ ':' _ safety_nonce }}
+{{ saved = cache.set(safety_key, 'ready', 180) }}
+
+{{ us_id = args.0 }}
+{{ button_id = args.1 || '' }}
+{{ device_id = '' }}
+{{ IF us_id.match('^[0-9]+$') && button_id.match('^[0-9]+$') }}
+  {{ device_id = cache.get('shm:hwid:button:' _ user.id _ ':' _ us_id _ ':' _ button_id) }}
+{{ END }}
+{{ owned_service = user.services.list_for_api('usi', us_id) }}
+{{ IF !callback_query.id || !us_id.match('^[0-9]+$') || !device_id || !owned_service.user_service_id }}
+    {{ tg_api(answerCallbackQuery = { callback_query_id = callback_query.id, text = "❌ Неверные данные устройства", show_alert = true }) }}
+    {{ STOP }}
+{{ END }}
+{{ tg_api(sendMessage = {
+    text = "⚠️ <b>Удалить это устройство?</b>\n\nУстройство будет отвязано от подписки и освободит место. Операция расходует одну единицу дневного лимита. Устройство может зарегистрироваться снова, если у него осталась ссылка подписки; это не отзыв утёкшей ссылки.",
+    parse_mode = "HTML",
+    reply_markup = { inline_keyboard = [
+        [{ text = "🗑️ Удалить", callback_data = "/hwid_delete " _ us_id _ " " _ button_id _ " " _ safety_nonce }],
+        [{ text = "↩️ Отмена", callback_data = "/safety:cancel device " _ safety_target _ " " _ safety_nonce }]
+    ] }
+}) }}
+{{ STOP }}

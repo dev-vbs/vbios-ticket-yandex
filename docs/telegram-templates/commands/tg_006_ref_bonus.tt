@@ -1,0 +1,15 @@
+{{# Шаблон tg_006_ref_bonus: /ref_bonus #}}
+
+{{# Тип: command; условие: CASE '/ref_bonus' #}}
+
+{{# /ref_bonus. Источник: docs/telegram-bot-template-vbios-local.txt:908 #}}
+
+{{ my_vars = {
+     args0 = args.0
+     bot_message_id = message.message_id
+     }
+}}
+        {{ tpl.id('ref_bonus').parse('vars', my_vars) }}
+{{ # Конец ref_bonus с переданными переменными }}
+
+{{ # Конец pricelist_test с переданными переменными }}

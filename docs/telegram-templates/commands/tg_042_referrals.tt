@@ -1,0 +1,29 @@
+{{# Шаблон tg_042_referrals: /referrals (+1) #}}
+
+{{# Тип: command; условие: CASE [ '/referrals', '/invite' ] #}}
+
+{{# /referrals (+1). Источник: docs/telegram-bot-template-vbios-local.txt:2346 #}}
+
+{{ tg_api( deleteMessage = { message_id = message.message_id } ) }}
+
+{{ ref_link = config.tg_bot.url _ '?start=' _ toBase64Url(toQueryString(pid = user.id)) }}
+{{ share_text = 'Присоединяйся к ' _ config.company.name _ '! 🛡 Защитим интернет вместе! 👉 ' _ ref_link }}
+
+{{ TEXT = BLOCK }}
+🤝 <b>Реферальная программа {{ config.company.name }}</b>
+
+Приглашайте друзей и получайте <b>{{ config.billing.partner.income_percent }}% от их платежей</b>!  
+Бонусы начисляются автоматически после каждой подписки ваших друзей.
+
+🔗 <b>Ваша уникальная ссылка:</b>  
+<code>{{ ref_link }}</code>
+
+💡 Советы для большего заработка:  
+- Делитесь ссылкой в соцсетях, мессенджерах и чатах.  
+- Используйте QR-код для удобного доступа.  
+- Чем больше друзей, тем выше ваш доход!  
+
+👇 <b>Выберите действие:</b>
+{{ END }}
+
+{{# ── Модуль привлечения: готовая ссылка и нативное «Поделиться» ── #}}

@@ -1,0 +1,43 @@
+{{# Шаблон tg_pre_007_if_callback_query_id_cmd_menu_cmd_start_us: Предварительный обработчик: IF !callback_query.id && cmd != '/menu' && cmd != '/start' && (user.settings.state == 'tic #}}
+
+{{# Тип: handler; условие: IF !callback_query.id && cmd != '/menu' && cmd != '/start' && (user.settings.state == 'ticket_subject' || user.settings.state == 'ticket_message' || user.settings.state == 'ticket_reply') #}}
+
+{{# Предварительный обработчик: IF !callback_query.id && cmd != '/menu' && cmd != '/start' && (user.settings.state == 'tic. Источник: docs/telegram-bot-template-vbios-local.txt:600 #}}
+
+{{ input = message.text || '' }}
+  {{ buttons = [] }}
+  {{ buttons.push([{ text = '❌ Отмена', callback_data = '/ticket:cancel' }]) }}
+  {{ IF !input.trim || input.length > (user.settings.state == 'ticket_subject' ? 160 : 2000) }}
+    {{ TEXT = BLOCK }}⚠️ Отправьте текст: тема — до 160 символов, сообщение — до 2000.{{ END }}
+  {{ ELSIF user.settings.state == 'ticket_subject' }}
+    {{ saved = user.set_settings({ 'state' => 'ticket_message', 'ticketDraftSubject' => input }) }}
+    {{ TEXT = BLOCK }}✍️ <b>Опишите проблему</b>
+
+Укажите устройство и приложение, что не получается, точную ошибку и что уже проверили. Не отправляйте пароли, токены и ссылку подписки. Одного короткого сообщения достаточно.{{ END }}
+  {{ ELSIF user.settings.state == 'ticket_message' }}
+    {{ TRY }}
+      {{ result = user.srv('Ticket').api_create('subject', user.settings.ticketDraftSubject, 'message', input, 'ticket_type', (user.settings.ticketDraftServiceId && user.settings.ticketDraftServiceId != '0' ? 'service' : 'other'), 'user_service_id', (user.settings.ticketDraftServiceId || 0), 'priority', 'normal') }}
+      {{ IF result.ticket_id }}
+        {{ saved = user.set_settings({ 'state' => '', 'ticketDraftSubject' => '', 'ticketDraftServiceId' => '' }) }}
+        {{ TEXT = BLOCK }}✅ Обращение <b>#{{ result.ticket_id }}</b> создано.{{ END }}
+        {{ buttons = [[{ text = '🎫 Открыть обращение', callback_data = '/ticket:view ' _ result.ticket_id }], [{ text = '👤 Нужен сотрудник', callback_data = '/ticket:human ' _ result.ticket_id }]] }}
+      {{ ELSE }}{{ TEXT = BLOCK }}❌ Не удалось создать обращение. Попробуйте ещё раз.{{ END }}{{ END }}
+    {{ CATCH }}{{ logger.error('telegram ticket create failed') }}{{ TEXT = BLOCK }}❌ Не удалось создать обращение. Попробуйте позже.{{ END }}{{ END }}
+  {{ ELSE }}
+    {{ TRY }}
+      {{ reply_ticket = user.srv('Ticket').api_get('ticket_id',user.settings.ticketDraftId) }}
+      {{ IF !reply_ticket.ticket_id || reply_ticket.status == 'closed' }}{{ THROW ticket.closed }}{{ END }}
+      {{ result = user.srv('Ticket').api_message('ticket_id', user.settings.ticketDraftId, 'message', input) }}
+      {{ IF result.message_id }}
+        {{ saved = user.set_settings({ 'state' => '', 'ticketDraftId' => '', 'ticketDraftServiceId' => '' }) }}
+        {{ TEXT = BLOCK }}✅ Сообщение сохранено.{{ END }}
+        {{ buttons = [[{ text = '🎫 Мои обращения', callback_data = '/tickets' }]] }}
+      {{ ELSE }}{{ TEXT = BLOCK }}❌ Не удалось сохранить сообщение. Попробуйте ещё раз.{{ END }}{{ END }}
+    {{ CATCH }}{{ logger.error('telegram ticket reply failed') }}{{ TEXT = BLOCK }}❌ Не удалось сохранить сообщение. Попробуйте позже.{{ END }}{{ END }}
+  {{ END }}
+  {{ IF config.logo.url && TEXT.length <= 900 }}
+    {{ tg_api(sendPhoto = { photo = config.logo.url, caption = TEXT, parse_mode = 'HTML', reply_markup = { inline_keyboard = buttons } }) }}
+  {{ ELSE }}
+    {{ tg_api(sendMessage = { text = TEXT, parse_mode = 'HTML', reply_markup = { inline_keyboard = buttons } }) }}
+  {{ END }}
+  {{ STOP }}

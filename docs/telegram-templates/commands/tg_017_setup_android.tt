@@ -1,0 +1,65 @@
+{{# Шаблон tg_017_setup_android: /setup_android (+1) #}}
+
+{{# Тип: command; условие: CASE [ '/setup_android', '/setup_android_list' ] #}}
+
+{{# /setup_android (+1). Источник: docs/telegram-bot-template-vbios-local.txt:1248 #}}
+
+{{ us = user.services.list_for_api( 'usi', args.0 ) }}
+
+{{ TEXT = BLOCK }}
+📺 <b>Настройка Android TV</b>
+
+Привет, <b>{{ user.full_name }}</b>! 👋  
+Сейчас поможем вам быстро подключить Android TV — это займёт всего пару минут 🚀
+
+<b>Следуйте инструкции ниже:</b>
+
+1️⃣ <b>Откройте браузер на Android TV</b> 🌐  
+(например, Chrome или любой другой браузер)
+
+2️⃣ <b>Введите вашу персональную ссылку</b> 🔑  
+👇 Ссылка именно для вашего устройства:  
+<b>{{ config.shmcustomlab.tv_domain }}/{{ us.settings.pin }}</b>
+
+3️⃣ <b>Дождитесь завершения настройки</b> ⏳  
+Процесс пройдёт автоматически — просто не закрывайте страницу.
+
+4️⃣ <b>Перезагрузите Android TV</b> 🔄  
+Это нужно, чтобы изменения применились корректно.
+
+5️⃣ <b>Готово! 🎉</b>  
+Теперь вы можете пользоваться сервисом на вашем Android TV 😍
+
+💡 <i>Если что-то не получается — инструкция и поддержка всегда рядом.</i>
+{{ END }}
+
+{{ buttons = [] }}
+
+{{ IF us.status == 'ACTIVE' }}
+{{ buttons.push([
+    { text = '📖 Инструкция по подключению', url = 'https://telegra.ph/Podklyuchenie-Android-TV-za-5-shagov-12-30' }
+]) }}
+{{ END }}
+
+{{ IF us.status == 'NOT PAID' || us.status == 'BLOCK' }}
+{{ buttons.push([
+    { text = '💳 Выбрать способ оплаты', callback_data = '/payment:webapp' }
+]) }}
+{{ END }}
+
+{{ buttons.push([
+    { text = '💬 Чат с поддержкой', url = 'https://t.me/' _ config.shmcustomlab.support }
+]) }}
+
+{{ buttons.push([
+    { text = '↩️ Назад', callback_data = '/list_android_tv' }
+]) }}
+
+{{ tg_api(
+  sendPhoto = {
+    photo = config.logo.url,
+    caption = TEXT,
+    parse_mode = "HTML",
+    reply_markup = { inline_keyboard = buttons }
+  }
+) }}

@@ -1,0 +1,55 @@
+{{# Шаблон tg_169_subscription_reminder: subscription_reminder #}}
+
+{{# Тип: command; условие: CASE 'subscription_reminder' #}}
+
+{{# subscription_reminder. Источник: docs/telegram-bot-template-vbios-local.txt:7744 #}}
+
+{{# Общие определения, необходимые этому шаблону. #}}
+
+{{ MACRO notification BLOCK }}
+    {
+        "sendMessage": {
+            "parse_mode": "HTML",
+            "text": {{ toJson(TEXT) }},
+            "reply_markup": {
+            {{ IF force == 1 }}
+                "force_reply": true,
+                "input_field_placeholder": {{ toJson(placeholder) }}
+            {{ END }}
+            {{ IF BUTTONS }}
+                "inline_keyboard": [
+                    {{ BUTTONS }}
+                ]
+            {{ END }}
+            }
+        }
+    }
+{{ END }}
+
+{{ forecast_items = ref(user.pays.forecast.items('days', 3, 'blocked', 1)) }}
+{{ IF forecast_items.size > 0 }}
+    {{ TEXT = BLOCK }}
+⚠️ <b>Напоминание: Подписки истекают скоро!</b>
+
+{{ FOR item IN forecast_items }}
+- #{{ item.user_service_id }} ({{ item.name }}) истекает {{ item.expire ? date.format(item.expire, '%d.%m.%Y') : 'скоро' }}
+{{ END }}
+
+Пополните баланс или отключите автопродление.
+    {{ END }}
+    {{ buttons = BLOCK }}
+    [
+        {
+            "text": "💳 Онлайн-оплата",
+            "callback_data": "/payment:webapp"
+        },
+        {
+            "text": "🔑 Мои Подписки",
+            "callback_data": "/list"
+        }
+    ]
+    {{ END }}
+    {{ notification(TEXT=TEXT, BUTTONS=buttons) }}
+{{ END }}
+
+{{# ── Ожидание ввода: поиск, промокоды, рассылка и квитанции ── #}}

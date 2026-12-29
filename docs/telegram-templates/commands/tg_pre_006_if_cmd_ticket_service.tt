@@ -1,0 +1,17 @@
+{{# Шаблон tg_pre_006_if_cmd_ticket_service: Предварительный обработчик: IF cmd == '/ticket:service' #}}
+
+{{# Тип: handler; условие: IF cmd == '/ticket:service' #}}
+
+{{# Предварительный обработчик: IF cmd == '/ticket:service'. Источник: docs/telegram-bot-template-vbios-local.txt:579 #}}
+
+{{ TRY }}
+    {{ chosen_service = args.0.defined ? args.0 : '' }}
+    {{ IF !callback_query.id || !chosen_service.match('^(0|[1-9][0-9]*)$') }}{{ THROW ticket.invalid }}{{ END }}
+    {{ IF chosen_service != '0' }}
+      {{ owned_ticket_service = ref(user.services.list_for_api('usi', chosen_service)).first }}
+      {{ IF owned_ticket_service.user_service_id != chosen_service || owned_ticket_service.user_id != user.id }}{{ THROW ticket.invalid }}{{ END }}
+    {{ END }}
+    {{ saved = user.set_settings({ 'state' => 'ticket_subject', 'ticketDraftSubject' => '', 'ticketDraftServiceId' => chosen_service }) }}
+    {{ tg_api(sendMessage = { text = '📝 Напишите короткую тему обращения одним сообщением. Затем бот попросит описать проблему.', reply_markup = { inline_keyboard = [[{ text = '❌ Отмена', callback_data = '/ticket:cancel' }]] } }) }}
+  {{ CATCH }}{{ tg_api(sendMessage = { text = 'Услуга недоступна. Начните обращение заново через /tickets.' }) }}{{ END }}
+  {{ STOP }}

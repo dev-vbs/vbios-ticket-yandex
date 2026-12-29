@@ -1,0 +1,1530 @@
+[
+  {
+    "id": "tg_001_user_not_found",
+    "title": "USER_NOT_FOUND",
+    "kind": "command",
+    "condition": "CASE 'USER_NOT_FOUND'",
+    "source_line": 851,
+    "file": "commands/tg_001_user_not_found.tt"
+  },
+  {
+    "id": "tg_002_start",
+    "title": "/start (+5)",
+    "kind": "command",
+    "condition": "CASE ['/start', '/menu', '/cabinet', '/home', '🌍 Главное Меню', '🔄 Обновить']",
+    "source_line": 881,
+    "file": "commands/tg_002_start.tt"
+  },
+  {
+    "id": "tg_003_cancel",
+    "title": "/cancel (+1)",
+    "kind": "command",
+    "condition": "CASE ['/cancel', '/back']",
+    "source_line": 892,
+    "file": "commands/tg_003_cancel.tt"
+  },
+  {
+    "id": "tg_004_news",
+    "title": "/news",
+    "kind": "command",
+    "condition": "CASE '/news'",
+    "source_line": 899,
+    "file": "commands/tg_004_news.tt"
+  },
+  {
+    "id": "tg_005_status",
+    "title": "/status",
+    "kind": "command",
+    "condition": "CASE '/status'",
+    "source_line": 903,
+    "file": "commands/tg_005_status.tt"
+  },
+  {
+    "id": "tg_006_ref_bonus",
+    "title": "/ref_bonus",
+    "kind": "command",
+    "condition": "CASE '/ref_bonus'",
+    "source_line": 908,
+    "file": "commands/tg_006_ref_bonus.tt"
+  },
+  {
+    "id": "tg_007_pricelist_test",
+    "title": "/pricelist_test",
+    "kind": "command",
+    "condition": "CASE '/pricelist_test'",
+    "source_line": 918,
+    "file": "commands/tg_007_pricelist_test.tt"
+  },
+  {
+    "id": "tg_008_profile",
+    "title": "/profile (+1)",
+    "kind": "command",
+    "condition": "CASE ['/profile', '/account']",
+    "source_line": 930,
+    "file": "commands/tg_008_profile.tt"
+  },
+  {
+    "id": "tg_009_forgot_password",
+    "title": "/forgot_password",
+    "kind": "command",
+    "condition": "CASE '/forgot_password'",
+    "source_line": 940,
+    "file": "commands/tg_009_forgot_password.tt"
+  },
+  {
+    "id": "tg_010_manage_services",
+    "title": "/manage_services",
+    "kind": "command",
+    "condition": "CASE '/manage_services'",
+    "source_line": 998,
+    "file": "commands/tg_010_manage_services.tt"
+  },
+  {
+    "id": "tg_011_set_phone",
+    "title": "/set_phone (+1)",
+    "kind": "command",
+    "condition": "CASE ['/set_phone', '/change_phone']",
+    "source_line": 1008,
+    "file": "commands/tg_011_set_phone.tt"
+  },
+  {
+    "id": "tg_012_show_phone_instructions",
+    "title": "/show_phone_instructions",
+    "kind": "command",
+    "condition": "CASE '/show_phone_instructions'",
+    "source_line": 1054,
+    "file": "commands/tg_012_show_phone_instructions.tt"
+  },
+  {
+    "id": "tg_013_pays",
+    "title": "/pays",
+    "kind": "command",
+    "condition": "CASE '/pays'",
+    "source_line": 1061,
+    "file": "commands/tg_013_pays.tt"
+  },
+  {
+    "id": "tg_014_checkpay",
+    "title": "/checkpay",
+    "kind": "command",
+    "condition": "CASE ['/checkpay']",
+    "source_line": 1071,
+    "file": "commands/tg_014_checkpay.tt"
+  },
+  {
+    "id": "tg_015_checkpay_legacy",
+    "title": "/checkpay:legacy",
+    "kind": "command",
+    "condition": "CASE '/checkpay:legacy'",
+    "source_line": 1075,
+    "file": "commands/tg_015_checkpay_legacy.tt"
+  },
+  {
+    "id": "tg_016_list",
+    "title": "/list (+2)",
+    "kind": "command",
+    "condition": "CASE ['/list', '/subscriptions', '/my_vpn']",
+    "source_line": 1180,
+    "file": "commands/tg_016_list.tt"
+  },
+  {
+    "id": "tg_017_setup_android",
+    "title": "/setup_android (+1)",
+    "kind": "command",
+    "condition": "CASE [ '/setup_android', '/setup_android_list' ]",
+    "source_line": 1248,
+    "file": "commands/tg_017_setup_android.tt"
+  },
+  {
+    "id": "tg_018_list_android_tv",
+    "title": "/list_android_tv (+1)",
+    "kind": "command",
+    "condition": "CASE [ '/list_android_tv', '/list_android_list' ]",
+    "source_line": 1311,
+    "file": "commands/tg_018_list_android_tv.tt"
+  },
+  {
+    "id": "tg_019_svc_addons",
+    "title": "/svc_addons (+2)",
+    "kind": "command",
+    "condition": "CASE ['/svc_addons', '/svc_addon_buy', '/svc_addon_qty']",
+    "source_line": 1374,
+    "file": "commands/tg_019_svc_addons.tt"
+  },
+  {
+    "id": "tg_020_service",
+    "title": "/service (+1)",
+    "kind": "command",
+    "condition": "CASE [ '/service', '/active_service' ]",
+    "source_line": 1486,
+    "file": "commands/tg_020_service.tt"
+  },
+  {
+    "id": "tg_021_show_sub_qr",
+    "title": "/show_sub_qr",
+    "kind": "command",
+    "condition": "CASE '/show_sub_qr'",
+    "source_line": 1684,
+    "file": "commands/tg_021_show_sub_qr.tt"
+  },
+  {
+    "id": "tg_022_reminder",
+    "title": "/reminder",
+    "kind": "command",
+    "condition": "CASE '/reminder'",
+    "source_line": 1699,
+    "file": "commands/tg_022_reminder.tt"
+  },
+  {
+    "id": "tg_023_activation_notify",
+    "title": "/activation_notify",
+    "kind": "command",
+    "condition": "CASE '/activation_notify'",
+    "source_line": 1754,
+    "file": "commands/tg_023_activation_notify.tt"
+  },
+  {
+    "id": "tg_024_send_error",
+    "title": "/send_error",
+    "kind": "command",
+    "condition": "CASE '/send_error'",
+    "source_line": 1795,
+    "file": "commands/tg_024_send_error.tt"
+  },
+  {
+    "id": "tg_025_change",
+    "title": "/change",
+    "kind": "command",
+    "condition": "CASE '/change'",
+    "source_line": 1864,
+    "file": "commands/tg_025_change.tt"
+  },
+  {
+    "id": "tg_026_change_id",
+    "title": "/change_id",
+    "kind": "command",
+    "condition": "CASE '/change_id'",
+    "source_line": 1884,
+    "file": "commands/tg_026_change_id.tt"
+  },
+  {
+    "id": "tg_027_renewal",
+    "title": "/renewal",
+    "kind": "command",
+    "condition": "CASE '/renewal'",
+    "source_line": 1903,
+    "file": "commands/tg_027_renewal.tt"
+  },
+  {
+    "id": "tg_028_android_tv",
+    "title": "/android_tv (+1)",
+    "kind": "command",
+    "condition": "CASE [ '/android_tv', '/iptv' ]",
+    "source_line": 1948,
+    "file": "commands/tg_028_android_tv.tt"
+  },
+  {
+    "id": "tg_029_list_android_tv",
+    "title": "/list_android_tv",
+    "kind": "command",
+    "condition": "CASE '/list_android_tv'",
+    "source_line": 1961,
+    "file": "commands/tg_029_list_android_tv.tt"
+  },
+  {
+    "id": "tg_030_pricelist_android_tv",
+    "title": "/pricelist_android_tv",
+    "kind": "command",
+    "condition": "CASE '/pricelist_android_tv'",
+    "source_line": 1976,
+    "file": "commands/tg_030_pricelist_android_tv.tt"
+  },
+  {
+    "id": "tg_031_tv_order_review",
+    "title": "/tv_order_review",
+    "kind": "command",
+    "condition": "CASE '/tv_order_review'",
+    "source_line": 1990,
+    "file": "commands/tg_031_tv_order_review.tt"
+  },
+  {
+    "id": "tg_032_tv_service",
+    "title": "/tv_service",
+    "kind": "command",
+    "condition": "CASE '/tv_service'",
+    "source_line": 2009,
+    "file": "commands/tg_032_tv_service.tt"
+  },
+  {
+    "id": "tg_033_pricelist",
+    "title": "/pricelist (+2)",
+    "kind": "command",
+    "condition": "CASE ['/pricelist', '/shop', '/buy']",
+    "source_line": 2028,
+    "file": "commands/tg_033_pricelist.tt"
+  },
+  {
+    "id": "tg_034_tariff",
+    "title": "/tariff",
+    "kind": "command",
+    "condition": "CASE '/tariff'",
+    "source_line": 2063,
+    "file": "commands/tg_034_tariff.tt"
+  },
+  {
+    "id": "tg_035_serviceorder_review",
+    "title": "/serviceorder:review",
+    "kind": "command",
+    "condition": "CASE '/serviceorder:review'",
+    "source_line": 2120,
+    "file": "commands/tg_035_serviceorder_review.tt"
+  },
+  {
+    "id": "tg_036_hint",
+    "title": "/hint",
+    "kind": "command",
+    "condition": "CASE '/hint'",
+    "source_line": 2149,
+    "file": "commands/tg_036_hint.tt"
+  },
+  {
+    "id": "tg_037_pricelist_android_tv",
+    "title": "/pricelist_android_tv",
+    "kind": "command",
+    "condition": "CASE '/pricelist_android_tv'",
+    "source_line": 2209,
+    "file": "commands/tg_037_pricelist_android_tv.tt"
+  },
+  {
+    "id": "tg_038_serviceorder",
+    "title": "/serviceorder",
+    "kind": "command",
+    "condition": "CASE '/serviceorder'",
+    "source_line": 2242,
+    "file": "commands/tg_038_serviceorder.tt"
+  },
+  {
+    "id": "tg_039_pocessing",
+    "title": "/pocessing",
+    "kind": "command",
+    "condition": "CASE '/pocessing'",
+    "source_line": 2268,
+    "file": "commands/tg_039_pocessing.tt"
+  },
+  {
+    "id": "tg_040_delete",
+    "title": "/delete",
+    "kind": "command",
+    "condition": "CASE '/delete'",
+    "source_line": 2284,
+    "file": "commands/tg_040_delete.tt"
+  },
+  {
+    "id": "tg_041_user_keys_delete_confirm",
+    "title": "user:keys:delete:confirm",
+    "kind": "command",
+    "condition": "CASE 'user:keys:delete:confirm'",
+    "source_line": 2339,
+    "file": "commands/tg_041_user_keys_delete_confirm.tt"
+  },
+  {
+    "id": "tg_042_referrals",
+    "title": "/referrals (+1)",
+    "kind": "command",
+    "condition": "CASE [ '/referrals', '/invite' ]",
+    "source_line": 2346,
+    "file": "commands/tg_042_referrals.tt"
+  },
+  {
+    "id": "tg_043_share",
+    "title": "/share",
+    "kind": "command",
+    "condition": "CASE '/share'",
+    "source_line": 2370,
+    "file": "commands/tg_043_share.tt"
+  },
+  {
+    "id": "tg_044_bonus_history",
+    "title": "/bonus_history",
+    "kind": "command",
+    "condition": "CASE '/bonus_history'",
+    "source_line": 2439,
+    "file": "commands/tg_044_bonus_history.tt"
+  },
+  {
+    "id": "tg_045_bonus_details",
+    "title": "/bonus_details",
+    "kind": "command",
+    "condition": "CASE '/bonus_details'",
+    "source_line": 2508,
+    "file": "commands/tg_045_bonus_details.tt"
+  },
+  {
+    "id": "tg_046_referral_info",
+    "title": "/referral_info",
+    "kind": "command",
+    "condition": "CASE '/referral_info'",
+    "source_line": 2551,
+    "file": "commands/tg_046_referral_info.tt"
+  },
+  {
+    "id": "tg_047_help",
+    "title": "/help (+1)",
+    "kind": "command",
+    "condition": "CASE ['/help', '/support']",
+    "source_line": 2610,
+    "file": "commands/tg_047_help.tt"
+  },
+  {
+    "id": "tg_048_article",
+    "title": "/article",
+    "kind": "command",
+    "condition": "CASE '/article'",
+    "source_line": 2656,
+    "file": "commands/tg_048_article.tt"
+  },
+  {
+    "id": "tg_049_subnet_check",
+    "title": "/subnet_check",
+    "kind": "command",
+    "condition": "CASE '/subnet_check'",
+    "source_line": 2696,
+    "file": "commands/tg_049_subnet_check.tt"
+  },
+  {
+    "id": "tg_050_help_getting_started",
+    "title": "/help:getting_started",
+    "kind": "command",
+    "condition": "CASE '/help:getting_started'",
+    "source_line": 2743,
+    "file": "commands/tg_050_help_getting_started.tt"
+  },
+  {
+    "id": "tg_051_help_connection",
+    "title": "/help:connection",
+    "kind": "command",
+    "condition": "CASE '/help:connection'",
+    "source_line": 2767,
+    "file": "commands/tg_051_help_connection.tt"
+  },
+  {
+    "id": "tg_052_help_payments",
+    "title": "/help:payments",
+    "kind": "command",
+    "condition": "CASE '/help:payments'",
+    "source_line": 2790,
+    "file": "commands/tg_052_help_payments.tt"
+  },
+  {
+    "id": "tg_053_help_troubleshoot",
+    "title": "/help:troubleshoot",
+    "kind": "command",
+    "condition": "CASE '/help:troubleshoot'",
+    "source_line": 2814,
+    "file": "commands/tg_053_help_troubleshoot.tt"
+  },
+  {
+    "id": "tg_054_faq",
+    "title": "/faq",
+    "kind": "command",
+    "condition": "CASE '/faq'",
+    "source_line": 2840,
+    "file": "commands/tg_054_faq.tt"
+  },
+  {
+    "id": "tg_055_payment_webapp",
+    "title": "/payment:webapp",
+    "kind": "command",
+    "condition": "CASE '/payment:webapp'",
+    "source_line": 2909,
+    "file": "commands/tg_055_payment_webapp.tt"
+  },
+  {
+    "id": "tg_056_topup",
+    "title": "/topup",
+    "kind": "command",
+    "condition": "CASE '/topup'",
+    "source_line": 2919,
+    "file": "commands/tg_056_topup.tt"
+  },
+  {
+    "id": "tg_057_receipt",
+    "title": "/receipt",
+    "kind": "command",
+    "condition": "CASE '/receipt'",
+    "source_line": 2959,
+    "file": "commands/tg_057_receipt.tt"
+  },
+  {
+    "id": "tg_058_receipt_cancel",
+    "title": "/receipt:cancel",
+    "kind": "command",
+    "condition": "CASE '/receipt:cancel'",
+    "source_line": 2981,
+    "file": "commands/tg_058_receipt_cancel.tt"
+  },
+  {
+    "id": "tg_059_receipt_status",
+    "title": "/receipt:status",
+    "kind": "command",
+    "condition": "CASE '/receipt:status'",
+    "source_line": 2987,
+    "file": "commands/tg_059_receipt_status.tt"
+  },
+  {
+    "id": "tg_060_admin_menu",
+    "title": "admin:menu",
+    "kind": "command",
+    "condition": "CASE 'admin:menu'",
+    "source_line": 3050,
+    "file": "commands/tg_060_admin_menu.tt"
+  },
+  {
+    "id": "tg_061_admin_menu_users",
+    "title": "admin:menu:users",
+    "kind": "command",
+    "condition": "CASE 'admin:menu:users'",
+    "source_line": 3118,
+    "file": "commands/tg_061_admin_menu_users.tt"
+  },
+  {
+    "id": "tg_062_admin_menu_finance",
+    "title": "admin:menu:finance",
+    "kind": "command",
+    "condition": "CASE 'admin:menu:finance'",
+    "source_line": 3141,
+    "file": "commands/tg_062_admin_menu_finance.tt"
+  },
+  {
+    "id": "tg_063_admin_funnel",
+    "title": "admin:funnel",
+    "kind": "command",
+    "condition": "CASE 'admin:funnel'",
+    "source_line": 3166,
+    "file": "commands/tg_063_admin_funnel.tt"
+  },
+  {
+    "id": "tg_064_admin_statistics",
+    "title": "admin:statistics",
+    "kind": "command",
+    "condition": "CASE 'admin:statistics'",
+    "source_line": 3203,
+    "file": "commands/tg_064_admin_statistics.tt"
+  },
+  {
+    "id": "tg_065_admin_menu_broadcast",
+    "title": "admin:menu:broadcast",
+    "kind": "command",
+    "condition": "CASE 'admin:menu:broadcast'",
+    "source_line": 3328,
+    "file": "commands/tg_065_admin_menu_broadcast.tt"
+  },
+  {
+    "id": "tg_066_admin_menu_system",
+    "title": "admin:menu:system",
+    "kind": "command",
+    "condition": "CASE 'admin:menu:system'",
+    "source_line": 3347,
+    "file": "commands/tg_066_admin_menu_system.tt"
+  },
+  {
+    "id": "tg_067_admin_broadcast",
+    "title": "admin:broadcast",
+    "kind": "command",
+    "condition": "CASE 'admin:broadcast'",
+    "source_line": 3366,
+    "file": "commands/tg_067_admin_broadcast.tt"
+  },
+  {
+    "id": "tg_068_admin_broadcast_status",
+    "title": "admin:broadcast:status",
+    "kind": "command",
+    "condition": "CASE 'admin:broadcast:status'",
+    "source_line": 3392,
+    "file": "commands/tg_068_admin_broadcast_status.tt"
+  },
+  {
+    "id": "tg_069_admin_report_daily",
+    "title": "admin:report:daily",
+    "kind": "command",
+    "condition": "CASE 'admin:report:daily'",
+    "source_line": 3441,
+    "file": "commands/tg_069_admin_report_daily.tt"
+  },
+  {
+    "id": "tg_070_admin_settings_test",
+    "title": "admin:settings:test",
+    "kind": "command",
+    "condition": "CASE 'admin:settings:test'",
+    "source_line": 3461,
+    "file": "commands/tg_070_admin_settings_test.tt"
+  },
+  {
+    "id": "tg_071_admin_spool_monitor",
+    "title": "admin:spool:monitor",
+    "kind": "command",
+    "condition": "CASE 'admin:spool:monitor'",
+    "source_line": 3479,
+    "file": "commands/tg_071_admin_spool_monitor.tt"
+  },
+  {
+    "id": "tg_072_admin_settings_notifications",
+    "title": "admin:settings:notifications",
+    "kind": "command",
+    "condition": "CASE 'admin:settings:notifications'",
+    "source_line": 3503,
+    "file": "commands/tg_072_admin_settings_notifications.tt"
+  },
+  {
+    "id": "tg_073_admin_spool_history",
+    "title": "admin:spool:history",
+    "kind": "command",
+    "condition": "CASE 'admin:spool:history'",
+    "source_line": 3523,
+    "file": "commands/tg_073_admin_spool_history.tt"
+  },
+  {
+    "id": "tg_074_admin_spool_id",
+    "title": "admin:spool:id",
+    "kind": "command",
+    "condition": "CASE 'admin:spool:id'",
+    "source_line": 3600,
+    "file": "commands/tg_074_admin_spool_id.tt"
+  },
+  {
+    "id": "tg_075_admin_spool_delete",
+    "title": "admin:spool:delete",
+    "kind": "command",
+    "condition": "CASE 'admin:spool:delete'",
+    "source_line": 3669,
+    "file": "commands/tg_075_admin_spool_delete.tt"
+  },
+  {
+    "id": "tg_076_admin_spool_pause",
+    "title": "admin:spool:pause",
+    "kind": "command",
+    "condition": "CASE 'admin:spool:pause'",
+    "source_line": 3671,
+    "file": "commands/tg_076_admin_spool_pause.tt"
+  },
+  {
+    "id": "tg_077_admin_truncate_spool_history",
+    "title": "admin:truncate_spool_history",
+    "kind": "command",
+    "condition": "CASE 'admin:truncate_spool_history'",
+    "source_line": 3674,
+    "file": "commands/tg_077_admin_truncate_spool_history.tt"
+  },
+  {
+    "id": "tg_078_admin_truncate_spool_history_confirm",
+    "title": "admin:truncate_spool_history_confirm",
+    "kind": "command",
+    "condition": "CASE 'admin:truncate_spool_history_confirm'",
+    "source_line": 3678,
+    "file": "commands/tg_078_admin_truncate_spool_history_confirm.tt"
+  },
+  {
+    "id": "tg_079_admin_delete_inactive_users",
+    "title": "admin:delete_inactive_users",
+    "kind": "command",
+    "condition": "CASE 'admin:delete_inactive_users'",
+    "source_line": 3712,
+    "file": "commands/tg_079_admin_delete_inactive_users.tt"
+  },
+  {
+    "id": "tg_080_admin_delete_inactive_users_confirm",
+    "title": "admin:delete_inactive_users_confirm",
+    "kind": "command",
+    "condition": "CASE 'admin:delete_inactive_users_confirm'",
+    "source_line": 3716,
+    "file": "commands/tg_080_admin_delete_inactive_users_confirm.tt"
+  },
+  {
+    "id": "tg_081_job_prolongate",
+    "title": "job_prolongate",
+    "kind": "command",
+    "condition": "CASE 'job_prolongate'",
+    "source_line": 3782,
+    "file": "commands/tg_081_job_prolongate.tt"
+  },
+  {
+    "id": "tg_082_admin_pays_report",
+    "title": "admin:pays:report",
+    "kind": "command",
+    "condition": "CASE 'admin:pays:report'",
+    "source_line": 3882,
+    "file": "commands/tg_082_admin_pays_report.tt"
+  },
+  {
+    "id": "tg_083_admin_settings",
+    "title": "admin:settings",
+    "kind": "command",
+    "condition": "CASE 'admin:settings'",
+    "source_line": 4105,
+    "file": "commands/tg_083_admin_settings.tt"
+  },
+  {
+    "id": "tg_084_admin_settings_change",
+    "title": "admin:settings:change",
+    "kind": "command",
+    "condition": "CASE 'admin:settings:change'",
+    "source_line": 4164,
+    "file": "commands/tg_084_admin_settings_change.tt"
+  },
+  {
+    "id": "tg_085_admin_settings_diagnostics",
+    "title": "admin:settings:diagnostics",
+    "kind": "command",
+    "condition": "CASE 'admin:settings:diagnostics'",
+    "source_line": 4187,
+    "file": "commands/tg_085_admin_settings_diagnostics.tt"
+  },
+  {
+    "id": "tg_086_admin_users_list",
+    "title": "admin:users:list",
+    "kind": "command",
+    "condition": "CASE 'admin:users:list'",
+    "source_line": 4223,
+    "file": "commands/tg_086_admin_users_list.tt"
+  },
+  {
+    "id": "tg_087_admin_users_id",
+    "title": "admin:users:id",
+    "kind": "command",
+    "condition": "CASE 'admin:users:id'",
+    "source_line": 4288,
+    "file": "commands/tg_087_admin_users_id.tt"
+  },
+  {
+    "id": "tg_088_admin_users_block",
+    "title": "admin:users:block",
+    "kind": "command",
+    "condition": "CASE 'admin:users:block'",
+    "source_line": 4385,
+    "file": "commands/tg_088_admin_users_block.tt"
+  },
+  {
+    "id": "tg_089_admin_users_block_confirm",
+    "title": "admin:users:block:confirm",
+    "kind": "command",
+    "condition": "CASE 'admin:users:block:confirm'",
+    "source_line": 4403,
+    "file": "commands/tg_089_admin_users_block_confirm.tt"
+  },
+  {
+    "id": "tg_090_admin_users_id_subs",
+    "title": "admin:users:id:subs",
+    "kind": "command",
+    "condition": "CASE 'admin:users:id:subs'",
+    "source_line": 4421,
+    "file": "commands/tg_090_admin_users_id_subs.tt"
+  },
+  {
+    "id": "tg_091_admin_subs_add",
+    "title": "admin:subs:add",
+    "kind": "command",
+    "condition": "CASE 'admin:subs:add'",
+    "source_line": 4501,
+    "file": "commands/tg_091_admin_subs_add.tt"
+  },
+  {
+    "id": "tg_092_admin_subs_add_free",
+    "title": "admin:subs:add:free",
+    "kind": "command",
+    "condition": "CASE 'admin:subs:add:free'",
+    "source_line": 4552,
+    "file": "commands/tg_092_admin_subs_add_free.tt"
+  },
+  {
+    "id": "tg_093_admin_subs_add_confirm",
+    "title": "admin:subs:add:confirm",
+    "kind": "command",
+    "condition": "CASE 'admin:subs:add:confirm'",
+    "source_line": 4603,
+    "file": "commands/tg_093_admin_subs_add_confirm.tt"
+  },
+  {
+    "id": "tg_094_admin_subs_id",
+    "title": "admin:subs:id",
+    "kind": "command",
+    "condition": "CASE 'admin:subs:id'",
+    "source_line": 4619,
+    "file": "commands/tg_094_admin_subs_id.tt"
+  },
+  {
+    "id": "tg_095_admin_subs_change_current",
+    "title": "admin:subs:change:current",
+    "kind": "command",
+    "condition": "CASE 'admin:subs:change:current'",
+    "source_line": 4720,
+    "file": "commands/tg_095_admin_subs_change_current.tt"
+  },
+  {
+    "id": "tg_096_admin_subs_change_current_confirm",
+    "title": "admin:subs:change:current:confirm",
+    "kind": "command",
+    "condition": "CASE 'admin:subs:change:current:confirm'",
+    "source_line": 4773,
+    "file": "commands/tg_096_admin_subs_change_current_confirm.tt"
+  },
+  {
+    "id": "tg_097_admin_subs_change_next",
+    "title": "admin:subs:change:next",
+    "kind": "command",
+    "condition": "CASE 'admin:subs:change:next'",
+    "source_line": 4791,
+    "file": "commands/tg_097_admin_subs_change_next.tt"
+  },
+  {
+    "id": "tg_098_admin_subs_change_next_confirm",
+    "title": "admin:subs:change:next:confirm",
+    "kind": "command",
+    "condition": "CASE 'admin:subs:change:next:confirm'",
+    "source_line": 4849,
+    "file": "commands/tg_098_admin_subs_change_next_confirm.tt"
+  },
+  {
+    "id": "tg_099_admin_subs_change_status",
+    "title": "admin:subs:change:status",
+    "kind": "command",
+    "condition": "CASE 'admin:subs:change:status'",
+    "source_line": 4868,
+    "file": "commands/tg_099_admin_subs_change_status.tt"
+  },
+  {
+    "id": "tg_100_admin_subs_delete",
+    "title": "admin:subs:delete",
+    "kind": "command",
+    "condition": "CASE 'admin:subs:delete'",
+    "source_line": 4894,
+    "file": "commands/tg_100_admin_subs_delete.tt"
+  },
+  {
+    "id": "tg_101_admin_users_id_pays",
+    "title": "admin:users:id:pays",
+    "kind": "command",
+    "condition": "CASE 'admin:users:id:pays'",
+    "source_line": 4918,
+    "file": "commands/tg_101_admin_users_id_pays.tt"
+  },
+  {
+    "id": "tg_102_admin_pays_id",
+    "title": "admin:pays:id",
+    "kind": "command",
+    "condition": "CASE 'admin:pays:id'",
+    "source_line": 4994,
+    "file": "commands/tg_102_admin_pays_id.tt"
+  },
+  {
+    "id": "tg_103_admin_pays_add",
+    "title": "admin:pays:add",
+    "kind": "command",
+    "condition": "CASE 'admin:pays:add'",
+    "source_line": 5074,
+    "file": "commands/tg_103_admin_pays_add.tt"
+  },
+  {
+    "id": "tg_104_admin_credit_comment",
+    "title": "admin:credit:comment",
+    "kind": "command",
+    "condition": "CASE 'admin:credit:comment'",
+    "source_line": 5143,
+    "file": "commands/tg_104_admin_credit_comment.tt"
+  },
+  {
+    "id": "tg_105_admin_credit_comment_cancel",
+    "title": "admin:credit:comment:cancel",
+    "kind": "command",
+    "condition": "CASE 'admin:credit:comment:cancel'",
+    "source_line": 5166,
+    "file": "commands/tg_105_admin_credit_comment_cancel.tt"
+  },
+  {
+    "id": "tg_106_admin_pays_add_manual",
+    "title": "admin:pays:add:manual",
+    "kind": "command",
+    "condition": "CASE 'admin:pays:add:manual'",
+    "source_line": 5184,
+    "file": "commands/tg_106_admin_pays_add_manual.tt"
+  },
+  {
+    "id": "tg_107_admin_pays_add_manual_cancel",
+    "title": "admin:pays:add:manual:cancel",
+    "kind": "command",
+    "condition": "CASE 'admin:pays:add:manual:cancel'",
+    "source_line": 5212,
+    "file": "commands/tg_107_admin_pays_add_manual_cancel.tt"
+  },
+  {
+    "id": "tg_108_admin_pays_add_comment",
+    "title": "admin:pays:add:comment",
+    "kind": "command",
+    "condition": "CASE 'admin:pays:add:comment'",
+    "source_line": 5219,
+    "file": "commands/tg_108_admin_pays_add_comment.tt"
+  },
+  {
+    "id": "tg_109_admin_pays_add_resume",
+    "title": "admin:pays:add:resume",
+    "kind": "command",
+    "condition": "CASE 'admin:pays:add:resume'",
+    "source_line": 5240,
+    "file": "commands/tg_109_admin_pays_add_resume.tt"
+  },
+  {
+    "id": "tg_110_admin_pays_add_review",
+    "title": "admin:pays:add:review",
+    "kind": "command",
+    "condition": "CASE 'admin:pays:add:review'",
+    "source_line": 5272,
+    "file": "commands/tg_110_admin_pays_add_review.tt"
+  },
+  {
+    "id": "tg_111_admin_pays_add_confirm",
+    "title": "admin:pays:add:confirm",
+    "kind": "command",
+    "condition": "CASE 'admin:pays:add:confirm'",
+    "source_line": 5298,
+    "file": "commands/tg_111_admin_pays_add_confirm.tt"
+  },
+  {
+    "id": "tg_112_admin_users_id_bonuses",
+    "title": "admin:users:id:bonuses",
+    "kind": "command",
+    "condition": "CASE 'admin:users:id:bonuses'",
+    "source_line": 5327,
+    "file": "commands/tg_112_admin_users_id_bonuses.tt"
+  },
+  {
+    "id": "tg_113_admin_bonuses_id",
+    "title": "admin:bonuses:id",
+    "kind": "command",
+    "condition": "CASE 'admin:bonuses:id'",
+    "source_line": 5407,
+    "file": "commands/tg_113_admin_bonuses_id.tt"
+  },
+  {
+    "id": "tg_114_admin_bonuses_add",
+    "title": "admin:bonuses:add",
+    "kind": "command",
+    "condition": "CASE 'admin:bonuses:add'",
+    "source_line": 5466,
+    "file": "commands/tg_114_admin_bonuses_add.tt"
+  },
+  {
+    "id": "tg_115_admin_bonuses_add_confirm",
+    "title": "admin:bonuses:add:confirm",
+    "kind": "command",
+    "condition": "CASE 'admin:bonuses:add:confirm'",
+    "source_line": 5536,
+    "file": "commands/tg_115_admin_bonuses_add_confirm.tt"
+  },
+  {
+    "id": "tg_116_admin_withdraws_id",
+    "title": "admin:withdraws:id",
+    "kind": "command",
+    "condition": "CASE 'admin:withdraws:id'",
+    "source_line": 5578,
+    "file": "commands/tg_116_admin_withdraws_id.tt"
+  },
+  {
+    "id": "tg_117_admin_users_search",
+    "title": "admin:users:search",
+    "kind": "command",
+    "condition": "CASE 'admin:users:search'",
+    "source_line": 5632,
+    "file": "commands/tg_117_admin_users_search.tt"
+  },
+  {
+    "id": "tg_118_admin_reset_hwid",
+    "title": "admin:reset_hwid",
+    "kind": "command",
+    "condition": "CASE 'admin:reset_hwid'",
+    "source_line": 5659,
+    "file": "commands/tg_118_admin_reset_hwid.tt"
+  },
+  {
+    "id": "tg_119_admin_reset_hwid_service",
+    "title": "admin:reset_hwid_service",
+    "kind": "command",
+    "condition": "CASE 'admin:reset_hwid_service'",
+    "source_line": 5690,
+    "file": "commands/tg_119_admin_reset_hwid_service.tt"
+  },
+  {
+    "id": "tg_120_admin_hwid_list",
+    "title": "admin:hwid:list",
+    "kind": "command",
+    "condition": "CASE 'admin:hwid:list'",
+    "source_line": 5703,
+    "file": "commands/tg_120_admin_hwid_list.tt"
+  },
+  {
+    "id": "tg_121_admin_hwid_ask",
+    "title": "admin:hwid:ask",
+    "kind": "command",
+    "condition": "CASE 'admin:hwid:ask'",
+    "source_line": 5747,
+    "file": "commands/tg_121_admin_hwid_ask.tt"
+  },
+  {
+    "id": "tg_122_admin_hwid_del",
+    "title": "admin:hwid:del",
+    "kind": "command",
+    "condition": "CASE 'admin:hwid:del'",
+    "source_line": 5756,
+    "file": "commands/tg_122_admin_hwid_del.tt"
+  },
+  {
+    "id": "tg_123_admin_reset_hwid_service_confirm",
+    "title": "admin:reset_hwid_service_confirm",
+    "kind": "command",
+    "condition": "CASE 'admin:reset_hwid_service_confirm'",
+    "source_line": 5787,
+    "file": "commands/tg_123_admin_reset_hwid_service_confirm.tt"
+  },
+  {
+    "id": "tg_124_hwid_list",
+    "title": "/hwid_list",
+    "kind": "command",
+    "condition": "CASE '/hwid_list'",
+    "source_line": 5982,
+    "file": "commands/tg_124_hwid_list.tt"
+  },
+  {
+    "id": "tg_125_hwid_reset_all_confirm",
+    "title": "/hwid_reset_all_confirm",
+    "kind": "command",
+    "condition": "CASE '/hwid_reset_all_confirm'",
+    "source_line": 6092,
+    "file": "commands/tg_125_hwid_reset_all_confirm.tt"
+  },
+  {
+    "id": "tg_126_hwid_reset_all",
+    "title": "/hwid_reset_all",
+    "kind": "command",
+    "condition": "CASE '/hwid_reset_all'",
+    "source_line": 6115,
+    "file": "commands/tg_126_hwid_reset_all.tt"
+  },
+  {
+    "id": "tg_127_hwid_delete_confirm",
+    "title": "/hwid_delete_confirm",
+    "kind": "command",
+    "condition": "CASE '/hwid_delete_confirm'",
+    "source_line": 6195,
+    "file": "commands/tg_127_hwid_delete_confirm.tt"
+  },
+  {
+    "id": "tg_128_hwid_delete",
+    "title": "/hwid_delete",
+    "kind": "command",
+    "condition": "CASE '/hwid_delete'",
+    "source_line": 6221,
+    "file": "commands/tg_128_hwid_delete.tt"
+  },
+  {
+    "id": "tg_129_notification_create",
+    "title": "notification:create",
+    "kind": "command",
+    "condition": "CASE 'notification:create'",
+    "source_line": 6339,
+    "file": "commands/tg_129_notification_create.tt"
+  },
+  {
+    "id": "tg_130_notification_block",
+    "title": "notification:block",
+    "kind": "command",
+    "condition": "CASE 'notification:block'",
+    "source_line": 6406,
+    "file": "commands/tg_130_notification_block.tt"
+  },
+  {
+    "id": "tg_131_notification_activate",
+    "title": "notification:activate",
+    "kind": "command",
+    "condition": "CASE 'notification:activate'",
+    "source_line": 6427,
+    "file": "commands/tg_131_notification_activate.tt"
+  },
+  {
+    "id": "tg_132_notification_remove",
+    "title": "notification:remove",
+    "kind": "command",
+    "condition": "CASE 'notification:remove'",
+    "source_line": 6451,
+    "file": "commands/tg_132_notification_remove.tt"
+  },
+  {
+    "id": "tg_133_notification_changed",
+    "title": "notification:changed",
+    "kind": "command",
+    "condition": "CASE 'notification:changed'",
+    "source_line": 6477,
+    "file": "commands/tg_133_notification_changed.tt"
+  },
+  {
+    "id": "tg_134_notification_changed_tariff",
+    "title": "notification:changed_tariff",
+    "kind": "command",
+    "condition": "CASE 'notification:changed_tariff'",
+    "source_line": 6503,
+    "file": "commands/tg_134_notification_changed_tariff.tt"
+  },
+  {
+    "id": "tg_135_notification_prolongate",
+    "title": "notification:prolongate",
+    "kind": "command",
+    "condition": "CASE 'notification:prolongate'",
+    "source_line": 6529,
+    "file": "commands/tg_135_notification_prolongate.tt"
+  },
+  {
+    "id": "tg_136_notification_subscription_expiring",
+    "title": "notification:subscription_expiring",
+    "kind": "command",
+    "condition": "CASE 'notification:subscription_expiring'",
+    "source_line": 6554,
+    "file": "commands/tg_136_notification_subscription_expiring.tt"
+  },
+  {
+    "id": "tg_137_notification_low_balance",
+    "title": "notification:low_balance",
+    "kind": "command",
+    "condition": "CASE 'notification:low_balance'",
+    "source_line": 6570,
+    "file": "commands/tg_137_notification_low_balance.tt"
+  },
+  {
+    "id": "tg_138_notification_device_disconnected",
+    "title": "notification:device_disconnected",
+    "kind": "command",
+    "condition": "CASE 'notification:device_disconnected'",
+    "source_line": 6584,
+    "file": "commands/tg_138_notification_device_disconnected.tt"
+  },
+  {
+    "id": "tg_139_notification_forecast",
+    "title": "notification:forecast",
+    "kind": "command",
+    "condition": "CASE 'notification:forecast'",
+    "source_line": 6602,
+    "file": "commands/tg_139_notification_forecast.tt"
+  },
+  {
+    "id": "tg_140_notification_not_enough_money",
+    "title": "notification:not_enough_money",
+    "kind": "command",
+    "condition": "CASE 'notification:not_enough_money'",
+    "source_line": 6647,
+    "file": "commands/tg_140_notification_not_enough_money.tt"
+  },
+  {
+    "id": "tg_141_notification_payment",
+    "title": "notification:payment",
+    "kind": "command",
+    "condition": "CASE 'notification:payment'",
+    "source_line": 6685,
+    "file": "commands/tg_141_notification_payment.tt"
+  },
+  {
+    "id": "tg_142_notification_bonus",
+    "title": "notification:bonus",
+    "kind": "command",
+    "condition": "CASE 'notification:bonus'",
+    "source_line": 6738,
+    "file": "commands/tg_142_notification_bonus.tt"
+  },
+  {
+    "id": "tg_143_bonus_list",
+    "title": "/bonus_list",
+    "kind": "command",
+    "condition": "CASE '/bonus_list'",
+    "source_line": 6786,
+    "file": "commands/tg_143_bonus_list.tt"
+  },
+  {
+    "id": "tg_144_notification_user_registration",
+    "title": "notification:user_registration",
+    "kind": "command",
+    "condition": "CASE 'notification:user_registration'",
+    "source_line": 6826,
+    "file": "commands/tg_144_notification_user_registration.tt"
+  },
+  {
+    "id": "tg_145_notification_promo",
+    "title": "notification:promo",
+    "kind": "command",
+    "condition": "CASE 'notification:promo'",
+    "source_line": 6852,
+    "file": "commands/tg_145_notification_promo.tt"
+  },
+  {
+    "id": "tg_146_promoapply",
+    "title": "/promoapply",
+    "kind": "command",
+    "condition": "CASE '/promoapply'",
+    "source_line": 6876,
+    "file": "commands/tg_146_promoapply.tt"
+  },
+  {
+    "id": "tg_147_sendpromo",
+    "title": "/sendpromo",
+    "kind": "command",
+    "condition": "CASE '/sendpromo'",
+    "source_line": 6894,
+    "file": "commands/tg_147_sendpromo.tt"
+  },
+  {
+    "id": "tg_148_gift",
+    "title": "/gift (+1)",
+    "kind": "command",
+    "condition": "CASE [ '/gift', '/gifts' ]",
+    "source_line": 6925,
+    "file": "commands/tg_148_gift.tt"
+  },
+  {
+    "id": "tg_149_giftorder",
+    "title": "/giftorder",
+    "kind": "command",
+    "condition": "CASE '/giftorder'",
+    "source_line": 6988,
+    "file": "commands/tg_149_giftorder.tt"
+  },
+  {
+    "id": "tg_150_giftlist",
+    "title": "/giftlist",
+    "kind": "command",
+    "condition": "CASE '/giftlist'",
+    "source_line": 7053,
+    "file": "commands/tg_150_giftlist.tt"
+  },
+  {
+    "id": "tg_151_hintcoupon",
+    "title": "/hintcoupon",
+    "kind": "command",
+    "condition": "CASE '/hintcoupon'",
+    "source_line": 7105,
+    "file": "commands/tg_151_hintcoupon.tt"
+  },
+  {
+    "id": "tg_152_topupgift",
+    "title": "/topupgift",
+    "kind": "command",
+    "condition": "CASE '/topupgift'",
+    "source_line": 7123,
+    "file": "commands/tg_152_topupgift.tt"
+  },
+  {
+    "id": "tg_153_giftserviceorder",
+    "title": "/giftserviceorder",
+    "kind": "command",
+    "condition": "CASE '/giftserviceorder'",
+    "source_line": 7172,
+    "file": "commands/tg_153_giftserviceorder.tt"
+  },
+  {
+    "id": "tg_154_creatinggift",
+    "title": "/creatinggift",
+    "kind": "command",
+    "condition": "CASE '/creatinggift'",
+    "source_line": 7182,
+    "file": "commands/tg_154_creatinggift.tt"
+  },
+  {
+    "id": "tg_155_delete_gift",
+    "title": "/delete_gift",
+    "kind": "command",
+    "condition": "CASE '/delete_gift'",
+    "source_line": 7191,
+    "file": "commands/tg_155_delete_gift.tt"
+  },
+  {
+    "id": "tg_156_promocode",
+    "title": "promocode",
+    "kind": "command",
+    "condition": "CASE 'promocode'",
+    "source_line": 7208,
+    "file": "commands/tg_156_promocode.tt"
+  },
+  {
+    "id": "tg_157_growth",
+    "title": "/growth",
+    "kind": "command",
+    "condition": "CASE '/growth'",
+    "source_line": 7230,
+    "file": "commands/tg_157_growth.tt"
+  },
+  {
+    "id": "tg_158_newyear",
+    "title": "/newyear",
+    "kind": "command",
+    "condition": "CASE '/newyear'",
+    "source_line": 7260,
+    "file": "commands/tg_158_newyear.tt"
+  },
+  {
+    "id": "tg_159_growth_share",
+    "title": "/growth:share",
+    "kind": "command",
+    "condition": "CASE '/growth:share'",
+    "source_line": 7295,
+    "file": "commands/tg_159_growth_share.tt"
+  },
+  {
+    "id": "tg_160_growth_roulette",
+    "title": "/growth:roulette",
+    "kind": "command",
+    "condition": "CASE '/growth:roulette'",
+    "source_line": 7343,
+    "file": "commands/tg_160_growth_roulette.tt"
+  },
+  {
+    "id": "tg_161_growth_quest",
+    "title": "/growth:quest",
+    "kind": "command",
+    "condition": "CASE '/growth:quest'",
+    "source_line": 7374,
+    "file": "commands/tg_161_growth_quest.tt"
+  },
+  {
+    "id": "tg_162_growth_partner",
+    "title": "/growth:partner",
+    "kind": "command",
+    "condition": "CASE '/growth:partner'",
+    "source_line": 7429,
+    "file": "commands/tg_162_growth_partner.tt"
+  },
+  {
+    "id": "tg_163_growth_leaderboard",
+    "title": "/growth:leaderboard",
+    "kind": "command",
+    "condition": "CASE '/growth:leaderboard'",
+    "source_line": 7472,
+    "file": "commands/tg_163_growth_leaderboard.tt"
+  },
+  {
+    "id": "tg_164_growth_channel",
+    "title": "/growth:channel",
+    "kind": "command",
+    "condition": "CASE '/growth:channel'",
+    "source_line": 7508,
+    "file": "commands/tg_164_growth_channel.tt"
+  },
+  {
+    "id": "tg_165_growth_season",
+    "title": "/growth:season",
+    "kind": "command",
+    "condition": "CASE '/growth:season'",
+    "source_line": 7601,
+    "file": "commands/tg_165_growth_season.tt"
+  },
+  {
+    "id": "tg_166_roulette",
+    "title": "/roulette",
+    "kind": "command",
+    "condition": "CASE '/roulette'",
+    "source_line": 7657,
+    "file": "commands/tg_166_roulette.tt"
+  },
+  {
+    "id": "tg_167_roulette_terms",
+    "title": "/roulette:terms",
+    "kind": "command",
+    "condition": "CASE '/roulette:terms'",
+    "source_line": 7719,
+    "file": "commands/tg_167_roulette_terms.tt"
+  },
+  {
+    "id": "tg_168_roulette_spin",
+    "title": "/roulette:spin",
+    "kind": "command",
+    "condition": "CASE '/roulette:spin'",
+    "source_line": 7741,
+    "file": "commands/tg_168_roulette_spin.tt"
+  },
+  {
+    "id": "tg_169_subscription_reminder",
+    "title": "subscription_reminder",
+    "kind": "command",
+    "condition": "CASE 'subscription_reminder'",
+    "source_line": 7744,
+    "file": "commands/tg_169_subscription_reminder.tt"
+  },
+  {
+    "id": "tg_pre_001_if_user_id_callback_query_id_callback_quer",
+    "title": "Предварительный обработчик: IF user.id && callback_query.id && callback_query.data == '/email:cabinet' && message.chat",
+    "kind": "handler",
+    "condition": "IF user.id && callback_query.id && callback_query.data == '/email:cabinet' && message.chat.type == 'private' && user.email",
+    "source_line": 99,
+    "file": "commands/tg_pre_001_if_user_id_callback_query_id_callback_quer.tt"
+  },
+  {
+    "id": "tg_pre_002_if_user_id_message_chat_type_private_callb",
+    "title": "Предварительный обработчик: IF user.id && message.chat.type == 'private' && !callback_query.id && message.from.id && (",
+    "kind": "handler",
+    "condition": "IF user.id && message.chat.type == 'private' && !callback_query.id && message.from.id && (user.settings.state == 'awaiting_phone' || user.settings.state == 'awaiting_phone_code') && !message.text.match('^/')",
+    "source_line": 298,
+    "file": "commands/tg_pre_002_if_user_id_message_chat_type_private_callb.tt"
+  },
+  {
+    "id": "tg_pre_003_if_cmd_safety_cancel",
+    "title": "Предварительный обработчик: IF cmd == '/safety:cancel'",
+    "kind": "handler",
+    "condition": "IF cmd == '/safety:cancel'",
+    "source_line": 530,
+    "file": "commands/tg_pre_003_if_cmd_safety_cancel.tt"
+  },
+  {
+    "id": "tg_pre_004_if_cmd_notifications_cmd_notifications_set",
+    "title": "Предварительный обработчик: IF cmd == '/notifications' || cmd == '/notifications:set'",
+    "kind": "handler",
+    "condition": "IF cmd == '/notifications' || cmd == '/notifications:set'",
+    "source_line": 553,
+    "file": "commands/tg_pre_004_if_cmd_notifications_cmd_notifications_set.tt"
+  },
+  {
+    "id": "tg_pre_005_if_cmd_ticket_human",
+    "title": "Предварительный обработчик: IF cmd == '/ticket:human'",
+    "kind": "handler",
+    "condition": "IF cmd == '/ticket:human'",
+    "source_line": 569,
+    "file": "commands/tg_pre_005_if_cmd_ticket_human.tt"
+  },
+  {
+    "id": "tg_pre_006_if_cmd_ticket_service",
+    "title": "Предварительный обработчик: IF cmd == '/ticket:service'",
+    "kind": "handler",
+    "condition": "IF cmd == '/ticket:service'",
+    "source_line": 579,
+    "file": "commands/tg_pre_006_if_cmd_ticket_service.tt"
+  },
+  {
+    "id": "tg_pre_007_if_callback_query_id_cmd_menu_cmd_start_us",
+    "title": "Предварительный обработчик: IF !callback_query.id && cmd != '/menu' && cmd != '/start' && (user.settings.state == 'tic",
+    "kind": "handler",
+    "condition": "IF !callback_query.id && cmd != '/menu' && cmd != '/start' && (user.settings.state == 'ticket_subject' || user.settings.state == 'ticket_message' || user.settings.state == 'ticket_reply')",
+    "source_line": 600,
+    "file": "commands/tg_pre_007_if_callback_query_id_cmd_menu_cmd_start_us.tt"
+  },
+  {
+    "id": "tg_pre_008_if_cmd_tickets",
+    "title": "Предварительный обработчик: IF cmd == '/tickets'",
+    "kind": "handler",
+    "condition": "IF cmd == '/tickets'",
+    "source_line": 641,
+    "file": "commands/tg_pre_008_if_cmd_tickets.tt"
+  },
+  {
+    "id": "tg_pre_009_elsif_cmd_ticket_new",
+    "title": "Предварительный обработчик: ELSIF cmd == '/ticket:new'",
+    "kind": "handler",
+    "condition": "ELSIF cmd == '/ticket:new'",
+    "source_line": 756,
+    "file": "commands/tg_pre_009_elsif_cmd_ticket_new.tt"
+  },
+  {
+    "id": "tg_pre_010_elsif_cmd_ticket_cancel",
+    "title": "Предварительный обработчик: ELSIF cmd == '/ticket:cancel'",
+    "kind": "handler",
+    "condition": "ELSIF cmd == '/ticket:cancel'",
+    "source_line": 783,
+    "file": "commands/tg_pre_010_elsif_cmd_ticket_cancel.tt"
+  },
+  {
+    "id": "tg_pre_011_elsif_cmd_ticket_view",
+    "title": "Предварительный обработчик: ELSIF cmd == '/ticket:view'",
+    "kind": "handler",
+    "condition": "ELSIF cmd == '/ticket:view'",
+    "source_line": 790,
+    "file": "commands/tg_pre_011_elsif_cmd_ticket_view.tt"
+  },
+  {
+    "id": "tg_pre_012_elsif_cmd_ticket_reply",
+    "title": "Предварительный обработчик: ELSIF cmd == '/ticket:reply'",
+    "kind": "handler",
+    "condition": "ELSIF cmd == '/ticket:reply'",
+    "source_line": 806,
+    "file": "commands/tg_pre_012_elsif_cmd_ticket_reply.tt"
+  },
+  {
+    "id": "tg_pre_013_elsif_cmd_ticket_close_ask",
+    "title": "Предварительный обработчик: ELSIF cmd == '/ticket:close:ask'",
+    "kind": "handler",
+    "condition": "ELSIF cmd == '/ticket:close:ask'",
+    "source_line": 828,
+    "file": "commands/tg_pre_013_elsif_cmd_ticket_close_ask.tt"
+  },
+  {
+    "id": "tg_pre_014_elsif_cmd_ticket_close",
+    "title": "Предварительный обработчик: ELSIF cmd == '/ticket:close'",
+    "kind": "handler",
+    "condition": "ELSIF cmd == '/ticket:close'",
+    "source_line": 836,
+    "file": "commands/tg_pre_014_elsif_cmd_ticket_close.tt"
+  },
+  {
+    "id": "tg_state_001_awaiting_payment_amount",
+    "title": "Состояние awaiting_payment_amount",
+    "kind": "state",
+    "condition": "IF user.settings.state == 'awaiting_payment_amount'",
+    "source_line": 7774,
+    "file": "commands/tg_state_001_awaiting_payment_amount.tt"
+  },
+  {
+    "id": "tg_state_002_awaiting_search",
+    "title": "Состояние awaiting_search",
+    "kind": "state",
+    "condition": "ELSIF user.settings.state == 'awaiting_search'",
+    "source_line": 7779,
+    "file": "commands/tg_state_002_awaiting_search.tt"
+  },
+  {
+    "id": "tg_state_003_awaiting_hwid_user_id",
+    "title": "Состояние awaiting_hwid_user_id",
+    "kind": "state",
+    "condition": "ELSIF user.settings.state == 'awaiting_hwid_user_id'",
+    "source_line": 7825,
+    "file": "commands/tg_state_003_awaiting_hwid_user_id.tt"
+  },
+  {
+    "id": "tg_state_004_awaiting_promocode",
+    "title": "Состояние awaiting_promocode",
+    "kind": "state",
+    "condition": "ELSIF user.settings.state == 'awaiting_promocode'",
+    "source_line": 7894,
+    "file": "commands/tg_state_004_awaiting_promocode.tt"
+  },
+  {
+    "id": "tg_state_005_awaiting_credit_comment",
+    "title": "Состояние awaiting_credit_comment",
+    "kind": "state",
+    "condition": "ELSIF user.settings.state == 'awaiting_credit_comment'",
+    "source_line": 7964,
+    "file": "commands/tg_state_005_awaiting_credit_comment.tt"
+  },
+  {
+    "id": "tg_state_006_awaiting_amount",
+    "title": "Состояние awaiting_amount",
+    "kind": "state",
+    "condition": "ELSIF user.settings.state == 'awaiting_amount'",
+    "source_line": 8005,
+    "file": "commands/tg_state_006_awaiting_amount.tt"
+  },
+  {
+    "id": "tg_state_007_awaiting_broadcast",
+    "title": "Состояние awaiting_broadcast",
+    "kind": "state",
+    "condition": "ELSIF user.settings.state == 'awaiting_broadcast'",
+    "source_line": 8040,
+    "file": "commands/tg_state_007_awaiting_broadcast.tt"
+  },
+  {
+    "id": "tg_state_008_else",
+    "title": "Состояние по умолчанию",
+    "kind": "state",
+    "condition": "ELSE",
+    "source_line": 8213,
+    "file": "commands/tg_state_008_else.tt"
+  }
+]

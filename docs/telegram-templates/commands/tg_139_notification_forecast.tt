@@ -1,0 +1,49 @@
+{{# Шаблон tg_139_notification_forecast: notification:forecast #}}
+
+{{# Тип: command; условие: CASE 'notification:forecast' #}}
+
+{{# notification:forecast. Источник: docs/telegram-bot-template-vbios-local.txt:6602 #}}
+
+{{ us = user.us.filter('user_service_id' = args.0).items.0 }}
+{{ USE date }}
+{{ service = us }}
+{{ cost = user.pays.forecast('blocked', 1).total }}
+{{ forecast_items = ref(user.pays.forecast.items('blocked', 1)) }}
+{{ tg_api(deleteMessage = { message_id = message.message_id }) }}
+
+{{ TEXT = BLOCK }}
+💰 <b>Необходимо оплатить следующие подписки</b>
+
+    {{ FOR item in ref(user.pays.forecast.items('blocked', 1)) }}
+<code>
+🔑 #<b>{{ item.user_service_id }} - {{ item.name }}</b>
+        {{ IF item.expire }}
+🗓️ <b>Дата окончания</b>: {{ date.format(item.expire, '%d.%m.%Y') }}
+        {{ END }}
+</code>
+    {{ END }}
+
+<b>Баланс</b>: {{ user.balance }} руб.
+<b>Баланс необходимо пополнить на </b>{{ cost }} руб.
+{{ END }}
+
+{{ buttons = [] }}
+{{ FOR item IN forecast_items }}
+{{ buttons.push([
+    {
+        text = item.name _ ' - ' _ item.cost _ ' руб/мес.'
+        callback_data = '/serviceorder ' _ item.user_service_id
+    }
+]) }}
+{{ END }}
+
+{{ buttons.push([
+    { text = '🔍 Проверить баланс', callback_data = '/profile' }
+]) }}
+
+{{ buttons.push([
+    { text = '🔑 Мои Подписки', callback_data = '/list' },
+    { text = '🏠 Главное меню', callback_data = '/menu' }
+]) }}
+
+{{ tg_api(sendMessage = { text = TEXT, parse_mode = 'HTML', reply_markup = { inline_keyboard = buttons } }) }}

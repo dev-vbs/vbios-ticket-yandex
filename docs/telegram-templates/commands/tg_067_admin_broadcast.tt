@@ -1,0 +1,30 @@
+{{# Шаблон tg_067_admin_broadcast: admin:broadcast #}}
+
+{{# Тип: command; условие: CASE 'admin:broadcast' #}}
+
+{{# admin:broadcast. Источник: docs/telegram-bot-template-vbios-local.txt:3366 #}}
+
+{{ IF user.settings.role != 'admin' }}
+        {{ tg_api(sendMessage = { text = '⛔ Доступ запрещён.', parse_mode = 'HTML'  }) }}
+        {{ STOP }}
+    {{ END }}
+    {{ ret = user.set_settings({'bot' => {'broadcastMsgId' => message.message_id}, 'state' => 'awaiting_broadcast'}) }}
+    {{ broadcastPrompt = BLOCK }}
+📢 <b>Создание рассылки</b>
+
+Отправьте следующим сообщением текст новости или одно фото с подписью.
+
+🏷 <b>Заголовок добавится автоматически:</b>
+📢 Внимание: рассылка новостей
+
+После отправки бот создаст фоновую очередь и покажет её номер. В статусе будет видно количество получателей и ошибок.
+
+⚠️ Проверьте сообщение перед отправкой: отменить рассылку после запуска нельзя.
+
+Для отмены отправьте: <code>/cancel</code>
+    {{ END }}
+    {{ tg_api(sendMessage = {
+        text = broadcastPrompt,
+        parse_mode = 'HTML',
+        reply_markup = { force_reply = true, input_field_placeholder = 'Текст новости или фото с подписью', selective = true }
+    }) }}

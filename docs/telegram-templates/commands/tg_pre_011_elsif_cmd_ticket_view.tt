@@ -1,0 +1,21 @@
+{{# Шаблон tg_pre_011_elsif_cmd_ticket_view: Предварительный обработчик: ELSIF cmd == '/ticket:view' #}}
+
+{{# Тип: handler; условие: ELSIF cmd == '/ticket:view' #}}
+
+{{# Предварительный обработчик: ELSIF cmd == '/ticket:view'. Источник: docs/telegram-bot-template-vbios-local.txt:790 #}}
+
+{{ buttons = [] }}
+{{ TRY }}
+  {{ IF !args.0.match('^\d+$') }}{{ THROW ticket.invalid }}{{ END }}
+  {{ item = user.srv('Ticket').api_get('ticket_id', args.0) }}
+  {{ TEXT = BLOCK }}🎫 <b>Обращение #{{ item.ticket_id }}</b>{{ "\n\n" }}<b>Тема:</b> {{ item.subject FILTER html }}{{ "\n" }}<b>Статус:</b> {{ item.status FILTER html }}{{ "\n\n" }}💬 <b>Последние сообщения</b>{{ FOREACH msg IN item.messages }}{{ IF loop.count > item.messages.size - 3 }}{{ "\n\n" }}{{ IF msg.is_admin }}🛠 <b>Поддержка</b>{{ ELSE }}👤 <b>Вы</b>{{ END }}{{ "\n" }}{{ msg.message.substr(0, 500) FILTER html }}{{ END }}{{ END }}{{ "\n\n" }}📋 Полная история доступна в личном кабинете.{{ END }}
+  {{ IF item.status != 'closed' }}
+    {{ buttons.push([{ text = '✍️ Ответить', callback_data = '/ticket:reply ' _ item.ticket_id }]) }}
+    {{ IF !item.human_requested }}{{ buttons.push([{ text = '👤 Нужен сотрудник', callback_data = '/ticket:human ' _ item.ticket_id }]) }}{{ END }}
+    {{ buttons.push([{ text = '🔒 Закрыть', callback_data = '/ticket:close:ask ' _ item.ticket_id }]) }}
+  {{ END }}
+{{ CATCH }}{{ TEXT = BLOCK }}❌ Обращение недоступно.{{ END }}{{ END }}
+{{ buttons.push([{ text = '⬅️ Мои обращения', callback_data = '/tickets' }]) }}
+{{ IF config.logo.url && TEXT.length <= 900 }}{{ tg_api(sendPhoto = { photo = config.logo.url, caption = TEXT, parse_mode = 'HTML', reply_markup = { inline_keyboard = buttons } }) }}{{ ELSE }}{{ tg_api(sendMessage = { text = TEXT, parse_mode = 'HTML', reply_markup = { inline_keyboard = buttons } }) }}{{ END }}
+
+{{ STOP }}

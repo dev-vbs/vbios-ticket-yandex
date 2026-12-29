@@ -1,0 +1,103 @@
+{{# Шаблон tg_083_admin_settings: admin:settings #}}
+
+{{# Тип: command; условие: CASE 'admin:settings' #}}
+
+{{# admin:settings. Источник: docs/telegram-bot-template-vbios-local.txt:4105 #}}
+
+{{# Общие определения, необходимые этому шаблону. #}}
+
+{{ MACRO redirect BLOCK }}
+    {
+        "shmRedirectCallback": { "callback_data": {{ toJson(callback) }} }
+    }
+    {{ STOP }}
+{{ END }}
+
+{{ MACRO sendAlert BLOCK }}
+    {
+        "answerCallbackQuery": {
+            "callback_query_id": {{ toJson(callback_query.id) }},
+            "parse_mode":"HTML",
+            "text": {{ toJson(errtext) }},
+            "show_alert": true
+        }
+    }
+    {{ IF redirect }}
+        ,{
+            "shmRedirectCallback": {
+                "callback_data": {{ toJson(redirect) }}
+            }
+        }
+    {{ END }}
+    {{ STOP }}
+{{ END }}
+
+{{ BLOCK checkAdminRights }}
+    {{ IF user.settings.role != "admin" && user.settings.role != "moderator" }}
+        {{ sendAlert(code=403, errtext='⭕️ Раздел закрыт', redirect=mainMenuCmd) }}
+    {{ END }}
+{{ END }}
+
+{{ MACRO checkModeratorRights BLOCK }}
+    {{ IF user.settings.role == "moderator" && user.settings.moderate.$right != 1 }}
+        {{ sendAlert(code=403, errtext="⭕️ Доступ запрещён!", redirect=mainMenuCmd) }}
+    {{ END }}
+{{ END }}
+
+{{ IF callback_query.id }}{{ tg_api(deleteMessage = { message_id = message.message_id }) }}{{ END }}
+
+{{
+    # Check for admin or moderator rights
+    PROCESS checkAdminRights;
+    # Check right for change settings
+    checkModeratorRights(right="settings");
+}}
+
+{{ TEXT = BLOCK }}
+⚙️ <b>Настройки бота</b>
+
+<b>Оформление новых услуг</b>
+🔒 Запрет при неоплаченных услугах:
+{{ checkNotPaidServices == 0 ? '⭕️ Выключен' : '🟢 Включён' }}
+
+<b>Сообщения бота</b>
+💬 Способ отображения:
+{{ defaultMessageType == 'editMessageText' ? '✏️ Редактировать предыдущее' : '🆕 Отправлять новое' }}
+
+<b>Подключения</b>
+🧾 Онлайн-оплата: {{ config.api.url ? '🟢 API настроен' : '🔴 API не настроен' }}
+🌐 Remnawave: {{ config.remna.url && config.remna.api_token ? '🟢 настроен' : '🔴 не настроен' }}
+💬 Поддержка: {{ supportUrl FILTER html }}
+
+<i>Нажмите настройку ниже, чтобы переключить её состояние.</i>
+{{ END }}
+
+{{ buttons = [] }}
+
+{{ buttons.push(
+    [
+        { text = '🔒 Переключить запрет покупок', callback_data = 'admin:settings:change notpaid' }
+    ]
+) }}
+
+{{ buttons.push(
+    [
+        { text = '💬 Изменить способ отображения', callback_data = 'admin:settings:change msg' }
+    ]
+) }}
+{{ buttons.push([{ text = '🩺 Проверить конфигурацию', callback_data = 'admin:settings:diagnostics' }]) }}
+
+{{ buttons.push(
+    [
+        { text = '⬅️ Система и настройки', callback_data = 'admin:menu:system' },
+        { text = "🏠 Главное меню", callback_data = "/menu" }
+    ]
+) }}
+
+{{ tg_api(
+    sendMessage = {
+        text = TEXT,
+        parse_mode = "HTML",
+        reply_markup = { inline_keyboard = buttons }
+    }
+) }}

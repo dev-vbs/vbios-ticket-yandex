@@ -1,0 +1,43 @@
+{{# Шаблон tg_056_topup: /topup #}}
+
+{{# Тип: command; условие: CASE '/topup' #}}
+
+{{# /topup. Источник: docs/telegram-bot-template-vbios-local.txt:2919 #}}
+
+{{ IF callback_query.id }}
+  {{ tg_api(deleteMessage = { message_id = message.message_id }) }}
+{{ END }}
+{{ receiptState = user.set_settings({ 'state' => '' }) }}
+{{ topupAmount = user.pays.forecast('blocked', 1).total || 0 }}
+{{ TEXT = BLOCK }}
+🧾 <b>Пополнение переводом с квитанцией</b>
+
+{{ IF topupAmount > 0 }}💰 <b>Сумма к оплате: {{ topupAmount }} ₽</b>{{ ELSE }}💬 Сумму перевода уточните в поддержке.{{ END }}
+
+<blockquote>🏦 Перевод по номеру телефона
+📱 <code>+79789028077</code>
+🧾 Подтверждение: фото, PNG/JPEG или PDF
+⏳ Зачисление: после проверки перевода</blockquote>
+
+📋 <b>Как оплатить</b>
+1️⃣ Уточните в поддержке, что номер актуален, и выполните перевод.
+2️⃣ Сохраните чек так, чтобы были видны сумма и дата.
+3️⃣ Нажмите «Отправить квитанцию» и прикрепите один файл.
+
+⚠️ <i>Не отправляйте деньги по старым реквизитам. Бот не зачисляет их сразу после отправки чека: администратор сначала проверит поступление.</i>
+{{ END }}
+
+{{ topupButtons = [
+    [{ text = '🧾 Отправить квитанцию', callback_data = '/receipt' }],
+    [{ text = '🔎 Статус квитанции', callback_data = '/receipt:status' }]
+] }}
+{{ IF config.api.url }}
+  {{ topupButtons.push([{ text = '💳 Онлайн-оплата', callback_data = '/payment:webapp' }]) }}
+{{ END }}
+{{ topupButtons.push([{ text = '💬 Помощь и реквизиты', callback_data = '/help' }]) }}
+{{ topupButtons.push([{ text = '🏠 Главное меню', callback_data = config.bot.mainMenuCmd || '/menu' }]) }}
+{{ tg_api(sendMessage = {
+    text = TEXT,
+    parse_mode = 'HTML',
+    reply_markup = { inline_keyboard = topupButtons }
+}) }}

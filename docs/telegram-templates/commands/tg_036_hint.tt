@@ -1,0 +1,90 @@
+{{# Шаблон tg_036_hint: /hint #}}
+
+{{# Тип: command; условие: CASE '/hint' #}}
+
+{{# /hint. Источник: docs/telegram-bot-template-vbios-local.txt:2149 #}}
+
+{{# Общие определения, необходимые этому шаблону. #}}
+
+{{ MACRO redirect BLOCK }}
+    {
+        "shmRedirectCallback": { "callback_data": {{ toJson(callback) }} }
+    }
+    {{ STOP }}
+{{ END }}
+
+{{ MACRO sendAlert BLOCK }}
+    {
+        "answerCallbackQuery": {
+            "callback_query_id": {{ toJson(callback_query.id) }},
+            "parse_mode":"HTML",
+            "text": {{ toJson(errtext) }},
+            "show_alert": true
+        }
+    }
+    {{ IF redirect }}
+        ,{
+            "shmRedirectCallback": {
+                "callback_data": {{ toJson(redirect) }}
+            }
+        }
+    {{ END }}
+    {{ STOP }}
+{{ END }}
+
+{{ tg_api(deleteMessage = { message_id = message.message_id }) }}
+
+{{ hasnotpaidus = ref(user.services.list_for_api('category', '%', 'filter', { 'status' => 'NOT PAID' })).size }}
+{{ hasblocked = ref(user.services.list_for_api('category', '%', 'filter', { 'status' => 'BLOCK' })).size }}
+
+{{ TEXT = BLOCK }}
+⭕️ <b>Необходимо устранить проблему</b>
+
+{{ IF hasnotpaidus > 0 || hasblocked > 0 }}
+⚠️ <b>Внимание!</b> Чтобы продолжить, выполните одно из следующих действий:
+
+1️⃣ Оплатите 💳 все неоплаченные услуги.
+2️⃣ Удалите 🗑️ все заблокированные услуги.
+
+Это необходимо для корректной работы вашей учетной записи. Спасибо за понимание! 🙏
+{{ ELSE }}
+Нет активных проблем с ключами.
+{{ END }}
+{{ END }}
+
+{{ buttons = [] }}
+
+{{ IF hasnotpaidus > 0 || hasblocked > 0 }}
+    {{ buttons.push([
+        { text = "🔑 Перейти к ключам", callback_data = "/list" }
+    ]) }}
+{{ END }}
+
+{{ buttons.push([
+    { text = "⬅️ Назад", callback_data = "/pricelist" }
+]) }}
+
+{{# Проверка на неоплаченные и заблокированные подписки }}
+{{ IF hasnotpaidus > 0 }}
+    {{ notPaid = user.services.list_for_api('filter', 'status', 'NOT PAID', 'limit', 1) }}
+    {{ IF ref(notPaid).size == 1 }}
+        {{ sendAlert(errtext = "⭕️ У вас имеется неоплаченный ключ\n🔑 #" _ notPaid.user_service_id _ " - " _ notPaid.name _ "\nОплатите либо удалите его для покупки нового.", redirect="/service " _ notPaid.user_service_id) }}
+        {{ STOP }}
+    {{ END }}
+{{ ELSIF hasblocked > 0 }}
+    {{ blockedService = user.services.list_for_api('filter', 'status', 'BLOCK', 'limit', 1) }}
+    {{ IF ref(blockedService).size == 1 }}
+        {{ sendAlert(errtext = "⭕️ У вас имеется заблокированный ключ\n🔑 #" _ blockedService.user_service_id _ " - " _ blockedService.name _ "\nУдалите его для покупки нового.", redirect="/service " _ blockedService.user_service_id) }}
+        {{ STOP }}
+    {{ END }}
+{{ END }}
+
+
+{{ tg_api(
+    sendPhoto = {
+        photo = config.logo.url,
+        caption = TEXT,
+        parse_mode = "HTML",
+        reply_markup = { inline_keyboard = buttons }
+    }
+) }}

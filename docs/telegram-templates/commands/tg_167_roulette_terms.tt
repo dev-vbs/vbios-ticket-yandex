@@ -1,0 +1,26 @@
+{{# Шаблон tg_167_roulette_terms: /roulette:terms #}}
+
+{{# Тип: command; условие: CASE '/roulette:terms' #}}
+
+{{# /roulette:terms. Источник: docs/telegram-bot-template-vbios-local.txt:7719 #}}
+
+{{ roulette = config.roulette || config.rollet }}
+{{ TEXT = BLOCK }}
+🎡 <b>{{ roulette.title || 'Колесо подарков' }}</b>
+
+📜 <b>Условия:</b>
+{{ roulette.terms || '🎯 Одна попытка в день.\n🚫 Результат нельзя отменить или передать другому пользователю.' }}
+
+⚙️ Все исходы и их вероятности задаются в <code>config.roulette</code>.
+{{ END }}
+{
+  "editMessageText": {
+    "message_id": {{ message.message_id }},
+    "text": {{ toJson(TEXT) }},
+    "parse_mode": "HTML",
+    "reply_markup": { "inline_keyboard": [
+      [{ "text": "🎯 Крутить колесо", "callback_data": "/roulette:spin" }],
+      [{ "text": "⬅️ Назад", "callback_data": "/roulette" }]
+    ] }
+  }
+}

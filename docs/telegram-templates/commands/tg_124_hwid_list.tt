@@ -1,0 +1,114 @@
+{{# Шаблон tg_124_hwid_list: /hwid_list #}}
+
+{{# Тип: command; условие: CASE '/hwid_list' #}}
+
+{{# /hwid_list. Источник: docs/telegram-bot-template-vbios-local.txt:5982 #}}
+
+{{# Просмотр всех HWID устройств пользователя для выбранной услуги #}}
+{{ us_id = args.0 }}
+{{ owned_service = user.services.list_for_api('usi', us_id) }}
+{{ IF !owned_service.user_service_id }}
+    {{ tg_api(sendMessage = { text = "❌ Услуга не найдена", parse_mode = 'HTML'  }) }}
+    {{ STOP }}
+{{ END }}
+{{ user_data = storage.read('name',config.remna.storage_prefix _ us_id) }}
+{{ HOST = config.remna.url }}
+{{ TOKEN = config.remna.api_token }}
+{{ headers = { 'Authorization' => 'Bearer ' _ TOKEN } }}
+
+{{ IF HOST.match('^http:') }}
+    {{ headers.import( 'X-Forwarded-For' = '127.0.0.1' ) }}
+    {{ headers.import( 'X-Forwarded-Proto' = 'https' ) }}
+{{ END }}
+
+{{ uuid = user_data.id || user_data.user.id || user_data.response.user.id }}
+{{ IF !uuid && user_data.shortUuid }}
+  {{ resolved = http.get(HOST _ '/api/users/by-short-uuid/' _ user_data.shortUuid, 'headers', headers) }}
+  {{ uuid = resolved.response.id }}
+{{ END }}
+{{ IF uuid }}{{ uuid = uuid * 1 }}{{ END }}
+{{ IF !uuid }}
+  {{ tg_api(sendMessage = { text = '❌ Не найден Remnawave id услуги. Выполните синхронизацию хранилища.', parse_mode = 'HTML', reply_markup = { inline_keyboard = [[{ text = '↩️ Назад', callback_data = '/service ' _ us_id }]] } }) }}
+  {{ STOP }}
+{{ END }}
+
+{{ URL = HOST _ '/api/hwid/devices/' _ uuid }}
+{{ result = http.get(URL, 'headers', headers) }}
+
+{{ IF !result || result.error }}
+    {{ tg_api(sendMessage = { text = '⚠️ Список устройств сейчас недоступен. Попробуйте обновить его позже.', parse_mode = 'HTML', reply_markup = { inline_keyboard = [[{ text = '🔄 Повторить', callback_data = '/hwid_list ' _ us_id }], [{ text = '↩️ К подписке', callback_data = '/service ' _ us_id }]] } }) }}
+    {{ STOP }}
+{{ END }}
+
+{{ devices = result.data || result.devices || result.response.data || result.response.devices || [] }}
+{{ totalDevices = result.total || result.response.total || devices.size || 0 }}
+{{ limitDevices = user_data.hwidDeviceLimit || 0 }}
+
+{{ USE date }}
+
+{{ TEXT = BLOCK }}
+📱 <b>Мои устройства (HWID)</b>
+
+Услуга #{{ us_id }}
+Подключено: <b>{{ totalDevices }} / {{ limitDevices }}</b>
+
+{{ IF devices.size > 0 }}
+<b>📋 Список устройств:</b>
+
+{{ FOR device IN devices }}
+──────────────────
+🔹 <b>Устройство {{ loop.count }}</b>
+🆔 <b>HWID:</b> <code>{{ device.hwid }}</code>
+📛 <b>Название:</b> {{ device.deviceModel || device.platform || "Неизвестное устройство" }}
+🕐 <b>Подключено:</b> {{ device.created_at ? date.format(device.createdAt, '%d.%m.%Y %H:%M') : "Неизвестно" }}
+{{ IF device.updatedAt }}
+📅 <b>Последняя активность:</b> {{ date.format(device.updatedAt, '%d.%m.%Y %H:%M') }}
+{{ END }}
+──────────────────
+{{ END }}
+{{ ELSE }}
+❌ У вас нет подключенных устройств.
+{{ END }}
+
+💡 <b>Совет:</b> Вы можете удалить ненужные устройства, чтобы освободить место для новых.
+{{ END }}
+
+{{ buttons = [] }}
+
+{{# Короткий идентификатор кнопки хранится в Redis 15 минут. #}}
+{{ FOR device IN devices }}
+  {{ device_name = device.deviceModel || device.platform || 'Устройство' }}
+  {{ button_id = cache.increment('shm:hwid:button:sequence', 2592000) }}
+  {{ IF button_id && device.hwid }}
+    {{ button_key = 'shm:hwid:button:' _ user.id _ ':' _ us_id _ ':' _ button_id }}
+    {{ saved_button = cache.set(button_key, device.hwid, 900) }}
+    {{ saved_name = cache.set(button_key _ ':name', device_name, 900) }}
+    {{ IF device.id }}{{ saved_device_id = cache.set(button_key _ ':id', device.id, 900) }}{{ END }}
+    {{ IF saved_button }}
+      {{ buttons.push([{ text = '🗑️ Удалить: ' _ device_name, callback_data = '/hwid_delete_confirm ' _ us_id _ ' ' _ button_id }]) }}
+    {{ END }}
+  {{ END }}
+{{ END }}
+
+{{ IF devices.size > 0 }}
+{{ buttons.push([
+    { text = "⚠️ Сбросить ВСЕ устройства", callback_data = "/hwid_reset_all_confirm " _ us_id }
+]) }}
+{{ END }}
+
+{{ buttons.push([
+    { text = "🔄 Обновить", callback_data = "/hwid_list " _ us_id },
+    { text = "↩️ Назад", callback_data = "/service " _ us_id }
+]) }}
+
+{{ buttons.push([
+    { text = "🏠 Главное меню", callback_data = "/menu" }
+]) }}
+
+{{ tg_api(
+    sendMessage = {
+        text = TEXT,
+        parse_mode = "HTML",
+        reply_markup = { inline_keyboard = buttons }
+    }
+) }}

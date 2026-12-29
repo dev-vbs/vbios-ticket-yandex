@@ -1,0 +1,10 @@
+{{# Шаблон tg_058_receipt_cancel: /receipt:cancel #}}
+
+{{# Тип: command; условие: CASE '/receipt:cancel' #}}
+
+{{# /receipt:cancel. Источник: docs/telegram-bot-template-vbios-local.txt:2981 #}}
+
+{{ receiptState = user.set_settings({ 'state' => '' }) }}
+{{ tg_api(sendMessage = { text = 'Отправка квитанции отменена.', parse_mode = 'HTML', reply_markup = {
+    inline_keyboard = [[{ text = '🏠 Главное меню', callback_data = '/menu' }]]
+} }) }}

@@ -1,0 +1,14 @@
+{{# Шаблон tg_pre_005_if_cmd_ticket_human: Предварительный обработчик: IF cmd == '/ticket:human' #}}
+
+{{# Тип: handler; условие: IF cmd == '/ticket:human' #}}
+
+{{# Предварительный обработчик: IF cmd == '/ticket:human'. Источник: docs/telegram-bot-template-vbios-local.txt:569 #}}
+
+{{ TRY }}
+    {{ IF !callback_query.id || !args.0.match('^[1-9][0-9]*$') }}{{ THROW ticket.invalid }}{{ END }}
+    {{ human_result = user.srv('Ticket').api_request_human('ticket_id', args.0) }}
+    {{ tg_api(sendMessage = { text = '👤 Запрос сотрудника сохранён. ИИ больше не отвечает в этом обращении. Это не подтверждает, что сотрудник уже принял его. Вы можете дописать детали здесь.', reply_markup = { inline_keyboard = [[{ text = '🎫 Открыть обращение', callback_data = '/ticket:view ' _ args.0 }], [{ text = '💬 Связаться напрямую', url = 'https://t.me/itnoaim' }]] } }) }}
+  {{ CATCH }}
+    {{ tg_api(sendMessage = { text = 'Не удалось сохранить запрос сотрудника. Напишите @itnoaim; отключение ИИ пока не подтверждено.' }) }}
+  {{ END }}
+  {{ STOP }}

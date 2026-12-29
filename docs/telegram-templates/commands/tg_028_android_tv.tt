@@ -1,0 +1,17 @@
+{{# Шаблон tg_028_android_tv: /android_tv (+1) #}}
+
+{{# Тип: command; условие: CASE [ '/android_tv', '/iptv' ] #}}
+
+{{# /android_tv (+1). Источник: docs/telegram-bot-template-vbios-local.txt:1948 #}}
+
+{{ TEXT = BLOCK }}📺 <b>Android TV / IPTV</b>
+
+Управляйте ТВ-услугами и заказывайте настройку для телевизора или приставки.{{ END }}
+{{ buttons = [
+  [{ text = '📡 Мои ТВ-услуги', callback_data = '/list_android_tv' }],
+  [{ text = '🛒 Заказать ТВ-услугу', callback_data = '/pricelist_android_tv' }],
+  [{ text = '🎫 Поддержка', callback_data = '/tickets' }],
+  [{ text = '🏠 Главное меню', callback_data = '/menu' }]
+] }}
+{{ tg_api(sendMessage = { text = TEXT, parse_mode = 'HTML', reply_markup = { inline_keyboard = buttons } }) }}
+{{ STOP }}

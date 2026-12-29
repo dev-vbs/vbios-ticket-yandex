@@ -1,0 +1,25 @@
+{{# Шаблон tg_130_notification_block: notification:block #}}
+
+{{# Тип: command; условие: CASE 'notification:block' #}}
+
+{{# notification:block. Источник: docs/telegram-bot-template-vbios-local.txt:6406 #}}
+
+{{ us = user.us.filter('user_service_id' = args.0).items.0 }}
+{{ USE date }}
+{{ service = us }}
+{{ tg_api( deleteMessage = { message_id = message.message_id } ) }}
+
+{{ TEXT = BLOCK }}
+⭕️ <b>Подписка#{{ service.user_service_id }} - {{ service.name }} заблокирована</b>
+{{ END }}
+
+{{ buttons = [] }}
+{{ buttons.push([ { text = '🔑 Мои ключи', callback_data = '/list' } ]) }}
+{{ buttons.push([ { text = '🏠 Главное меню', callback_data = '/menu' } ]) }}
+
+{{ tg_api(
+    sendMessage = {
+        text = TEXT
+        reply_markup = { inline_keyboard = buttons }
+    }
+) }}

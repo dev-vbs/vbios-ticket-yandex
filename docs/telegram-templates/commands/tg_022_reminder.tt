@@ -1,0 +1,59 @@
+{{# Шаблон tg_022_reminder: /reminder #}}
+
+{{# Тип: command; условие: CASE '/reminder' #}}
+
+{{# /reminder. Источник: docs/telegram-bot-template-vbios-local.txt:1699 #}}
+
+{{ IF !args.0 || !args.0.match('^[1-9][0-9]*$') }}{{ STOP }}{{ END }}
+{{ userService = user.us.id(args.0) }}
+{{ IF !userService.user_service_id || userService.user_id != user.id }}{{ STOP }}{{ END }}
+{{ userSubData = storage.read('name', config.remna.storage_prefix _ args.0) }}
+{{ userSubUrl = userSubData.response.subscriptionUrl || userSubData.subscription_url }}
+{{ IF !userSubUrl || !userSubUrl.match('^https://') }}
+  {{ logger.warning('Reminder skipped: missing HTTPS subscription URL for service ' _ args.0) }}
+  {{ STOP }}
+{{ END }}
+
+{{ TEXT = BLOCK }}
+⏳ Напоминание о подключении {{ config.shmcustomlab.service_name }} 🔔
+
+Вы ещё не завершили настройку подписки — давайте закончим это прямо сейчас 😉
+Осталось всего несколько простых шагов 🚀
+
+🔧 Нажмите <b>«Настроить подключение»</b>, чтобы активировать сервис и начать пользоваться ✨
+
+❓ Нужна помощь? Мы всегда на связи в <b>чате поддержки</b> 💬🤝
+{{ END }}
+
+{{ buttons = [] }}
+{{ buttons.push([
+    { 
+        text = "🔗 Настроить подключение", 
+        url = userSubUrl 
+    }
+]) }}
+
+{{ IF config.shmcustomlab.support }}
+{{ buttons.push([{ text = '💡 Чат поддержки', url = 'https://t.me/' _ config.shmcustomlab.support }]) }}
+{{ END }}
+
+{{ buttons.push(
+    [{
+      text = '🏠 Главное меню',
+      callback_data = config.bot.mainMenuCmd
+    }]
+  )
+}}
+
+{{ IF config.logo.url }}
+{{ tg_api(
+  sendPhoto = {
+    photo = config.logo.url,
+    caption = TEXT,
+    parse_mode = "HTML",
+    reply_markup = { inline_keyboard = buttons }
+  }
+) }}
+{{ ELSE }}
+{{ tg_api(sendMessage = { text = TEXT, parse_mode = 'HTML', reply_markup = { inline_keyboard = buttons } }) }}
+{{ END }}

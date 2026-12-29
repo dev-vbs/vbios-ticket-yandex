@@ -1,0 +1,140 @@
+{{# Шаблон tg_128_hwid_delete: /hwid_delete #}}
+
+{{# Тип: command; условие: CASE '/hwid_delete' #}}
+
+{{# /hwid_delete. Источник: docs/telegram-bot-template-vbios-local.txt:6221 #}}
+
+{{# Общие определения, необходимые этому шаблону. #}}
+
+{{ MACRO delete BLOCK }}
+    {{ validMessageIds = [] }}
+    {{ FOREACH id IN msgID }}
+        {{ IF id && id.match('^\\d+$') }}{{ validMessageIds.push(id) }}{{ END }}
+    {{ END }}
+    {{ IF validMessageIds.size }}
+    {
+        "deleteMessages": {
+            "chat_id": {{ toJson(tg.chat_id) }},
+            "message_ids": {{ toJson(validMessageIds) }}
+        }
+    },
+    {{ END }}
+{{ END }}
+
+{{# Удаление HWID устройства пользователем
+    args.0 = ID услуги (us_id)
+    args.1 = короткий идентификатор кнопки
+#}}
+{{ us_id = args.0 }}
+{{ button_id = args.1 || '' }}
+{{ device_id = '' }}
+{{ IF us_id.match('^[0-9]+$') && button_id.match('^[0-9]+$') }}
+  {{ device_id = cache.get('shm:hwid:button:' _ user.id _ ':' _ us_id _ ':' _ button_id) }}
+{{ END }}
+
+{{ IF !callback_query.id || !us_id || !device_id }}
+    {{ tg_api(
+        answerCallbackQuery = {
+            callback_query_id = callback_query.id,
+            text = "❌ Ошибка: неверные данные",
+            show_alert = true
+        }
+    ) }}
+    {{ STOP }}
+{{ END }}
+
+{{# Проверяем, что услуга принадлежит текущему пользователю. #}}
+{{ owned_service = user.services.list_for_api('usi', us_id) }}
+{{ IF !owned_service.user_service_id }}
+    {{ tg_api(answerCallbackQuery = { callback_query_id = callback_query.id, text = "❌ Услуга не найдена", show_alert = true }) }}
+    {{ STOP }}
+{{ END }}
+{{# Получаем данные услуги из storage #}}
+{{ user_data = storage.read('name', config.remna.storage_prefix _ us_id) }}
+{{# Инициализация API Remnawave #}}
+{{ HOST = config.remna.url }}
+{{ TOKEN = config.remna.api_token }}
+{{ headers = { 'Authorization' => 'Bearer ' _ TOKEN } }}
+
+{{ IF HOST.match('^http:') }}
+    {{ headers.import( 'X-Forwarded-For' = '127.0.0.1' ) }}
+    {{ headers.import( 'X-Forwarded-Proto' = 'https' ) }}
+{{ END }}
+{{ uuid = user_data.id || user_data.user.id || user_data.response.user.id }}
+{{ IF !uuid && user_data.shortUuid }}
+  {{ resolved = http.get(HOST _ '/api/users/by-short-uuid/' _ user_data.shortUuid, 'headers', headers) }}
+  {{ uuid = resolved.response.id }}
+{{ END }}
+{{ IF uuid }}{{ uuid = uuid * 1 }}{{ END }}
+{{ IF !uuid }}
+  {{ tg_api(answerCallbackQuery = { callback_query_id = callback_query.id, text = 'Не найден Remnawave id услуги. Выполните синхронизацию.', show_alert = true }) }}
+  {{ STOP }}
+{{ END }}
+
+{{# Выполняем DELETE запрос к API Remnawave #}}
+{{ result_delete = http.post(HOST _ '/api/hwid/devices/delete', 'headers', headers, 'content', { userId = uuid, hwid = device_id }) }}
+{{ delete_ok = result_delete && !result_delete.error && !result_delete.errorCode && (result_delete.response || result_delete.success || result_delete.ok || result_delete.status == 'success' || result_delete.code == 200 || result_delete.code == 204 || result_delete.status == 204) }}
+
+{{ IF delete_ok }}
+    {{# Обновляем информацию об услуге в storage (уменьшаем счетчик устройств) #}}
+    {{# Получаем актуальный список устройств после удаления #}}
+    {{ URL_GET = HOST _ '/api/hwid/devices/' _ uuid }}
+    {{ result_get = http.get(URL_GET, 'headers', headers) }}
+    {{ IF !result_get || result_get.error || !result_get.response }}
+      {{ tg_api(sendMessage = { text = '⚠️ Запрос удаления отправлен, но обновить список устройств не удалось. Проверьте список перед повторной попыткой.' }) }}
+      {{ STOP }}
+    {{ END }}
+    {{ totalDevices = result_get.response.total }}
+    
+    {{# Сохраняем новое количество устройств в storage #}}
+    {{ storage_data = storage.read('name', config.remna.storage_prefix _ us_id) }}
+    {{ storage_data.hwid_total = totalDevices }}
+    {{ save_result = storage.save(config.remna.storage_prefix _ us_id, storage_data) }}
+    
+    {{# Уведомляем пользователя об успешном удалении #}}
+    {{ tg_api(
+        answerCallbackQuery = {
+            callback_query_id = callback_query.id,
+            text = "✅ Устройство успешно удалено",
+            show_alert = false
+        }
+    ) }}
+
+    {{# Remnawave_LOCAL получает события услуг, но не события HWID.
+       Поэтому уведомление отправляем сразу после успешного удаления устройства. #}}
+    {{ removedDeviceName = cache.get('shm:hwid:button:' _ user.id _ ':' _ us_id _ ':' _ button_id _ ':name') || 'Название не передано устройством' }}
+    {{ removedDeviceRowId = cache.get('shm:hwid:button:' _ user.id _ ':' _ us_id _ ':' _ button_id _ ':id') || '' }}
+    {{ removedDeviceText = BLOCK }}📱 <b>Устройство отключено</b>
+
+📛 <b>Название:</b> {{ removedDeviceName FILTER html }}
+🆔 <b>HWID:</b> <code>{{ device_id FILTER html }}</code>
+{{ IF removedDeviceRowId }}🔎 <b>ID записи устройства:</b> <code>{{ removedDeviceRowId FILTER html }}</code>
+{{ END }}🌐 <b>Услуга:</b> #{{ us_id FILTER html }}
+
+Устройство удалено из VPN-подписки.
+{{ END }}
+    {{ tg_api(sendMessage = {
+        text = removedDeviceText,
+        parse_mode = 'HTML',
+        reply_markup = { inline_keyboard = [
+            [{ text = '📱 Мои устройства', callback_data = '/hwid_list ' _ us_id }],
+            [{ text = '🏠 Главное меню', callback_data = '/menu' }]
+        ] }
+    }) }}
+    
+    {{# Перенаправляем пользователя обратно на список устройств #}}
+    {{ tg_api(shmRedirectCallback = { callback_data = '/hwid_list ' _ us_id }) }}
+{{ ELSE }}
+    {{ error_msg = result_delete.message || "Неизвестная ошибка" }}
+    {{ tg_api(
+        answerCallbackQuery = {
+            callback_query_id = callback_query.id,
+            text = "❌ Ошибка при удалении: " _ error_msg,
+            show_alert = true
+        }
+    ) }}
+{{ END }}
+
+
+
+{{# ── Уведомления о событиях биллинга ── #}}

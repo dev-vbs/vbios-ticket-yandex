@@ -1,0 +1,15 @@
+{{# Шаблон tg_153_giftserviceorder: /giftserviceorder #}}
+
+{{# Тип: command; условие: CASE '/giftserviceorder' #}}
+
+{{# /giftserviceorder. Источник: docs/telegram-bot-template-vbios-local.txt:7172 #}}
+
+{
+    "shmServiceOrder": {
+        "service_id": {{ toJson(args.0) }},
+        "check_exists_unpaid": 1,        
+        "callback_data": "/creatinggift",
+        "cb_not_enough_money": "/topupgift",
+        "error": "ОШИБКА"
+    }
+}

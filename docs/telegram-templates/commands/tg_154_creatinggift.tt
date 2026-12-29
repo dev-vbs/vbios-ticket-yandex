@@ -1,0 +1,14 @@
+{{# Шаблон tg_154_creatinggift: /creatinggift #}}
+
+{{# Тип: command; условие: CASE '/creatinggift' #}}
+
+{{# /creatinggift. Источник: docs/telegram-bot-template-vbios-local.txt:7182 #}}
+
+{
+   "answerCallbackQuery": {
+        "callback_query_id": {{ callback_query.id }},
+        "parse_mode":"HTML",
+        "text": "Создаем промокод...",
+        "show_alert": false
+    }
+}

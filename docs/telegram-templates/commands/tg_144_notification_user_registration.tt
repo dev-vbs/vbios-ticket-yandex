@@ -1,0 +1,29 @@
+{{# Шаблон tg_144_notification_user_registration: notification:user_registration #}}
+
+{{# Тип: command; условие: CASE 'notification:user_registration' #}}
+
+{{# notification:user_registration. Источник: docs/telegram-bot-template-vbios-local.txt:6826 #}}
+
+{{ us = user.us.filter('user_service_id' = args.0).items.0 }}
+{{ USE date }}
+{{ service = us }}
+{{ tg_api(deleteMessage = { message_id = message.message_id }) }}
+
+{{ TEXT = BLOCK }}
+🎉 <b>Регистрация нового пользователя прошла успешно!</b>
+
+👤 Пользователь: <i>{{ user.login || 'N/A' }}</i> (ID: {{ user.id }})
+🗓️ Дата регистрации: <b>{{ date.format(user.created_at, '%d.%m.%Y') }}</b>
+
+🌟 Теперь вы можете создавать и управлять ключами и подписками.
+{{ END }}
+
+{{ buttons = [] }}
+{{ buttons.push([
+    { text = '🔑 Мои ключи', callback_data = '/list' }
+]) }}
+{{ buttons.push([
+    { text = '🏠 Главное меню', callback_data = '/menu' }
+]) }}
+
+{{ tg_api(sendMessage = { text = TEXT, parse_mode = 'HTML', reply_markup = { inline_keyboard = buttons } }) }}

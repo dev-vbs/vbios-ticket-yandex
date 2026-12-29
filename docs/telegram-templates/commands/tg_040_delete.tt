@@ -1,0 +1,75 @@
+{{# Шаблон tg_040_delete: /delete #}}
+
+{{# Тип: command; условие: CASE '/delete' #}}
+
+{{# /delete. Источник: docs/telegram-bot-template-vbios-local.txt:2284 #}}
+
+{{# Общие определения, необходимые этому шаблону. #}}
+
+{{ MACRO delete BLOCK }}
+    {{ validMessageIds = [] }}
+    {{ FOREACH id IN msgID }}
+        {{ IF id && id.match('^\\d+$') }}{{ validMessageIds.push(id) }}{{ END }}
+    {{ END }}
+    {{ IF validMessageIds.size }}
+    {
+        "deleteMessages": {
+            "chat_id": {{ toJson(tg.chat_id) }},
+            "message_ids": {{ toJson(validMessageIds) }}
+        }
+    },
+    {{ END }}
+{{ END }}
+
+{{ safety_target = args.0 }}
+{{ safety_nonce = cache.increment('vbios:confirm:seq:' _ user.id, 86400) }}
+{{ safety_key = 'vbios:confirm:' _ user.id _ ':service:' _ safety_target _ ':' _ safety_nonce }}
+{{ saved = cache.set(safety_key, 'ready', 180) }}
+
+{{ us = user.services.list_for_api('usi', args.0) }}
+
+{{ IF us.status != 'ACTIVE' }}
+{{ TEXT = BLOCK }}
+🗑️ <b>Подтвердите удаление ключа #{{ args.0 }}</b>
+
+Удаление отключит доступ по этой услуге. Ссылка и настройки подключения могут перестать работать. Это действие не создаёт возврат автоматически.
+
+Проверьте номер услуги. Если вы только хотите временно выключить VPN, выключите его в приложении. Для отказа нажмите «Отмена».
+{{ END }}
+
+{{ buttons = [] }}
+{{ buttons.push([
+    { text = "🗑️ Удалить", callback_data = "user:keys:delete:confirm " _ args.0 _ " " _ safety_nonce }
+]) }}
+{{ buttons.push([
+    { text = "⬅️ Отмена", callback_data = "/safety:cancel service " _ safety_target _ " " _ safety_nonce }
+]) }}
+
+{{ tg_api(
+    sendMessage = {
+        text = TEXT,
+        parse_mode = "HTML",
+        reply_markup = { inline_keyboard = buttons }
+    }
+) }}
+
+{{ ELSE }}
+
+{{ TEXT = BLOCK }}
+❌ <b>Нельзя удалить активный ключ #{{ args.0 }}</b>
+{{ END }}
+
+{{ buttons = [] }}
+{{ buttons.push([
+    { text = "⬅️ Назад", callback_data = "/list" }
+]) }}
+
+{{ tg_api(
+    sendMessage = {
+        text = TEXT,
+        parse_mode = "HTML",
+        reply_markup = { inline_keyboard = buttons }
+    }
+) }}
+
+{{ END }}

@@ -1,0 +1,29 @@
+{{# Шаблон tg_pre_003_if_cmd_safety_cancel: Предварительный обработчик: IF cmd == '/safety:cancel' #}}
+
+{{# Тип: handler; условие: IF cmd == '/safety:cancel' #}}
+
+{{# Предварительный обработчик: IF cmd == '/safety:cancel'. Источник: docs/telegram-bot-template-vbios-local.txt:530 #}}
+
+{{# Общие определения, необходимые этому шаблону. #}}
+
+{{ MACRO delete BLOCK }}
+    {{ validMessageIds = [] }}
+    {{ FOREACH id IN msgID }}
+        {{ IF id && id.match('^\\d+$') }}{{ validMessageIds.push(id) }}{{ END }}
+    {{ END }}
+    {{ IF validMessageIds.size }}
+    {
+        "deleteMessages": {
+            "chat_id": {{ toJson(tg.chat_id) }},
+            "message_ids": {{ toJson(validMessageIds) }}
+        }
+    },
+    {{ END }}
+{{ END }}
+
+{{ IF callback_query.id && args.0.match('^(service|reset|device)$') && args.1.match('^[0-9]+(:[0-9]+)?$') && args.2.match('^[1-9][0-9]*$') }}
+    {{ saved = cache.delete('vbios:confirm:' _ user.id _ ':' _ args.0 _ ':' _ args.1 _ ':' _ args.2) }}
+    {{ tg_api(answerCallbackQuery = { callback_query_id = callback_query.id, text = 'Действие отменено' }) }}
+  {{ END }}
+  { "shmRedirectCallback": { "callback_data": "/list" } }
+  {{ STOP }}

@@ -1,0 +1,17 @@
+{{# Шаблон tg_119_admin_reset_hwid_service: admin:reset_hwid_service #}}
+
+{{# Тип: command; условие: CASE 'admin:reset_hwid_service' #}}
+
+{{# admin:reset_hwid_service. Источник: docs/telegram-bot-template-vbios-local.txt:5690 #}}
+
+{{ IF user.settings.role != 'admin' }}{{ STOP }}{{ END }}
+{{ IF !args.0 || !args.1 }}{{ STOP }}{{ END }}
+{{ tg_api(sendMessage = {
+    text = '⚠️ Сбросить все HWID устройства услуги #' _ args.1 _ ' пользователя #' _ args.0 _ '?',
+    parse_mode = 'HTML',
+    reply_markup = { inline_keyboard = [
+        [{ text = '📱 Выбрать устройство', callback_data = 'admin:hwid:list ' _ args.0 _ ' ' _ args.1 }],
+        [{ text = '✅ Подтвердить сброс', callback_data = 'admin:reset_hwid_service_confirm ' _ args.0 _ ' ' _ args.1 }],
+        [{ text = '↩️ Отмена', callback_data = 'admin:users:id ' _ args.0 }]
+    ] }
+}) }}

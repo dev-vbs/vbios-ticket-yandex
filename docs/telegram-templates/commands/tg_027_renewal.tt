@@ -1,0 +1,48 @@
+{{# Шаблон tg_027_renewal: /renewal #}}
+
+{{# Тип: command; условие: CASE '/renewal' #}}
+
+{{# /renewal. Источник: docs/telegram-bot-template-vbios-local.txt:1903 #}}
+
+{{ tg_api(deleteMessage = { message_id = message.message_id }) }}
+
+{{ us = us.id(args.0) }}
+
+{{ IF us.next == '-1' }}
+    {{ tkas = us.set('next',) }}
+    {{ renewal_status = "✅ Автопродление включено!" }}
+    {{ renewal_hint = "Услуга будет продлеваться автоматически при наличии средств." }}
+{{ ELSE }}
+    {{ tkas = us.set('next', -1) }}
+    {{ renewal_status = "⛔ Автопродление отключено!" }}
+    {{ renewal_hint = "Продлевайте услугу вручную при необходимости." }}
+{{ END }}
+
+{{ TEXT = BLOCK }}
+🔄 <b>Автопродление</b>
+{{ renewal_status }}
+
+ℹ️ {{ renewal_hint }}
+{{ END }}
+
+{{ buttons = [] }}
+
+{{ buttons.push(
+    [{
+      text = '🏠 Главное меню',
+      callback_data = config.bot.mainMenuCmd
+    }]
+  )
+}}
+
+{{ tg_api(
+    sendPhoto = {
+        photo = config.logo.url,
+        caption = TEXT,
+        parse_mode = "HTML",
+        reply_markup = { inline_keyboard = buttons }
+    }
+) }}
+
+{{# Модуль Android TV / IPTV для Telegram-бота SHM 3.6.x #}}
+{{# Требование: тарифы ТВ должны иметь category = 'vpn-mz-tv'. #}}

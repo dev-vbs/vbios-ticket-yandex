@@ -1,0 +1,69 @@
+{{# Шаблон tg_149_giftorder: /giftorder #}}
+
+{{# Тип: command; условие: CASE '/giftorder' #}}
+
+{{# /giftorder. Источник: docs/telegram-bot-template-vbios-local.txt:6988 #}}
+
+{{ hasnotpaidus = ref(user.services.list_for_api('category', 'promo-gift%', 'filter', {'status' => 'NOT PAID'})).size }}
+{{ TEXT = BLOCK }}
+<b>Промокод</b> доступен как для <b>текущих пользователей</b>, так и для <b>новых</b>.
+
+Если у получателя уже есть подписка, вы можете <b>пополнить его счет</b> с помощью промокода.
+Промокод можно использовать <b>только один раз</b>, и он <b>не имеет срока действия</b>.
+
+Важно: вы не можете использовать промокод, который приобрели для другого.
+{{ END }}
+{
+    "editMessageText": {
+        "message_id": {{ message.message_id }},
+        "text": {{ toJson(TEXT) }},
+        "parse_mode": "HTML",
+        "reply_markup" : {
+            "inline_keyboard": 
+                {{ IF hasnotpaidus > 0 }}
+                [[
+                    {
+                        "text": "🛒 Корзина ({{ hasnotpaidus }} шт.)",
+                        "callback_data": "/topupgift"
+                    }
+                ],
+                [
+                    {
+                        "text": "Назад",
+                        "callback_data": "/gift"
+                    }
+                ]
+                ]
+        }
+    }
+}                            
+                {{ ELSE }}
+{{ row = [] }}
+{{ data = [] }}
+{{ FOR item IN ref(service.api_price_list('category', 'promo-gift%')).nsort('cost').reverse }}
+    {{
+    row.push({
+        "text" = item.name _ ' - ' _ item.cost _ ' ₽',
+        "callback_data" = '/giftserviceorder ' _ item.service_id
+        })
+    }}
+        {{ IF row.size == 2 }}
+            {{ data.push(row) }}
+            {{ row = [] }}
+        {{ END }}
+{{ END }}
+{{ IF row.size > 0 }}
+    {{ data.push(row) }}
+{{ END }}
+{{ data.push(
+    [{
+      "text" = '◄ Назад'
+      "callback_data" = '/gift'
+    }]
+  )
+}}
+                {{ toJson( data ) }}
+        }
+    }
+}
+{{ END }}

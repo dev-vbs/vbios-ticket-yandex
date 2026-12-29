@@ -1,0 +1,52 @@
+{{# Шаблон tg_159_growth_share: /growth:share #}}
+
+{{# Тип: command; условие: CASE '/growth:share' #}}
+
+{{# /growth:share. Источник: docs/telegram-bot-template-vbios-local.txt:7295 #}}
+
+{{ growthBotUsername = config.bot.botUsername || tpl.settings.telegram.username || tpl.settings.username || '' }}
+{{ IF !growthBotUsername.match('^[A-Za-z0-9_]{5,32}$') }}
+  {{ TEXT = BLOCK }}
+⚠️ <b>Не настроено имя бота</b>
+
+Укажите имя бота без <code>@</code> в настройках шаблона:
+📌 <code>telegram.username</code>
+  {{ END }}
+  {
+    "editMessageText": {
+      "message_id": {{ message.message_id }},
+      "text": {{ toJson(TEXT) }},
+      "parse_mode": "HTML",
+      "reply_markup": { "inline_keyboard": [[{ "text": "⬅️ Назад", "callback_data": "/growth" }]] }
+    }
+  }
+{{ ELSE }}
+  {{ growthLink = toBase64Url(toQueryString({pid => user.id, src => 'referral'})) }}
+  {{ growthUrl = 'https://t.me/' _ growthBotUsername _ '?start=' _ growthLink }}
+  {{ growthShareMessage = '🎁 Подключай VPN по моей ссылке: ' _ growthUrl }}
+  {{ growthShareText = growthShareMessage FILTER uri }}
+  {{ growthUrlEncoded = growthUrl FILTER uri }}
+  {{ growthShareUrl = 'https://t.me/share/url?url=' _ growthUrlEncoded _ '&text=' _ growthShareText }}
+  {{ TEXT = BLOCK }}
+🤝 <b>Ваша ссылка для приглашения</b>
+
+🔗 <code>{{ growthUrl }}</code>
+
+💡 <b>Как это работает:</b>
+🎁 Награда начисляется после того, как приглашённый активирует первую VPN-услугу.
+📊 Все ваши приглашения доступны в отдельном разделе.
+  {{ END }}
+  {
+    "editMessageText": {
+      "message_id": {{ message.message_id }},
+      "text": {{ toJson(TEXT) }},
+      "parse_mode": "HTML",
+      "disable_web_page_preview": true,
+      "reply_markup": { "inline_keyboard": [
+        [{ "text": "💌 Поделиться ссылкой", "url": {{ toJson(growthShareUrl) }} }],
+        [{ "text": "👥 Мои приглашения", "callback_data": "/referrals" }],
+        [{ "text": "⬅️ Назад", "callback_data": "/growth" }]
+      ] }
+    }
+  }
+{{ END }}

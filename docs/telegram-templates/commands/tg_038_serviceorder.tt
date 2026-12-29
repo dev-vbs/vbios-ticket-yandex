@@ -1,0 +1,30 @@
+{{# Шаблон tg_038_serviceorder: /serviceorder #}}
+
+{{# Тип: command; условие: CASE '/serviceorder' #}}
+
+{{# /serviceorder. Источник: docs/telegram-bot-template-vbios-local.txt:2242 #}}
+
+{{ IF !args.0 || !args.0.match('^[1-9][0-9]*$') }}
+  {{ tg_api(sendMessage = { text = '⚠️ Не удалось определить выбранный тариф. Вернитесь к прайс-листу.', parse_mode = 'HTML'  }) }}
+  {{ STOP }}
+{{ END }}
+{{ IF callback_query.id }}
+  {{ orderLockKey = 'shm:bot:order:callback:' _ user.id _ ':' _ callback_query.id }}
+  {{ orderLock = cache.increment(orderLockKey, 86400) }}
+  {{ IF orderLock > 1 }}
+    {{ tg_api(answerCallbackQuery = { callback_query_id = callback_query.id, text = '⏳ Этот заказ уже отправлен в обработку.' }) }}
+    {{ STOP }}
+  {{ END }}
+{{ END }}
+{{ USE date }}
+{{ funnelDay = date.format(date.now, '%Y%m%d') }}
+{{ funnelCount = cache.increment('shm:bot:funnel:order_submitted:' _ funnelDay, 2592000) }}
+{
+    "shmServiceOrder": {
+        "service_id": {{ toJson(args.0) }},
+        "check_exists_unpaid": 1,
+        "callback_data": "/pocessing",
+    "cb_not_enough_money": {{ toJson('/payment:webapp ' _ args.0) }},
+        "error": "⚠️ Ошибка при заказе"
+    }
+}

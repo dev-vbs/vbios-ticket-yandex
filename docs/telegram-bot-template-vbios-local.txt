@@ -8092,6 +8092,7 @@ ID: <code>{{ amountTarget.user_id }}</code>
   {{ dispatchJob = spool.add(
       'user_id', user.id,
       'prio', 1,
+      'queue_id', queueId,
       'event', { 'name' => 'BOT_BROADCAST', 'title' => 'Диспетчер рассылки Telegram' },
       'settings', {
           'transport' => 'telegram',

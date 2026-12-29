@@ -1,0 +1,41 @@
+{{# Шаблон tg_118_admin_reset_hwid: admin:reset_hwid #}}
+
+{{# Тип: command; условие: CASE 'admin:reset_hwid' #}}
+
+{{# admin:reset_hwid. Источник: docs/telegram-bot-template-vbios-local.txt:5659 #}}
+
+{{# Общие определения, необходимые этому шаблону. #}}
+
+{{ MACRO adminAudit BLOCK }}
+    {{ logger.info('telegram_admin action=' _ action _ ' actor=' _ user.id _ ' args=' _ (args.join(' '))) }}
+{{ END }}
+
+{{ adminAudit(action='admin:reset_hwid') }}
+{{ IF user.settings.role != 'admin' }}
+    {{ tg_api( sendMessage = { text = "⛔ Нет прав" } ) }}
+    {{ STOP }}
+{{ END }}
+
+{{# Устанавливаем состояние ожидания ввода ID пользователя }}
+{{ ret = user.set_settings({'state' => 'awaiting_hwid_user_id'}) }}
+
+{{ TEXT = BLOCK }}
+🔧 <b>Сброс HWID пользователю</b>
+
+Отправьте ID пользователя, которому нужно сбросить все привязанные устройства.
+
+<i>Пример: 12345</i>
+
+Также можно отправить логин пользователя.
+{{ END }}
+
+{{ tg_api(
+    sendMessage = {
+        text = TEXT,
+        parse_mode = "HTML",
+        reply_markup = {
+            force_reply = true,
+            input_field_placeholder = "Введите ID или логин пользователя..."
+        }
+    }
+) }}

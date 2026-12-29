@@ -1,0 +1,91 @@
+{{# Шаблон tg_state_004_awaiting_promocode: Состояние awaiting_promocode #}}
+
+{{# Тип: state; условие: ELSIF user.settings.state == 'awaiting_promocode' #}}
+
+{{# Состояние awaiting_promocode. Источник: docs/telegram-bot-template-vbios-local.txt:7894 #}}
+
+{{# Общие определения, необходимые этому шаблону. #}}
+
+{{ MACRO delete BLOCK }}
+    {{ validMessageIds = [] }}
+    {{ FOREACH id IN msgID }}
+        {{ IF id && id.match('^\\d+$') }}{{ validMessageIds.push(id) }}{{ END }}
+    {{ END }}
+    {{ IF validMessageIds.size }}
+    {
+        "deleteMessages": {
+            "chat_id": {{ toJson(tg.chat_id) }},
+            "message_ids": {{ toJson(validMessageIds) }}
+        }
+    },
+    {{ END }}
+{{ END }}
+
+{{ IF message.text == '/cancel' || message.text == 'Отмена' }}
+      {{ ret = user.set_settings({'state' => ''}) }}
+      {{ tg_api(sendMessage = { text = '❎ Ввод промокода отменён.', parse_mode = 'HTML', reply_markup = { inline_keyboard = [[{ text = '🏠 Главное меню', callback_data = '/menu' }]] } }) }}
+      {{ STOP }}
+    {{ END }}
+    {{
+
+        # Удаляем предыдущие сообщения запроса промокода
+        IF user.settings.bot.reqPromo;
+            temp = user.settings.bot.reqPromo + 1;
+            temp2 = user.settings.bot.reqPromo - 1;
+            delete(msgID=[temp, temp2, user.settings.bot.reqPromo, message.message_id]);
+        END;
+        
+        # Сохраняем текущее сообщение как последний запрос
+        ret = user.set_settings({'bot' => {'reqPromo' => message.message_id} });
+
+        # Проверяем, что введено
+        IF message.text;
+            promocode = message.text.trim.upper;
+        END;
+        IF promocode.match('^[A-Z0-9_-]{4,32}$');
+            ret = user.set_settings({'state' => ''});
+            
+            promoRecord = promo.id(promocode);
+            promoOwner = '';
+            IF promoRecord; promoOwner = promoRecord.get_user_id; END;
+            IF promoOwner && promoOwner != user.id && promo.apply(promocode);
+                TEXT = '✅ <b>Промокод применён!</b>\n\nКод: <code>' _ promocode _ '</code>\nПодарок добавлен к вашему аккаунту.';
+            ELSIF promoOwner == user.id;
+                TEXT = '⚠️ Нельзя применить собственный промокод.';
+            ELSE;
+                TEXT = '⭕️ <b>Промокод не найден или уже использован.</b>\n\nПроверьте код и попробуйте ещё раз.';
+            END;
+
+        ELSE;
+            # Произвольный текст не считаем промокодом: завершаем режим ввода
+            # и показываем стандартный экран неизвестной команды.
+            ret = user.set_settings({'state' => ''});
+            unknownCommand = message.text || 'неизвестно';
+            unknownCommand = unknownCommand.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;');
+            TEXT = '🤔 <b>Такой команды пока нет</b>\n\nВы отправили: <code>' _ unknownCommand _ '</code>\n\n💳 Баланс: <b>' _ (user.balance || 0) _ ' ₽</b>\n\nВыберите нужный раздел ниже или откройте «Помощь».';
+        END;
+    }}
+
+    {{ BUTTONS = [] }}
+    {{ BUTTONS.push(
+        [{
+            text = "🏷️ Ввести промокод",
+            callback_data = "promocode"
+        }]
+    ) }}
+    {{ BUTTONS.push(
+        [{
+            text = "🏠 Главное меню",
+            callback_data = "/menu"
+        }]
+    ) }}
+
+    {{ tg_api(
+        sendMessage = {
+            parse_mode = "HTML",
+            text = TEXT,
+            reply_markup = {
+                inline_keyboard = BUTTONS
+            }
+        }
+    ) }}

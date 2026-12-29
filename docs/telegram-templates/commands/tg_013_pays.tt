@@ -1,0 +1,14 @@
+{{# Шаблон tg_013_pays: /pays #}}
+
+{{# Тип: command; условие: CASE '/pays' #}}
+
+{{# /pays. Источник: docs/telegram-bot-template-vbios-local.txt:1061 #}}
+
+{{ tg_api( deleteMessage = { message_id = message.message_id } ) }}
+{{ my_vars = {
+     args0 = args.0
+     bot_message_id = message.message_id
+     }
+}}
+        {{ tpl.id('pays').parse('vars', my_vars) }}
+{{ # Конец pays с переданными переменными }}

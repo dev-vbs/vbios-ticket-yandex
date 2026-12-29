@@ -1,0 +1,102 @@
+{{# Шаблон tg_126_hwid_reset_all: /hwid_reset_all #}}
+
+{{# Тип: command; условие: CASE '/hwid_reset_all' #}}
+
+{{# /hwid_reset_all. Источник: docs/telegram-bot-template-vbios-local.txt:6115 #}}
+
+{{# Общие определения, необходимые этому шаблону. #}}
+
+{{ MACRO delete BLOCK }}
+    {{ validMessageIds = [] }}
+    {{ FOREACH id IN msgID }}
+        {{ IF id && id.match('^\\d+$') }}{{ validMessageIds.push(id) }}{{ END }}
+    {{ END }}
+    {{ IF validMessageIds.size }}
+    {
+        "deleteMessages": {
+            "chat_id": {{ toJson(tg.chat_id) }},
+            "message_ids": {{ toJson(validMessageIds) }}
+        }
+    },
+    {{ END }}
+{{ END }}
+
+{{ us_id = args.0 || '' }}
+{{ IF !callback_query.id || !us_id.match('^[0-9]+$') }}
+  {{ tg_api(sendMessage = { text = '⚠️ Откройте список устройств и подтвердите сброс кнопкой.', parse_mode = 'HTML'  }) }}
+  {{ STOP }}
+{{ END }}
+{{ owned_service = user.services.list_for_api('usi', us_id) }}
+{{ IF !owned_service.user_service_id }}
+  {{ tg_api(answerCallbackQuery = { callback_query_id = callback_query.id, text = 'Услуга не найдена', show_alert = true }) }}
+  {{ STOP }}
+{{ END }}
+{{ user_data = storage.read('name', config.remna.storage_prefix _ us_id) }}
+{{ uuid = user_data.id || user_data.user.id || user_data.response.user.id }}
+{{ HOST = config.remna.url }}
+{{ TOKEN = config.remna.api_token }}
+{{ headers = { 'Authorization' => 'Bearer ' _ TOKEN } }}
+{{ IF HOST.match('^http:') }}
+  {{ headers.import('X-Forwarded-For' = '127.0.0.1') }}
+  {{ headers.import('X-Forwarded-Proto' = 'https') }}
+{{ END }}
+{{ IF !uuid && user_data.shortUuid }}
+  {{ resolved = http.get(HOST _ '/api/users/by-short-uuid/' _ user_data.shortUuid, 'headers', headers) }}
+  {{ uuid = resolved.response.id }}
+{{ END }}
+{{ IF uuid }}{{ uuid = uuid * 1 }}{{ END }}
+{{ IF !uuid || !HOST || !TOKEN }}
+  {{ tg_api(answerCallbackQuery = { callback_query_id = callback_query.id, text = 'Не найден Remnawave id услуги. Выполните синхронизацию.', show_alert = true }) }}
+  {{ STOP }}
+{{ END }}
+{{ before = http.get(HOST _ '/api/hwid/devices/' _ uuid, 'headers', headers) }}
+{{ IF !before || before.error }}
+  {{ tg_api(answerCallbackQuery = { callback_query_id = callback_query.id, text = 'Не удалось проверить список устройств', show_alert = true }) }}
+  {{ STOP }}
+{{ END }}
+{{ devices = before.data || before.devices || before.response.data || before.response.devices || [] }}
+{{ count_before = before.total || before.response.total || devices.size || 0 }}
+{{ IF count_before == 0 }}
+  {{ tg_api(sendMessage = { text = 'ℹ️ У этой подписки уже нет привязанных устройств.', parse_mode = 'HTML', reply_markup = { inline_keyboard = [[{ text = '📱 Обновить список', callback_data = '/hwid_list ' _ us_id }]] } }) }}
+  {{ STOP }}
+{{ END }}
+{{ bulk = http.post(HOST _ '/api/hwid/devices/delete-all', 'headers', headers, 'content', { userId = uuid }) }}
+{{# Не повторяем удаление вслепую: даже неуспешный ответ мог выполнить запрос. #}}
+{{ after = http.get(HOST _ '/api/hwid/devices/' _ uuid, 'headers', headers) }}
+{{ IF !after || after.error }}
+  {{ tg_api(sendMessage = { text = '⚠️ Запрос сброса отправлен, но проверить результат не удалось. Обновите список устройств перед повторной попыткой.', parse_mode = 'HTML', reply_markup = { inline_keyboard = [[{ text = '🔄 Проверить устройства', callback_data = '/hwid_list ' _ us_id }]] } }) }}
+  {{ STOP }}
+{{ END }}
+{{ remaining_devices = after.data || after.devices || after.response.data || after.response.devices || [] }}
+{{ remaining = after.total || after.response.total || remaining_devices.size || 0 }}
+{{ IF remaining == 0 }}
+  {{ user_data.hwid_total = 0 }}
+  {{ user_data.hwidDevicesTotal = 0 }}
+  {{ result_text = BLOCK }}
+✅ <b>Устройства отвязаны</b>
+
+📱 Подписка №{{ us_id }}
+До сброса: {{ count_before }}
+Сейчас: 0
+
+Откройте настройки VPN заново на нужных устройствах.
+  {{ END }}
+{{ ELSE }}
+  {{ result_text = BLOCK }}
+⚠️ <b>Сброс выполнен не полностью</b>
+
+📱 Подписка №{{ us_id }}
+Было устройств: {{ count_before }}
+Осталось: {{ remaining }}
+
+Обновите список. Если устройства остались, обратитесь в поддержку.
+  {{ END }}
+{{ END }}
+{{ IF remaining == 0 }}
+  {{ saved_hwid = storage.save(config.remna.storage_prefix _ us_id, user_data) }}
+{{ END }}
+{{ tg_api(sendMessage = { text = result_text, parse_mode = 'HTML', reply_markup = { inline_keyboard = [
+  [{ text = '🔄 Обновить список', callback_data = '/hwid_list ' _ us_id }],
+  [{ text = '🌐 Мои VPN', callback_data = '/list' }]
+] } }) }}
+{{ STOP }}

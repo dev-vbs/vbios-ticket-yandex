@@ -1,0 +1,49 @@
+{{# Шаблон tg_047_help: /help (+1) #}}
+
+{{# Тип: command; условие: CASE ['/help', '/support'] #}}
+
+{{# /help (+1). Источник: docs/telegram-bot-template-vbios-local.txt:2610 #}}
+
+{{ IF callback_query.id }}{{ tg_api(deleteMessage = { message_id = message.message_id }) }}{{ END }}
+{{ TEXT = BLOCK }}
+📚 <b>Помощь по VPN-боту</b>
+<i>Пошаговая инструкция и быстрые действия</i>
+
+Начните с раздела, который отвечает на ваш вопрос. Кнопки ниже ведут к пошаговым инструкциям и нужным действиям.
+
+<blockquote expandable>1️⃣ Выберите тариф.
+2️⃣ Пополните баланс и подтвердите заказ.
+3️⃣ Откройте инструкцию и подключите VPN.</blockquote>
+
+<tg-spoiler>💡 Совет: перед обращением в поддержку подготовьте ID пользователя и ID подписки.</tg-spoiler>
+
+🚀 <b>Новое подключение</b> — тариф, оплата, настройка устройства.
+🔑 <b>Моя подписка</b> — ссылка, QR-код, срок и устройства.
+💳 <b>Платежи</b> — способы оплаты, квитанция и её статус.
+🛠 <b>Не работает VPN</b> — быстрая проверка и поддержка.
+
+🆔 Ваш ID для обращения: <code>{{ user.id }}</code>
+
+<pre><code>/start  — кабинет
+/list   — мои VPN
+/topup  — пополнение
+/help   — помощь</code></pre>
+
+<blockquote>⚠️ Не отправляйте персональную ссылку VPN, пароль, CVV и коды подтверждения.</blockquote>
+{{ END }}
+{{ buttons = [
+  [{ text = '🚀 Первое подключение', callback_data = '/help:getting_started' }],
+  [{ text = '🔑 Подписка и устройства', callback_data = '/help:connection' }],
+  [{ text = '🎫 Поддержка', callback_data = '/tickets' }],
+  [{ text = '💳 Оплата и квитанции', callback_data = '/help:payments' }],
+  [{ text = '🛠 VPN не работает', callback_data = '/help:troubleshoot' }],
+  [{ text = '❓ Частые вопросы', callback_data = '/faq' }],
+  [{ text = '📎 Статья', callback_data = '/article' }],
+  [{ text = '🏠 Главное меню', callback_data = '/menu' }]
+] }}
+{{ IF config.shmcustomlab.support }}
+  {{ buttons.push([{ text = '💬 Поддержка', url = 'https://t.me/' _ config.shmcustomlab.support }]) }}
+{{ ELSIF config.bot.supportUrl }}
+  {{ buttons.push([{ text = '💬 Поддержка', url = config.bot.supportUrl }]) }}
+{{ END }}
+{{ tg_api(sendMessage = { text = TEXT, parse_mode = 'HTML', reply_markup = { inline_keyboard = buttons } }) }}

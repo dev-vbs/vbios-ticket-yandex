@@ -1,0 +1,27 @@
+{{# Шаблон tg_156_promocode: promocode #}}
+
+{{# Тип: command; условие: CASE 'promocode' #}}
+
+{{# promocode. Источник: docs/telegram-bot-template-vbios-local.txt:7208 #}}
+
+{{ IF config.api.url }}
+  {{ promoWebAppUrl = config.api.url _ '/shm/v1/template/HTML_PROMO?format=html&session_id=' _ user.gen_session.id _ '&uid=' _ user.id }}
+  {{ promoText = BLOCK }}
+🏷️ <b>Активация промокода</b>
+
+🎁 Введите код из подарочного сообщения и получите VPN-подписку или бонусы на баланс.
+
+🔐 Каждый промокод действует только один раз.
+📝 Код можно вставить в защищённую форму ниже.
+
+💡 Если код не сработает, бот покажет причину и подскажет, что делать дальше.
+  {{ END }}
+  {{ tg_api(sendMessage = { text = promoText, parse_mode = 'HTML', reply_markup = { inline_keyboard = [[{ text = '🎁 Открыть форму активации', url = promoWebAppUrl }], [{ text = '🎁 Подарить VPN', callback_data = '/gift' }], [{ text = '🏠 Главное меню', callback_data = '/menu' }]] } }) }}
+{{ ELSE }}
+  {{ ret = user.set_settings({'state' => 'awaiting_promocode'}) }}
+  {{ tg_api(sendMessage = { text = '🏷 <b>Введите промокод</b> одним сообщением. Для отмены отправьте /cancel.', parse_mode = 'HTML', reply_markup = { force_reply = true, input_field_placeholder = 'Например: VPNABC123', selective = true } }) }}
+{{ END }}
+
+{{# ===================== БОНУСЫ И ПРИВЛЕЧЕНИЕ: CASE-блоки SHM 3.6.3 ===================== #}}
+
+{{# ── Акции и задания ── #}}

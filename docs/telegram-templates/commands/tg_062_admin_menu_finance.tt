@@ -1,0 +1,29 @@
+{{# Шаблон tg_062_admin_menu_finance: admin:menu:finance #}}
+
+{{# Тип: command; условие: CASE 'admin:menu:finance' #}}
+
+{{# admin:menu:finance. Источник: docs/telegram-bot-template-vbios-local.txt:3141 #}}
+
+{{ IF callback_query.id }}{{ tg_api(deleteMessage = { message_id = message.message_id }) }}{{ END }}
+{{ sectionText = BLOCK }}
+🌐 <b>Услуги и финансы</b>
+
+Выберите отчёт или откройте карточку клиента, чтобы управлять его услугами, платежами и бонусами.
+
+⚠️ <b>Перед начислением</b>
+Проверьте получателя и сумму. Квитанции подтверждайте только после сверки с банком через отдельную HTML-форму.
+{{ END }}
+{{ sectionButtons = [] }}
+{{ IF user.settings.role == 'admin' || user.settings.moderate.services == 1 }}
+  {{ sectionButtons.push([{ text = '💳 Отчёт по платежам', callback_data = 'admin:pays:report' },
+                         { text = '📅 Продления', callback_data = 'job_prolongate' }]) }}
+{{ END }}
+{{ IF user.settings.role == 'admin' || user.settings.moderate.users == 1 }}
+  {{ sectionButtons.push([{ text = '👥 Найти клиента', callback_data = 'admin:users:list' }]) }}
+{{ END }}
+{{ IF user.settings.role == 'admin' }}
+  {{ sectionButtons.push([{ text = '📈 Воронка покупки VPN', callback_data = 'admin:funnel' }]) }}
+  {{ sectionButtons.push([{ text = '📊 Статистика ' _ (config.company.name || 'проекта'), callback_data = 'admin:statistics' }]) }}
+{{ END }}
+{{ sectionButtons.push([{ text = '⬅️ Панель администратора', callback_data = 'admin:menu' }]) }}
+{{ tg_api(sendMessage = { text = sectionText, parse_mode = 'HTML', reply_markup = { inline_keyboard = sectionButtons } }) }}

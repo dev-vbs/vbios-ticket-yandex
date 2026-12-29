@@ -1,0 +1,19 @@
+{{# Шаблон tg_pre_001_if_user_id_callback_query_id_callback_quer: Предварительный обработчик: IF user.id && callback_query.id && callback_query.data == '/email:cabinet' && message.chat #}}
+
+{{# Тип: handler; условие: IF user.id && callback_query.id && callback_query.data == '/email:cabinet' && message.chat.type == 'private' && user.email #}}
+
+{{# Предварительный обработчик: IF user.id && callback_query.id && callback_query.data == '/email:cabinet' && message.chat. Источник: docs/telegram-bot-template-vbios-local.txt:99 #}}
+
+{{ tg_api(answerCallbackQuery = { callback_query_id = callback_query.id }) }}
+  {{ request_count = cache.increment('vbios:cabinet-link:' _ user.id, 60) }}
+  {{ IF request_count == 1 && config.cli.use_for_reset_password && config.cli.url }}
+    {{ setup_result = user.passwd_reset_request('email', user.email) }}
+    {{ setup_text = setup_result.msg == 'Successful' ? 'Проверьте почту: письмо для установки пароля поставлено в очередь. После установки войдите в личный кабинет по email или по логину из бота.' : 'Не удалось подготовить письмо. Получите пароль в личном чате командой /forgot_password.' }}
+  {{ ELSE }}
+    {{ setup_text = 'Повторите запрос через минуту. Если письма недоступны, получите пароль командой /forgot_password.' }}
+  {{ END }}
+    {{ setup_buttons = [] }}
+    {{ IF config.cli.url }}{{ setup_buttons.push([{ text = '🌐 Открыть личный кабинет', url = config.cli.url }]) }}{{ END }}
+    {{ setup_buttons.push([{ text = '🏠 Главное меню', callback_data = '/start' }]) }}
+    {{ tg_api(sendMessage = { text = setup_text, parse_mode = 'HTML', reply_markup = { inline_keyboard = setup_buttons } }) }}
+  {{ STOP }}

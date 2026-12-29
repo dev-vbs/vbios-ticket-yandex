@@ -1,0 +1,73 @@
+{{# Шаблон tg_024_send_error: /send_error #}}
+
+{{# Тип: command; условие: CASE '/send_error' #}}
+
+{{# /send_error. Источник: docs/telegram-bot-template-vbios-local.txt:1795 #}}
+
+{{ tg_api(deleteMessage = { message_id = message.message_id }) }}
+
+{{ buttons = [] }}
+
+{{# Основной текст ошибки для пользователя #}}
+{{ TEXT = BLOCK }}
+⚠️ <b>Произошла ошибка!</b> ❌
+
+Мы зафиксировали проблему с вашей услугой или аккаунтом:  
+<b>{{ args.0 }}</b>
+
+<b>Что можно сделать прямо сейчас:</b>
+
+  ─ 💬 <i>Написать в чат поддержки</i> 
+  ─ 🔄 <i>Попробовать повторить действие позже</i>
+{{ END }}
+
+{{# Кнопки для действий пользователя #}}
+{{ buttons.push(
+    [ { text = "💡 Чат поддержки", url = "https://t.me/" _ config.shmcustomlab.support } ]
+) }}
+
+{{ buttons.push(
+    [{
+      text = '🏠 Главное меню',
+      callback_data = config.bot.mainMenuCmd
+    }]
+  )
+}}
+
+{{# Отправка пользователю #}}
+{{ tg_api(
+    sendMessage = {
+        text = TEXT,
+        parse_mode = "HTML",
+        reply_markup = { inline_keyboard = buttons }
+    }
+) }}
+
+{{# Подготовка переменных для админ-группы #}}
+{{ admin_group = config.shmcustomlab.admin_group }}
+{{ user_login = user.login || 'неизвестно' }}
+{{ user_id = user.id || 'неизвестно' }}
+{{ user_full_name = user.full_name || 'Не указано' }}
+{{ user_telegram = user.settings.telegram.login || 'неизвестно' }}
+{{ partner_info = "" }}
+{{ IF user.partner_id }}
+    {{ partner_info = "🤝 <b>Партнер:</b> " _ user.id(user.partner_id).full_name _ " (ID: " _ user.partner_id _ ")\n" }}
+{{ END }}
+
+{{# Отправка админам #}}
+{{ tg_api(
+    sendMessage = {
+        chat_id = admin_group,
+        parse_mode = "HTML",
+        text = "<b>⚠️ Ошибка сервиса</b>\n\n" _
+               "📌 <b>Описание:</b> " _ (args.0 || "Не указано") _ "\n" _
+               "👤 <b>Пользователь:</b> " _ user_login _ " (ID: " _ user_id _ ")\n" _
+               "📛 <b>Имя:</b> " _ user_full_name _ "\n" _
+               "✈️ <b>Telegram:</b> @" _ user_telegram _ "\n" _
+               partner_info _
+               "📅 <b>Действие:</b> Требуется внимание администратора."
+    }
+) }}
+
+
+{{# ── Смена тарифа и автопродление ── #}}

@@ -1,0 +1,7 @@
+{{# Шаблон tg_075_admin_spool_delete: admin:spool:delete #}}
+
+{{# Тип: command; условие: CASE 'admin:spool:delete' #}}
+
+{{# admin:spool:delete. Источник: docs/telegram-bot-template-vbios-local.txt:3669 #}}
+
+{{ tg_api(sendMessage = { text = 'Архивные задачи не удаляются через просмотр истории.', parse_mode = 'HTML'  }) }}

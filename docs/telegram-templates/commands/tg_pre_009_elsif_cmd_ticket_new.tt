@@ -1,0 +1,32 @@
+{{# Шаблон tg_pre_009_elsif_cmd_ticket_new: Предварительный обработчик: ELSIF cmd == '/ticket:new' #}}
+
+{{# Тип: handler; условие: ELSIF cmd == '/ticket:new' #}}
+
+{{# Предварительный обработчик: ELSIF cmd == '/ticket:new'. Источник: docs/telegram-bot-template-vbios-local.txt:756 #}}
+
+{{ saved = user.set_settings({ 'state' => '', 'ticketDraftSubject' => '', 'ticketDraftServiceId' => '' }) }}
+{{ TRY }}
+  {{ ticket_services = ref(user.services.list_for_api('limit', 1000)) }}
+  {{ pick_page = args.0 || 1 }}
+  {{ IF !pick_page.match('^[1-9][0-9]*$') }}{{ pick_page = 1 }}{{ END }}
+  {{ pick_pages = 1 }}
+  {{ FOREACH pick_count IN ticket_services }}{{ IF loop.count > 1 && (loop.count - 1) % 5 == 0 }}{{ pick_pages = pick_pages + 1 }}{{ END }}{{ END }}
+  {{ IF pick_page > pick_pages }}{{ pick_page = pick_pages }}{{ END }}
+  {{ buttons = [] }}
+  {{ FOREACH ticket_service IN ticket_services }}
+    {{ IF loop.count > (pick_page - 1) * 5 && loop.count <= pick_page * 5 }}
+      {{ ticket_service_name = ticket_service.service.name || ticket_service.name || 'Услуга' }}
+      {{ buttons.push([{ text = '#' _ ticket_service.user_service_id _ ' · ' _ ticket_service_name.substr(0, 45), callback_data = '/ticket:service ' _ ticket_service.user_service_id }]) }}
+    {{ END }}
+  {{ END }}
+  {{ pick_nav = [] }}
+  {{ IF pick_page > 1 }}{{ pick_nav.push({ text = '◀️ Назад', callback_data = '/ticket:new ' _ (pick_page - 1) }) }}{{ END }}
+  {{ IF pick_page < pick_pages }}{{ pick_nav.push({ text = 'Далее ▶️', callback_data = '/ticket:new ' _ (pick_page + 1) }) }}{{ END }}
+  {{ IF pick_nav.size }}{{ buttons.push(pick_nav) }}{{ END }}
+  {{ buttons.push([{ text = '💬 Общий вопрос / оплата', callback_data = '/ticket:service 0' }]) }}
+  {{ buttons.push([{ text = '❌ Отмена', callback_data = '/ticket:cancel' }]) }}
+  {{ tg_api(sendMessage = { text = '🎫 По какой услуге вопрос? Выберите её ниже или нажмите «Общий вопрос / оплата».', reply_markup = { inline_keyboard = buttons } }) }}
+{{ CATCH }}
+  {{ tg_api(sendMessage = { text = 'Не удалось загрузить услуги. Можно создать обращение без привязки.', reply_markup = { inline_keyboard = [[{ text = 'Общий вопрос', callback_data = '/ticket:service 0' }], [{ text = 'Повторить', callback_data = '/ticket:new' }]] } }) }}
+{{ END }}
+{{ STOP }}

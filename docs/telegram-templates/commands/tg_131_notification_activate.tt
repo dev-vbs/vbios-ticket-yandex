@@ -1,0 +1,28 @@
+{{# Шаблон tg_131_notification_activate: notification:activate #}}
+
+{{# Тип: command; условие: CASE 'notification:activate' #}}
+
+{{# notification:activate. Источник: docs/telegram-bot-template-vbios-local.txt:6427 #}}
+
+{{ us = user.us.filter('user_service_id' = args.0).items.0 }}
+{{ USE date }}
+{{ service = us }}
+{{ tg_api( deleteMessage = { message_id = message.message_id } ) }}
+
+{{ TEXT = BLOCK }}
+✅ <b>Подписка#{{ service.user_service_id }} - {{ service.name }} активирована</b>
+
+🗓️ <b>Дата окончания</b>: {{ date.format(service.expire, '%d.%m.%Y') }}
+
+<blockquote>Для подключения нажмите 🔐 Подключиться</blockquote>
+
+🚀 <b>Совет:</b> Подключитесь прямо сейчас!
+{{ END }}
+
+{{ buttons = [] }}
+{{ buttons.push([ { text = '🔐 Подключиться', callback_data = '/service ' _ service.user_service_id } ]) }}
+{{ buttons.push([ { text = '🏠 Главное меню', callback_data = '/menu' } ]) }}
+
+{{ tg_api(
+    sendMessage = { text = TEXT, reply_markup = { inline_keyboard = buttons } }
+) }}

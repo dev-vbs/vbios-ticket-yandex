@@ -1,0 +1,41 @@
+{{# Шаблон tg_140_notification_not_enough_money: notification:not_enough_money #}}
+
+{{# Тип: command; условие: CASE 'notification:not_enough_money' #}}
+
+{{# notification:not_enough_money. Источник: docs/telegram-bot-template-vbios-local.txt:6647 #}}
+
+{{ us = user.us.filter('user_service_id' = args.0).items.0 }}
+{{ cost = user.pays.forecast('blocked',1).total }}
+{{ forecast_items = ref(user.pays.forecast.items('blocked',1)) }}
+{{ tg_api(deleteMessage = { message_id = message.message_id }) }}
+
+{{ TEXT = BLOCK }}
+ℹ️ <b>Для активации Подписки требуется оплата</b> 💳
+
+{{ IF forecast_items.empty }}
+<i>Активных Подписок для оплаты нет.</i>
+{{ ELSE }}
+{{ FOR item IN forecast_items }}
+🔑 <b>#{{ item.user_service_id }} – {{ item.name }}</b>
+{{ END }}
+{{ END }}
+
+💰 Сумма к оплате: <b>{{ cost }} руб.</b>
+{{ END }}
+
+{{ buttons = [] }}
+{{ FOR item IN forecast_items }}
+{{ buttons.push([
+    {
+        text = item.name _ ' - ' _ item.cost _ ' руб/мес.'
+        callback_data = '/serviceorder ' _ item.user_service_id
+    }
+]) }}
+{{ END }}
+
+{{ buttons.push([
+    { text = '🔑 Мои Подписки', callback_data = '/list' },
+    { text = '🏠 Главное меню', callback_data = '/menu' }
+]) }}
+
+{{ tg_api(sendMessage = { text = TEXT, parse_mode = 'HTML', reply_markup = { inline_keyboard = buttons } }) }}

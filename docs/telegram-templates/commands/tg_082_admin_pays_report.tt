@@ -1,0 +1,227 @@
+{{# Шаблон tg_082_admin_pays_report: admin:pays:report #}}
+
+{{# Тип: command; условие: CASE 'admin:pays:report' #}}
+
+{{# admin:pays:report. Источник: docs/telegram-bot-template-vbios-local.txt:3882 #}}
+
+{{ USE date }}
+{{ now = date.format(date.now, '%Y-%m-%d') }}
+{{ current_month = date.format(date.now, '%Y-%m') }}
+
+{{# Инициализация сумм для выручки }}
+{{ sum_today = 0 }}
+{{ sum_month = 0 }}
+{{ sum_total = 0 }}
+
+{{# Выручка за сегодня через ЮKassa }}
+{{ arr_today = ref(user.pays.list_for_api('admin', 1, 'limit', 0, 'filter', { 'date' => now _ '%'} )) }}
+{{ FOR item IN arr_today }}
+    {{ IF item.pay_system_id == 'yookassa' }}
+        {{ sum_today = sum_today + (item.money || 0) }}
+    {{ END }}
+{{ END }}
+
+{{# Выручка за текущий месяц через ЮKassa }}
+{{ arr_month = ref(user.pays.list_for_api('admin', 1, 'limit', 0, 'filter', { 'date' => current_month _ '%'} )) }}
+{{ FOR item IN arr_month }}
+    {{ IF item.pay_system_id == 'yookassa' }}
+        {{ sum_month = sum_month + (item.money || 0) }}
+    {{ END }}
+{{ END }}
+
+{{# Общая выручка через ЮKassa }}
+{{ arr_total = ref(user.pays.list_for_api('admin', 1, 'limit', 0)) }}
+{{ FOR item IN arr_total }}
+    {{ IF item.pay_system_id == 'yookassa' }}
+        {{ sum_total = sum_total + (item.money || 0) }}
+    {{ END }}
+{{ END }}
+
+{{# Инициализация счетчиков для подписок }}
+{{ services_all = 0 }}
+{{ services_active = 0 }}
+{{ services_expired = 0 }}
+{{ services_not_paid = 0 }}
+{{ services_near_expiry = 0 }}
+{{ services_today = 0 }}
+{{ services_month = 0 }}
+{{ period_7_days = 0 }}
+{{ period_1_month = 0 }}
+{{ period_3_months = 0 }}
+{{ period_6_months = 0 }}
+{{ period_12_months = 0 }}
+{{ period_other = 0 }}
+
+{{# Обработка подписок }}
+{{ services = ref(user.services.list_for_api('admin', 1, 'limit', 0)) }}
+{{ FOR service IN services }}
+    {{ services_all = services_all + 1 }}
+    {{ service_date = service.created ? service.created.substr(0, 10) : '' }}
+    {{ expire_ts = service.expire ? date.timestamp(service.expire) : 0 }}
+    
+    {{ IF service_date == now }}
+        {{ services_today = services_today + 1 }}
+    {{ END }}
+    {{ IF service_date && service_date.substr(0, 7) == current_month }}
+        {{ services_month = services_month + 1 }}
+    {{ END }}
+    
+    {{ IF service.status == "ACTIVE" }}
+        {{ services_active = services_active + 1 }}
+        {{ IF expire_ts && expire_ts <= expiration_threshold && expire_ts > date.timestamp(date.now) }}
+            {{ services_near_expiry = services_near_expiry + 1 }}
+        {{ END }}
+        {{ IF service.period == "0.0700" }}
+            {{ period_7_days = period_7_days + 1 }}
+        {{ ELSIF service.period == "1.0000" }}
+            {{ period_1_month = period_1_month + 1 }}
+        {{ ELSIF service.period == "3.0000" }}
+            {{ period_3_months = period_3_months + 1 }}
+        {{ ELSIF service.period == "6.0000" }}
+            {{ period_6_months = period_6_months + 1 }}
+        {{ ELSIF service.period == "12.0000" }}
+            {{ period_12_months = period_12_months + 1 }}
+        {{ ELSE }}
+            {{ period_other = period_other + 1 }}
+        {{ END }}
+    {{ ELSIF service.status == "EXPIRED" }}
+        {{ services_expired = services_expired + 1 }}
+    {{ ELSIF service.status == "NOT PAID" }}
+        {{ services_not_paid = services_not_paid + 1 }}
+    {{ END }}
+{{ END }}
+
+{{# Инициализация счетчиков для пользователей }}
+{{ users_total = 0 }}
+{{ users_today = 0 }}
+{{ users_month = 0 }}
+{{ users_partner = 0 }}
+{{ users_banned = 0 }}
+{{ users_banned_today = 0 }}
+{{ users_banned_month = 0 }}
+
+{{# Обработка пользователей }}
+{{ users = ref(user.list_for_api('admin', 1, 'limit', 0)) }}
+{{ FOR u IN users }}
+    {{ users_total = users_total + 1 }}
+    {{ user_date = u.created ? u.created.substr(0, 10) : '' }}
+    {{ IF user_date == now }}
+        {{ users_today = users_today + 1 }}
+    {{ END }}
+    {{ IF user_date && user_date.substr(0, 7) == current_month }}
+        {{ users_month = users_month + 1 }}
+    {{ END }}
+    {{ IF u.partner_id }}
+        {{ users_partner = users_partner + 1 }}
+    {{ END }}
+    {{ IF u.status == "BANNED" }}
+        {{ users_banned = users_banned + 1 }}
+        {{ IF u.banned_date && u.banned_date.substr(0, 10) == now }}
+            {{ users_banned_today = users_banned_today + 1 }}
+        {{ END }}
+        {{ IF u.banned_date && u.banned_date.substr(0, 7) == current_month }}
+            {{ users_banned_month = users_banned_month + 1 }}
+        {{ END }}
+    {{ END }}
+{{ END }}
+
+{{# Инициализация счетчиков для бонусов }}
+{{ bonus_today_plus = 0 }}
+{{ bonus_today_minus = 0 }}
+{{ bonus_month_plus = 0 }}
+{{ bonus_month_minus = 0 }}
+{{ bonus_total = 0 }}
+
+{{# Бонусы за сегодня }}
+{{ arr_bonus_today = ref(bonus.list_for_api('admin', 1, 'limit', 0, 'filter', { 'date' => now _ '%'} )) }}
+{{ FOR item IN arr_bonus_today }}
+    {{ IF item.bonus > 0 }}
+        {{ bonus_today_plus = bonus_today_plus + item.bonus }}
+    {{ ELSE }}
+        {{ bonus_today_minus = bonus_today_minus + item.bonus }}
+    {{ END }}
+{{ END }}
+
+{{# Бонусы за текущий месяц }}
+{{ arr_bonus_month = ref(bonus.list_for_api('admin', 1, 'limit', 0, 'filter', { 'date' => current_month _ '%'} )) }}
+{{ FOR item IN arr_bonus_month }}
+    {{ IF item.bonus > 0 }}
+        {{ bonus_month_plus = bonus_month_plus + item.bonus }}
+    {{ ELSE }}
+        {{ bonus_month_minus = bonus_month_minus + item.bonus }}
+    {{ END }}
+{{ END }}
+
+{{# Общие бонусы }}
+{{ arr_bonus_total = ref(bonus.list_for_api('admin', 1, 'limit', 0)) }}
+{{ FOR item IN arr_bonus_total }}
+    {{ bonus_total = bonus_total + item.bonus }}
+{{ END }}
+{
+    "deleteMessage": { 
+        "message_id": {{ message.message_id }} 
+    }
+},
+{{ TEXT = BLOCK }}
+#report
+<b>📊 ОТЧЕТ НА <code>{{ now }}</code></b> 🗓️
+
+<b>💰 ВЫРУЧКА ЧЕРЕЗ ЮКАССА</b> 💳
+├ 🟢 Сегодня: <code>{{ sum_today }}</code> ₽  
+├ 📅 За месяц: <code>{{ sum_month }}</code> ₽  
+└ 📈 Всего: <code>{{ sum_total }}</code> ₽
+
+<b>💎 БОНУСЫ</b> 🎁
+├ ➕ Сегодня начислено: +<code>{{ bonus_today_plus }}</code> ₽  
+├ ➖ Сегодня списано: <code>{{ bonus_today_minus }}</code> ₽  
+├ 📅 За месяц начислено: +<code>{{ bonus_month_plus }}</code> ₽  
+├ 📅 За месяц списано: <code>{{ bonus_month_minus }}</code> ₽  
+└ ⚖️ Общий баланс: <code>{{ bonus_total }}</code> ₽
+
+<b>👥 ПОЛЬЗОВАТЕЛИ</b> 🧑
+├ 📋 Всего: <code>{{ users_total }}</code>  
+├ 🆕 Новые сегодня: +<code>{{ users_today }}</code>  
+├ 📅 Новые за месяц: +<code>{{ users_month }}</code>  
+├ 🤝 По приглашению: <code>{{ users_partner }}</code>  
+├ 🚫 Забаненные всего: <code>{{ users_banned }}</code>  
+├ 🆕 Забаненные сегодня: +<code>{{ users_banned_today }}</code>  
+└ 📅 Забаненные за месяц: +<code>{{ users_banned_month }}</code>
+
+<b>🔄 ПОДПИСКИ</b> 📋
+├ 📊 Всего: <code>{{ services_all }}</code>  
+├ 🟢 Активные: <code>{{ services_active }}</code>  
+├ 🛑 Истекшие: <code>{{ services_expired }}</code>  
+├ 💸 Неоплаченные: <code>{{ services_not_paid }}</code>  
+├ ⏳ Заканчиваются (7 дней): <code>{{ services_near_expiry }}</code>  
+├ 🆕 Новые сегодня: +<code>{{ services_today }}</code>  
+├ 📅 Новые за месяц: +<code>{{ services_month }}</code>  
+
+<b>📈 АКТИВНЫЕ ПОДПИСКИ ПО ПЕРИОДАМ</b> ⏰
+├ 🕖 7 дней: <code>{{ period_7_days }}</code>  
+├ 🕒 1 месяц: <code>{{ period_1_month }}</code>  
+├ 🕘 3 месяца: <code>{{ period_3_months }}</code>  
+├ 🕔 6 месяцев: <code>{{ period_6_months }}</code>  
+├ 🕙 12 месяцев: <code>{{ period_12_months }}</code>  
+└ ❓ Другие: <code>{{ period_other }}</code>
+
+<b>👉 Выберите действие:</b> 🔽
+{{ END }}
+{{ buttons = [] }}
+{{ buttons.push(
+    [
+        { text = '🔄 Обновить отчет', callback_data = 'admin:pays:report' },
+        { text = '⬅️ Вернуться в меню', callback_data = 'admin:menu' }
+    ],
+    [
+        { text = '🏠 Главное меню', callback_data = '/menu' }
+    ]
+) }}
+{{ tg_api( 
+    sendMessage = {
+        text = TEXT
+        parse_mode = 'HTML'
+        reply_markup = {
+            inline_keyboard = buttons
+        }
+    }
+) }}

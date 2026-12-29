@@ -1,0 +1,39 @@
+{{# Шаблон tg_033_pricelist: /pricelist (+2) #}}
+
+{{# Тип: command; условие: CASE ['/pricelist', '/shop', '/buy'] #}}
+
+{{# /pricelist (+2). Источник: docs/telegram-bot-template-vbios-local.txt:2028 #}}
+
+{{ IF callback_query.id }}{{ tg_api(deleteMessage = { message_id = message.message_id }) }}{{ END }}
+    {{ USE date }}
+    {{ funnelDay = date.format(date.now, '%Y%m%d') }}
+    {{ funnelCount = cache.increment('shm:bot:funnel:price_list:' _ funnelDay, 2592000) }}
+
+    {{ has_not_paid = ref(user.services.list_for_api('filter', { 'status' => 'NOT PAID' })).size > 0 }}
+    {{ has_blocked = ref(user.services.list_for_api('filter', { 'status' => 'BLOCK' })).size > 0 }}
+
+    {{ TEXT = BLOCK }}
+📋 <b>Выберите тариф</b>
+
+{{ IF has_not_paid || has_blocked }}
+⚠️ <i>У вас есть неоплаченные или заблокированные услуги.  
+Оплатите или удалите их для заказа новых.</i>
+{{ END }}
+    {{ END }}
+
+    {{ buttons = [] }}
+
+    {{ FOR item IN ref(service.api_price_list('category', 'vpn%')).nsort('cost') }}
+        {{ cb = (has_not_paid || has_blocked) ? "/hint" : "/tariff " _ item.service_id }}
+        {{ buttons.push([{ text = item.name _ " · " _ item.cost _ " ₽", callback_data = cb }]) }}
+    {{ END }}
+
+    {{ buttons.push([{ text = '🎁 Подарить VPN', callback_data = '/gift' }]) }}
+    {{ buttons.push([{ text = '🚀 Бонусы и приглашения', callback_data = '/growth' }]) }}
+    {{ buttons.push([{ text = '🏠 Главное меню', callback_data = '/menu' }]) }}
+
+    {{ IF config.logo.url }}
+      {{ tg_api(sendPhoto = { photo = config.logo.url, caption = TEXT, parse_mode = 'HTML', reply_markup = { inline_keyboard = buttons } }) }}
+    {{ ELSE }}
+      {{ tg_api(sendMessage = { text = TEXT, parse_mode = 'HTML', reply_markup = { inline_keyboard = buttons } }) }}
+    {{ END }}

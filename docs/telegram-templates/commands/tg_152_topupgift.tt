@@ -1,0 +1,53 @@
+{{# Шаблон tg_152_topupgift: /topupgift #}}
+
+{{# Тип: command; условие: CASE '/topupgift' #}}
+
+{{# /topupgift. Источник: docs/telegram-bot-template-vbios-local.txt:7123 #}}
+
+{{ USE date }}
+{{ amounttopay = user.pays.forecast('blocked',1).total }}
+{{ arr = ref(user.services.list_for_api('category', 'promo-gift%', 'filter',{ 'status' => 'NOT PAID' } )) }}
+{{ env = arr.size }}
+{{ TEXT = BLOCK }}
+<b>Не хватает средств для оплаты</b>
+
+Ваш заказ:
+
+{{ FOR item IN arr }}
+● <code>{{ IF env > 1 }} (№{{ item.user_service_id }}){{ END }} {{ item.name }} - {{ item.cost }} руб.</code>
+
+{{ END }}
+Необходимо оплатить: <b>{{ amounttopay }} руб.</b>
+
+{{ END }}
+{
+    "editMessageText": {
+        "message_id": {{ message.message_id }},
+        "parse_mode": "HTML",
+        "text": {{ toJson(TEXT) }},
+        "reply_markup" : {
+            "inline_keyboard": [
+                [
+                    {
+                        "text": "💳 Оплатить",
+                        "callback_data": "/payment:webapp"
+                    }
+                ],
+                {{ FOR item IN arr }}
+                [
+                    {
+                        "text": "✖️ Удалить {{ IF env > 1 }}\"{{ item.name }}\"{{ END }}",
+                        "callback_data": "/delete_gift {{ item.user_service_id }}"
+                    }
+                ],
+                {{ END }}
+                [
+                    {
+                        "text": "Назад",
+                        "callback_data": "/giftorder"
+                    }
+                ]
+            ]
+        }
+    }
+}

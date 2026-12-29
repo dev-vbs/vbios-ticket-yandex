@@ -1,0 +1,44 @@
+{{# Шаблон tg_078_admin_truncate_spool_history_confirm: admin:truncate_spool_history_confirm #}}
+
+{{# Тип: command; условие: CASE 'admin:truncate_spool_history_confirm' #}}
+
+{{# admin:truncate_spool_history_confirm. Источник: docs/telegram-bot-template-vbios-local.txt:3678 #}}
+
+{{# Общие определения, необходимые этому шаблону. #}}
+
+{{ MACRO adminAudit BLOCK }}
+    {{ logger.info('telegram_admin action=' _ action _ ' actor=' _ user.id _ ' args=' _ (args.join(' '))) }}
+{{ END }}
+
+{{ IF user.settings.role != 'admin' }}{{ STOP }}{{ END }}
+{{ IF !callback_query.id || !message.message_id }}{{ STOP }}{{ END }}
+{{ clearOnce = cache.increment('shm:admin:clear-spool:' _ message.chat.id _ ':' _ message.message_id, 86400) }}
+{{ IF clearOnce != 1 }}{{ tg_api(sendMessage = { text = 'Эта команда очистки уже выполнялась. Откройте историю задач для проверки.', parse_mode = 'HTML'  }) }}{{ STOP }}{{ END }}
+{{ adminAudit(action='admin:truncate_spool_history_confirm') }}
+{{
+    count_row = spool.query('select count(*) as cnt from spool_history');
+    count = count_row.0.cnt || 0;
+    ret = spool.do('truncate table spool_history');
+}}
+{{ TEXT = BLOCK }}
+🧹 <b>Результат очистки таблицы spool_history</b> 🗑️
+
+<b>Удалено записей:</b> {{ count }} 📉
+
+👇 <b>Выберите действие:</b> 🔽
+{{ END }}
+{{ buttons = [] }}
+{{ buttons.push(
+    [
+        { text = '🏠 Главное меню', callback_data = '/menu' }
+    ]
+) }}
+{{ tg_api( 
+    sendMessage = {
+        text = TEXT
+        parse_mode = 'HTML'
+        reply_markup = {
+            inline_keyboard = buttons
+        }
+    }
+) }}

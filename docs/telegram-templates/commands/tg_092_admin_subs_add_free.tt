@@ -1,0 +1,95 @@
+{{# Шаблон tg_092_admin_subs_add_free: admin:subs:add:free #}}
+
+{{# Тип: command; условие: CASE 'admin:subs:add:free' #}}
+
+{{# admin:subs:add:free. Источник: docs/telegram-bot-template-vbios-local.txt:4552 #}}
+
+{{# Общие определения, необходимые этому шаблону. #}}
+
+{{ MACRO redirect BLOCK }}
+    {
+        "shmRedirectCallback": { "callback_data": {{ toJson(callback) }} }
+    }
+    {{ STOP }}
+{{ END }}
+
+{{ MACRO sendAlert BLOCK }}
+    {
+        "answerCallbackQuery": {
+            "callback_query_id": {{ toJson(callback_query.id) }},
+            "parse_mode":"HTML",
+            "text": {{ toJson(errtext) }},
+            "show_alert": true
+        }
+    }
+    {{ IF redirect }}
+        ,{
+            "shmRedirectCallback": {
+                "callback_data": {{ toJson(redirect) }}
+            }
+        }
+    {{ END }}
+    {{ STOP }}
+{{ END }}
+
+{{ BLOCK checkAdminRights }}
+    {{ IF user.settings.role != "admin" && user.settings.role != "moderator" }}
+        {{ sendAlert(code=403, errtext='⭕️ Раздел закрыт', redirect=mainMenuCmd) }}
+    {{ END }}
+{{ END }}
+
+{{ MACRO checkModeratorRights BLOCK }}
+    {{ IF user.settings.role == "moderator" && user.settings.moderate.$right != 1 }}
+        {{ sendAlert(code=403, errtext="⭕️ Доступ запрещён!", redirect=mainMenuCmd) }}
+    {{ END }}
+{{ END }}
+
+{{ tg_api( deleteMessage = { message_id = message.message_id } ) }}
+
+{{
+    # Проверка прав администратора или модератора
+    PROCESS checkAdminRights;
+    checkModeratorRights(right="addFreeSubs");
+
+    # Переменные
+    userData = user.id(args.0);
+    servicesArray = ref(service.list_for_api).nsort('service_id');
+}}
+
+{{ TEXT = BLOCK }}
+➕ <b>Выберите услугу с 0 стоимостью</b> для создания пользователю {{ userData.full_name.replace('"', '\"') }} ({{ userData.user_id }}) 🧑
+{{ END }}
+
+{{ buttons = [] }}
+
+{{# Список бесплатных услуг }}
+{{ FOR item in servicesArray }}
+{{ buttons.push(
+    [
+        { text = item.name _ " " _ item.descr _ " - " _ item.cost _ " ₽", 
+          callback_data = "admin:subs:add:confirm " _ userData.user_id _ " " _ item.service_id _ " free" }
+    ]
+) }}
+{{ END }}
+
+{{# Кнопка назад к списку подписок }}
+{{ buttons.push(
+    [
+        { text = "⬅️ Назад", callback_data = "admin:users:id:subs " _ userData.user_id _ " " _ args.1 }
+    ]
+) }}
+
+{{# Кнопка назад к информации о пользователе }}
+{{ buttons.push(
+    [
+        { text = "⬅️ Информация о пользователе", callback_data = "admin:users:id " _ userData.user_id _ " " _ last_offset }
+    ]
+) }}
+
+{{ tg_api(
+    sendMessage = {
+        text = TEXT,
+        parse_mode = "HTML",
+        reply_markup = { inline_keyboard = buttons }
+    }
+) }}

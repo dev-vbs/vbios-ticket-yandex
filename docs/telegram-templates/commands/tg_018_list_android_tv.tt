@@ -1,0 +1,65 @@
+{{# Шаблон tg_018_list_android_tv: /list_android_tv (+1) #}}
+
+{{# Тип: command; условие: CASE [ '/list_android_tv', '/list_android_list' ] #}}
+
+{{# /list_android_tv (+1). Источник: docs/telegram-bot-template-vbios-local.txt:1311 #}}
+
+{{ tg_api(deleteMessage = { message_id = message.message_id }) }}
+
+{{ TEXT = BLOCK }}
+📋 Список ключей Android TV
+
+
+Привет, <b>{{ user.full_name FILTER html }}</b>! 👋
+Ниже вы можете выбрать существующий ключ для подключения вашего Android TV или заказать новый. 🔑
+
+💡 Рекомендуем проверять статус ключей и своевременно пополнять подписку для стабильного доступа.
+━━━━━━━━━━━━━━━━━━
+{{ END }}
+
+{{ buttons = [] }}
+
+{{ FOR item IN ref(user.services.list_for_api('category', 'vpn-mz-tv')) }}
+{{ SWITCH item.status }}
+    {{ CASE 'ACTIVE' }}
+        {{ icon = '✅' }}
+        {{ status = 'Работает' }}
+    {{ CASE 'BLOCK' }}
+        {{ icon = '❌' }}
+        {{ status = 'Заблокирована' }}
+    {{ CASE 'NOT PAID' }}
+        {{ icon = '💰' }}
+        {{ status = 'Ожидает оплаты' }}
+    {{ CASE }}
+        {{ icon = '⏳' }}
+        {{ status = 'Обработка' }}
+{{ END }}
+
+{{ buttons.push([
+    { 
+        text = icon _ ' ' _ status _ ' - ' _ item.name _ ' (' _ item.user_service_id _ ')',
+        callback_data = (item.category == 'vpn-mz-tv' ? '/setup_android ' _ item.user_service_id : '/service ' _ item.user_service_id)
+    }
+]) }}
+{{ END }}
+
+{{ buttons.push([
+    { text = '🛒 Заказать новый ключ', callback_data = '/pricelist_android_tv' }
+]) }}
+
+{{ buttons.push(
+    [{
+      text = '🏠 Главное меню',
+      callback_data = config.bot.mainMenuCmd
+    }]
+  )
+}}
+
+{{ tg_api(
+  sendPhoto = {
+    photo = config.logo.url,
+    caption = TEXT,
+    parse_mode = "HTML",
+    reply_markup = { inline_keyboard = buttons }
+  }
+) }}

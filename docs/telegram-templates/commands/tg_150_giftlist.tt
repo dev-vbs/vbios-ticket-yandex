@@ -1,0 +1,56 @@
+{{# Шаблон tg_150_giftlist: /giftlist #}}
+
+{{# Тип: command; условие: CASE '/giftlist' #}}
+
+{{# /giftlist. Источник: docs/telegram-bot-template-vbios-local.txt:7053 #}}
+
+{{ giftData = storage.read('name', 'coupons_' _ user.id) }}
+{{ IF !giftData.coupons }}{{ giftData = {} }}{{ giftData.coupons = {} }}{{ END }}
+{{ giftBotUsername = config.bot.botUsername || tpl.settings.telegram.username || tpl.settings.username }}
+{{ giftButtons = [] }}
+{{ giftListText = BLOCK }}
+🎁 <b>Ваши подарки</b>
+
+{{ IF giftData.coupons.size == 0 }}Пока подарков нет. Вы можете купить промокод и отправить его близкому человеку.{{ ELSE }}
+{{ FOR item IN giftData.coupons.keys }}
+  {{ giftStatus = giftData.coupons.$item.status }}
+  {{ giftName = giftData.coupons.$item.name || 'Подарочная подписка' }}
+  {{ giftName = giftName.replace('&', '&amp;') }}
+  {{ giftName = giftName.replace('<', '&lt;') }}
+  {{ giftName = giftName.replace('>', '&gt;') }}
+  {{ IF giftStatus == 'pending' }}⏳ <b>Ожидает активации</b>
+🏷 <code>{{ item }}</code> · {{ giftName }}
+
+  {{ ELSIF giftStatus == 'activated' }}✅ <b>Активирован</b>
+🏷 <code>{{ item }}</code> · {{ giftName }}
+
+  {{ ELSE }}⚠️ <b>Нужна помощь поддержки</b>
+🏷 <code>{{ item }}</code> · {{ giftName }}
+
+  {{ END }}
+{{ END }}
+{{ END }}
+{{ END }}
+{{ FOR item IN giftData.coupons.keys }}
+  {{ IF giftData.coupons.$item.status == 'pending' }}
+    {{ giftButtons.push([{ text = '🏷 ' _ item, callback_data = '/hintcoupon ' _ item }]) }}
+    {{ IF giftBotUsername && giftBotUsername.match('^[A-Za-z0-9_]{5,32}$') }}
+      {{ giftLink = toBase64Url(toQueryString({'prm' => item, 'pid' => user.id})) }}
+      {{ giftTargetUrl = 'https://t.me/' _ giftBotUsername _ '?start=' _ giftLink }}
+      {{ giftTargetUrlEncoded = giftTargetUrl FILTER uri }}
+      {{ giftShareText = '🎁 Подарок от ' _ config.company.name _ '. Промокод: ' _ item _ '. Если у вас уже есть аккаунт, введите код в боте.' }}
+      {{ giftShareTextEncoded = giftShareText FILTER uri }}
+      {{ giftShareUrl = 'https://t.me/share/url?url=' _ giftTargetUrlEncoded _ '&text=' _ giftShareTextEncoded }}
+      {{ giftButtons.push([{ text = '💌 Отправить подарок', url = giftShareUrl }]) }}
+    {{ END }}
+  {{ ELSIF giftData.coupons.$item.status == 'activation_error' }}
+    {{ giftButtons.push([{ text = '🛠 Проверить активацию ' _ item, callback_data = '/hintcoupon ' _ item }]) }}
+  {{ END }}
+{{ END }}
+{{ giftButtons.push([{ text = '🛍 Купить промокод', callback_data = '/giftorder' }]) }}
+{{ giftButtons.push([{ text = '⬅️ Назад', callback_data = '/gift' }, { text = '🏠 Меню', callback_data = '/menu' }]) }}
+{{ IF callback_query.id }}
+  {{ tg_api(editMessageText = { message_id = message.message_id, text = giftListText, parse_mode = 'HTML', reply_markup = { inline_keyboard = giftButtons } }) }}
+{{ ELSE }}
+  {{ tg_api(sendMessage = { text = giftListText, parse_mode = 'HTML', reply_markup = { inline_keyboard = giftButtons } }) }}
+{{ END }}

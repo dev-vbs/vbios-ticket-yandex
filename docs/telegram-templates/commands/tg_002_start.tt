@@ -1,0 +1,15 @@
+{{# Шаблон tg_002_start: /start (+5) #}}
+
+{{# Тип: command; условие: CASE ['/start', '/menu', '/cabinet', '/home', '🌍 Главное Меню', '🔄 Обновить'] #}}
+
+{{# /start (+5). Источник: docs/telegram-bot-template-vbios-local.txt:881 #}}
+
+{{ my_vars = {
+     args0 = args.0
+     bot_message_id = message.message_id
+     }
+}}
+        {{ tpl.id('start').parse('vars', my_vars) }}
+{{ # Конец start с переданными переменными }}
+
+{{# Универсальные команды навигации и отмены. #}}

@@ -1,0 +1,44 @@
+{{# Шаблон tg_048_article: /article #}}
+
+{{# Тип: command; условие: CASE '/article' #}}
+
+{{# /article. Источник: docs/telegram-bot-template-vbios-local.txt:2656 #}}
+
+{{ articleText = BLOCK }}
+📎 <b>Статья · как пользоваться ботом</b>
+<i>Короткая версия для Telegram</i>
+
+<b>Начало работы</b>
+Здесь собраны основные действия: подключение VPN, оплата, управление подписками и безопасность.
+
+<tg-spoiler>ℹ️ Нажмите на скрытый блок, чтобы увидеть пояснение</tg-spoiler>
+
+<b>Подключение</b>
+<blockquote expandable>1. Выберите тариф в разделе «Купить VPN».
+2. Завершите заказ и оплатите его.
+3. Откройте «Мои VPN» → выберите подписку → «Инструкция».</blockquote>
+
+<b>Разделы</b>
+<pre>🌐 VPN        подписки и настройки
+💳 Оплата    баланс и квитанции
+🎁 Подарки   промокоды и бонусы
+📚 Помощь    ответы и инструкции</pre>
+
+<b>Команды</b>
+<code>/start</code> — открыть кабинет
+<code>/help</code> — помощь и инструкции
+<code>/topup</code> — пополнить баланс
+
+<b>Формат сообщений</b>
+<blockquote>Заголовки выделяются жирным.
+Важные пояснения оформляются цитатой.
+Команды и значения — моноширинным кодом.</blockquote>
+
+<pre><code>Статус: ACTIVE
+Оплата: подтверждена
+Подключение: готово</code></pre>
+
+<b>Важно</b>
+<blockquote>Не отправляйте никому персональную ссылку VPN, пароль, CVV или коды подтверждения.</blockquote>
+{{ END }}
+{{ tg_api(sendMessage = { text = articleText, parse_mode = 'HTML', reply_markup = { inline_keyboard = [[{ text = '🌐 Мои VPN', callback_data = '/list' }, { text = '➕ Купить VPN', callback_data = '/pricelist' }], [{ text = '💳 Оплата', callback_data = '/topup' }, { text = '📚 Помощь', callback_data = '/help' }], [{ text = '🏠 Главное меню', callback_data = '/menu' }]] } }) }}

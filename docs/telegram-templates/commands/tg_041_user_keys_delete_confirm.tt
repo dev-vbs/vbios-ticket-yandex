@@ -1,0 +1,12 @@
+{{# Шаблон tg_041_user_keys_delete_confirm: user:keys:delete:confirm #}}
+
+{{# Тип: command; условие: CASE 'user:keys:delete:confirm' #}}
+
+{{# user:keys:delete:confirm. Источник: docs/telegram-bot-template-vbios-local.txt:2339 #}}
+
+{{ owned_delete_service = user.services.list_for_api('usi', args.0) }}
+{{ IF !owned_delete_service.user_service_id || owned_delete_service.status == 'ACTIVE' }}
+  {{ tg_api(sendMessage = { text = 'Удаление недоступно: услуга не найдена или активна. Проверьте список услуг.' }) }}{{ STOP }}
+{{ END }}
+{ "shmServiceDelete": { "usi": {{ toJson(args.0) }}, "callback_data": "/menu", "error": "Не удалось удалить услугу. Проверьте её статус или обратитесь в поддержку." } }
+{{# ── Реферальная программа и бонусы ── #}}

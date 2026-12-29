@@ -1,0 +1,58 @@
+{{# Шаблон tg_116_admin_withdraws_id: admin:withdraws:id #}}
+
+{{# Тип: command; условие: CASE 'admin:withdraws:id' #}}
+
+{{# admin:withdraws:id. Источник: docs/telegram-bot-template-vbios-local.txt:5578 #}}
+
+{{ tg_api( deleteMessage = { message_id = message.message_id } ) }}
+
+{{
+    # Получаем данные списания
+    data = ref(wd.list_for_api('admin', 1, 'filter', {"withdraw_id" = args.0})).first;
+    userData = user.id(data.user_id);
+}}
+
+{{ TEXT = BLOCK }}
+💸 <b>Информация о списании №{{ data.withdraw_id }}</b> 📋
+
+🧑 Пользователь: {{ userData.full_name.replace('"', '\"') }} ({{ userData.user_id }})
+
+📋 Услуга: {{ data.name }} ({{ data.user_service_id }})
+💰 Стоимость: {{ data.cost }}
+📅 Дата создания: {{ data.create_date }}
+📅 Дата списания: {{ data.withdraw_date }}
+📅 Дата окончания по списанию: {{ data.end_date }}
+📊 Кол-во месяцев: {{ data.months }}
+
+<b>💸 Списание:</b>
+<blockquote>
+🏷️ Скидка: {{ data.discount }}%
+🎁 Бонусов: {{ data.bonus }} руб
+<b>💵 Всего: {{ data.total }}</b>
+</blockquote>
+{{ END }}
+
+{{ buttons = [] }}
+
+{{# Кнопка назад к подписке }}
+{{ buttons.push(
+    [
+        { text = "⬅️ Назад", callback_data = "admin:subs:id " _ data.user_service_id _ " " _ userData.user_id }
+    ]
+) }}
+
+{{# Навигационные кнопки меню }}
+{{ buttons.push(
+    [
+        { text = "👨‍💻 Меню " _ (user.settings.role == 'admin' ? 'администратора' : 'модератора'), callback_data = "admin:menu" },
+        { text = "🏠 Главное меню", callback_data = "/menu" }
+    ]
+) }}
+
+{{ tg_api(
+    sendMessage = {
+        text = TEXT,
+        parse_mode = "HTML",
+        reply_markup = { inline_keyboard = buttons }
+    }
+) }}

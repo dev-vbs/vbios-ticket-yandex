@@ -1,0 +1,57 @@
+{{# Шаблон tg_098_admin_subs_change_next_confirm: admin:subs:change:next:confirm #}}
+
+{{# Тип: command; условие: CASE 'admin:subs:change:next:confirm' #}}
+
+{{# admin:subs:change:next:confirm. Источник: docs/telegram-bot-template-vbios-local.txt:4849 #}}
+
+{{# Общие определения, необходимые этому шаблону. #}}
+
+{{ MACRO redirect BLOCK }}
+    {
+        "shmRedirectCallback": { "callback_data": {{ toJson(callback) }} }
+    }
+    {{ STOP }}
+{{ END }}
+
+{{ MACRO sendAlert BLOCK }}
+    {
+        "answerCallbackQuery": {
+            "callback_query_id": {{ toJson(callback_query.id) }},
+            "parse_mode":"HTML",
+            "text": {{ toJson(errtext) }},
+            "show_alert": true
+        }
+    }
+    {{ IF redirect }}
+        ,{
+            "shmRedirectCallback": {
+                "callback_data": {{ toJson(redirect) }}
+            }
+        }
+    {{ END }}
+    {{ STOP }}
+{{ END }}
+
+{{ BLOCK checkAdminRights }}
+    {{ IF user.settings.role != "admin" && user.settings.role != "moderator" }}
+        {{ sendAlert(code=403, errtext='⭕️ Раздел закрыт', redirect=mainMenuCmd) }}
+    {{ END }}
+{{ END }}
+
+{{ PROCESS checkAdminRights }}
+{{
+    nextService = args.1;
+    data = ref(us.list_for_api('admin', 1, 'filter', {"user_service_id" = args.0})).first;
+    userData = user.id(data.user_id);
+    username = userData.full_name.replace('"', '\"');
+    serviceData = service.id(data.service_id);
+    userServiceNext = service.id(nextService);
+
+    
+    IF (ret = userData.us.id(data.user_service_id).set("next", nextService));
+        sendAlert(
+            errtext='✅ Следующий тариф для подписки ' _ serviceData.name _ ' #' _ data.user_service_id _ ' пользователя ' _ username _ ' (' _ userData.user_id _ ') изменён на ' _ userServiceNext.name,
+            redirect='admin:subs:id ' _ data.user_service_id _ ' ' _ userData.user_id
+        );
+    END;
+}}

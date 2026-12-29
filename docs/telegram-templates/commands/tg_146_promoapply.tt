@@ -1,0 +1,22 @@
+{{# Шаблон tg_146_promoapply: /promoapply #}}
+
+{{# Тип: command; условие: CASE '/promoapply' #}}
+
+{{# /promoapply. Источник: docs/telegram-bot-template-vbios-local.txt:6876 #}}
+
+{{ promo_code = start_args.prm }}
+{{ promoRecord = promo.id(promo_code) }}
+{{ promoOwner = '' }}
+{{ IF promoRecord }}{{ promoOwner = promoRecord.get_user_id }}{{ END }}
+{{ IF !promo_code || !promo_code.match('^[A-Z0-9_-]{4,32}$') || !promoOwner }}
+  {{ tg_api(sendMessage = { text = '❌ Промокод не найден, отключён или уже использован.', parse_mode = 'HTML', reply_markup = { inline_keyboard = [[{ text = '🏷 Ввести промокод', callback_data = 'promocode' }], [{ text = '🏠 Главное меню', callback_data = '/menu' }]] } }) }}
+{{ ELSIF promoOwner == user.id }}
+  {{ tg_api(sendMessage = { text = '⚠️ Нельзя активировать собственный промокод. Отправьте его получателю.', parse_mode = 'HTML'  }) }}
+{{ ELSE }}
+  {{ promoResult = promo.apply(promo_code) }}
+  {{ IF promoResult }}
+    {{ tg_api(sendMessage = { text = '✅ Промокод активирован! Проверьте сообщение от бота, бонусный баланс или список услуг.', parse_mode = 'HTML', reply_markup = { inline_keyboard = [[{ text = '👤 Личный кабинет', callback_data = '/profile' }], [{ text = '🏠 Главное меню', callback_data = '/menu' }]] } }) }}
+  {{ ELSE }}
+    {{ tg_api(sendMessage = { text = '❌ Не удалось активировать промокод. Возможно, он истёк или уже использован.', parse_mode = 'HTML', reply_markup = { inline_keyboard = [[{ text = '🏷 Ввести промокод', callback_data = 'promocode' }], [{ text = '💬 Поддержка', callback_data = '/help' }]] } }) }}
+  {{ END }}
+{{ END }}

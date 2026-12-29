@@ -1,0 +1,12 @@
+{{# Шаблон tg_pre_010_elsif_cmd_ticket_cancel: Предварительный обработчик: ELSIF cmd == '/ticket:cancel' #}}
+
+{{# Тип: handler; условие: ELSIF cmd == '/ticket:cancel' #}}
+
+{{# Предварительный обработчик: ELSIF cmd == '/ticket:cancel'. Источник: docs/telegram-bot-template-vbios-local.txt:783 #}}
+
+{{ saved = user.set_settings({ 'state' => '', 'ticketDraftSubject' => '', 'ticketDraftId' => '', 'ticketDraftServiceId' => '' }) }}
+{{ TEXT = BLOCK }}❌ Действие отменено.{{ END }}
+{{ buttons = [[{ text = '🎫 Мои обращения', callback_data = '/tickets' }], [{ text = '🏠 Главное меню', callback_data = '/menu' }]] }}
+{{ IF config.logo.url }}{{ tg_api(sendPhoto = { photo = config.logo.url, caption = TEXT, parse_mode = 'HTML', reply_markup = { inline_keyboard = buttons } }) }}{{ ELSE }}{{ tg_api(sendMessage = { text = TEXT, parse_mode = 'HTML', reply_markup = { inline_keyboard = buttons } }) }}{{ END }}
+
+{{ STOP }}

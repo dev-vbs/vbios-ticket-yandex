@@ -1,0 +1,110 @@
+{{# Шаблон tg_015_checkpay_legacy: /checkpay:legacy #}}
+
+{{# Тип: command; условие: CASE '/checkpay:legacy' #}}
+
+{{# /checkpay:legacy. Источник: docs/telegram-bot-template-vbios-local.txt:1075 #}}
+
+{{ STOP }}
+
+{{ IF callback_query.id }}{{ tg_api(deleteMessage = { message_id = message.message_id }) }}{{ END }}
+
+{{ limit = 1 }}
+{{ offset = args.0 || 0 }}
+
+{{ pays = ref(pay.list_for_api('limit', limit, 'offset', offset)) }}
+
+{{ IF pays.size == 0 }}
+{{ tg_api(sendMessage = {
+    text = '📜 Платежей на этой странице нет. Вернитесь к истории или пополните баланс.',
+    parse_mode = 'HTML',
+    reply_markup = { inline_keyboard = [
+        [{ text = '📜 История платежей', callback_data = '/pays' }],
+        [{ text = '💳 Пополнить баланс', callback_data = '/topup' }],
+        [{ text = '🏠 Главное меню', callback_data = config.bot.mainMenuCmd || '/menu' }]
+    ] }
+}) }}
+{{ STOP }}
+{{ END }}
+
+{{ userPay = pays.first }}
+{{ payData = userPay.comment.object }}
+{{ payMethod = payData.payment_method }}
+{{ payCard = payMethod.card }}
+{{ userData = user.id(userPay.user_id) }}
+
+{{ TEXT = BLOCK }}
+💸 <b>Информация о платеже</b>
+
+🆔 <b>ID:</b> {{ userPay.id }}
+👤 {{ userData.full_name FILTER html }} ({{ userData.user_id }})
+
+📅 <b>Дата:</b> {{ userPay.date }}
+💳 <b>Платежная система:</b> {{ userPay.pay_system_id }}
+💰 <b>Сумма:</b> {{ userPay.money }} руб.
+{{ IF userPay.currency == 'XTR' }}
+⭐ Оплата звёздами: {{ userPay.currency }}
+{{ END }}
+
+{{ IF userPay.comment.comment }}
+📝 Комментарий:
+<blockquote>{{ userPay.comment.comment FILTER html }}</blockquote>
+{{ END }}
+
+📂 <b>Детали:</b>
+<blockquote>
+Статус: {{ payData.status }}
+ID в системе: {{ payData.id }}
+
+{{ IF payCard }}
+Карта: {{ payCard.card_type }}
+Номер: {{ payCard.first6 }}******{{ payCard.last4 }}
+Банк: {{ payCard.issuer_name }} ({{ payCard.issuer_country }})
+Срок: {{ payCard.expiry_month }}/{{ payCard.expiry_year }}
+{{ END }}
+
+{{ IF payMethod.type == 'sbp' }}
+Тип: СБП
+Операция: {{ payMethod.sbp_operation_id }}
+БИК: {{ payMethod.payer_bank_details.bic }}
+{{ END }}
+
+{{ IF payMethod.title.match('YooMoney') }}
+YooMoney: {{ payMethod.title }}
+ID кошелька: {{ payMethod.account_number }}
+{{ END }}
+</blockquote>
+
+{{ END }}
+
+{{ buttons = [] }}
+
+{{ nav = [] }}
+{{ IF offset > 0 }}
+{{ nav.push({ text = '⬅️ Назад', callback_data = '/checkpay ' _ (offset - limit) }) }}
+{{ END }}
+
+{{ IF pays.size == limit }}
+{{ nav.push({ text = '➡️ Далее', callback_data = '/checkpay ' _ (offset + limit) }) }}
+{{ END }}
+
+{{ IF nav.size > 0 }}
+{{ buttons.push(nav) }}
+{{ END }}
+
+{{ buttons.push(
+    [{
+      text = '🏠 Главное меню',
+      callback_data = config.bot.mainMenuCmd
+    }]
+  )
+}}
+
+{{ IF config.logo.url }}
+  {{ tg_api(sendPhoto = { photo = config.logo.url, caption = TEXT,
+      parse_mode = 'HTML', reply_markup = { inline_keyboard = buttons } }) }}
+{{ ELSE }}
+  {{ tg_api(sendMessage = { text = TEXT,
+      parse_mode = 'HTML', reply_markup = { inline_keyboard = buttons } }) }}
+{{ END }}
+
+{{# ── Подписки и настройка подключения ── #}}

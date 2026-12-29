@@ -1,0 +1,29 @@
+{{# Шаблон tg_135_notification_prolongate: notification:prolongate #}}
+
+{{# Тип: command; условие: CASE 'notification:prolongate' #}}
+
+{{# notification:prolongate. Источник: docs/telegram-bot-template-vbios-local.txt:6529 #}}
+
+{{ us = user.us.filter('user_service_id' = args.0).items.0 }}
+{{ USE date }}
+{{ service = us }}
+{{ tg_api(deleteMessage = { message_id = message.message_id }) }}
+
+{{ TEXT = BLOCK }}
+✅ <b>Подписка#{{ service.user_service_id }} - {{ service.name }} продлена!</b>
+
+🗓️ Дата окончания: {{ date.format(service.expire, '%d.%m.%Y') }}
+
+<blockquote>Для подключения нажмите 🔐 Подключиться</blockquote>
+
+🌟 Сервис готов к использованию!
+{{ END }}
+
+{{ buttons = [] }}
+{{ buttons.push([ { text = '🔐 Подключиться', callback_data = '/service ' _ service.user_service_id } ]) }}
+{{ buttons.push([
+    { text = '🔑 Мои ключи', callback_data = '/list' },
+    { text = '🏠 Главное меню', callback_data = '/menu' }
+]) }}
+
+{{ tg_api(sendMessage = { text = TEXT, parse_mode = 'HTML', reply_markup = { inline_keyboard = buttons } }) }}

@@ -1,0 +1,76 @@
+{{# Шаблон tg_109_admin_pays_add_resume: admin:pays:add:resume #}}
+
+{{# Тип: command; условие: CASE 'admin:pays:add:resume' #}}
+
+{{# admin:pays:add:resume. Источник: docs/telegram-bot-template-vbios-local.txt:5240 #}}
+
+{{# Общие определения, необходимые этому шаблону. #}}
+
+{{ MACRO redirect BLOCK }}
+    {
+        "shmRedirectCallback": { "callback_data": {{ toJson(callback) }} }
+    }
+    {{ STOP }}
+{{ END }}
+
+{{ MACRO sendAlert BLOCK }}
+    {
+        "answerCallbackQuery": {
+            "callback_query_id": {{ toJson(callback_query.id) }},
+            "parse_mode":"HTML",
+            "text": {{ toJson(errtext) }},
+            "show_alert": true
+        }
+    }
+    {{ IF redirect }}
+        ,{
+            "shmRedirectCallback": {
+                "callback_data": {{ toJson(redirect) }}
+            }
+        }
+    {{ END }}
+    {{ STOP }}
+{{ END }}
+
+{{ BLOCK checkAdminRights }}
+    {{ IF user.settings.role != "admin" && user.settings.role != "moderator" }}
+        {{ sendAlert(code=403, errtext='⭕️ Раздел закрыт', redirect=mainMenuCmd) }}
+    {{ END }}
+{{ END }}
+
+{{ MACRO checkModeratorRights BLOCK }}
+    {{ IF user.settings.role == "moderator" && user.settings.moderate.$right != 1 }}
+        {{ sendAlert(code=403, errtext="⭕️ Доступ запрещён!", redirect=mainMenuCmd) }}
+    {{ END }}
+{{ END }}
+
+{{ PROCESS checkAdminRights }}
+{{ checkModeratorRights(right='addPays') }}
+{{ IF user.settings.creditType == 'pay_amount' }}
+  {{ ret = user.set_settings({'state' => '', 'creditType' => '', 'creditUserId' => '', 'creditAmount' => ''}) }}
+{{ END }}
+{{ pendingClientId = user.settings.pendingCreditUserId }}
+{{ pendingAmount = user.settings.pendingCreditAmount }}
+{{ IF !pendingClientId.match('^[1-9][0-9]*$') || !pendingAmount.match('^([1-9][0-9]{0,5})(\.[0-9]{1,2})?$') }}
+  {{ tg_api(sendMessage = { text = '⚠️ Данные операции не найдены. Повторите ввод суммы из карточки клиента.', parse_mode = 'HTML'  }) }}
+  {{ STOP }}
+{{ END }}
+{{ pendingClient = user.id(pendingClientId) }}
+{{ IF !pendingClient.id }}{{ tg_api(sendMessage = { text = '❌ Получатель не найден. Начисление не выполнено.', parse_mode = 'HTML'  }) }}{{ STOP }}{{ END }}
+{{ pendingComment = user.settings.creditComment || '' }}
+{{ pendingReview = BLOCK }}
+🔎 <b>Проверьте получателя перед зачислением</b>
+
+🧑 Получатель: {{ pendingClient.full_name FILTER html }}
+🆔 ID: <code>{{ pendingClient.user_id }}</code>
+💰 Сумма: <b>{{ pendingAmount }} ₽</b>
+📝 Комментарий: {{ IF pendingComment }}{{ pendingComment FILTER html }}{{ ELSE }}<i>не добавлен</i>{{ END }}
+
+Проверьте данные. Кнопка «Проверить начисление» откроет финальное подтверждение; до его нажатия деньги не зачисляются.
+{{ END }}
+{{ tg_api(sendMessage = { text = pendingReview, parse_mode = 'HTML', reply_markup = { inline_keyboard = [
+  [{ text = pendingComment ? '✏️ Изменить комментарий' : '📝 Добавить комментарий', callback_data = 'admin:pays:add:comment ' _ pendingClient.user_id _ ' ' _ pendingAmount }],
+  [{ text = '🔎 Проверить начисление', callback_data = 'admin:pays:add:review ' _ pendingClient.user_id _ ' ' _ pendingAmount }],
+  [{ text = '✖️ Отменить начисление', callback_data = 'admin:pays:add:manual:cancel ' _ pendingClient.user_id }]
+] } }) }}
+{{ STOP }}

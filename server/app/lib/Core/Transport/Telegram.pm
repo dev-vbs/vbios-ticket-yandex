@@ -235,6 +235,153 @@ sub user_profiles {
     return wantarray ? @profiles : \@profiles;
 }
 
+sub _telegram_profile_available {
+    my ( $settings, $required_profile ) = @_;
+
+    return 0 unless ref($settings) eq 'HASH';
+    my $telegram = $settings->{telegram};
+    return 0 unless ref($telegram) eq 'HASH';
+
+    my $usable = sub {
+        my ( $profile ) = @_;
+        return 0 unless ref($profile) eq 'HASH';
+        return 0 unless defined $profile->{chat_id} && "$profile->{chat_id}" ne '';
+        my $status = $profile->{status} || '';
+        return $status ne 'kicked' && $status ne 'left' && $status ne 'chat_not_found';
+    };
+
+    my $legacy_available = $usable->( $telegram );
+    if ( defined $required_profile && $required_profile ne '' ) {
+        return 1 if $usable->( $telegram->{$required_profile} );
+        return 1 if $required_profile eq 'telegram_bot' && $legacy_available;
+        return 0;
+    }
+
+    return 1 if $legacy_available;
+    for my $profile ( values %$telegram ) {
+        return 1 if $usable->( $profile );
+    }
+    return 0;
+}
+
+sub _telegram_broadcast_counter {
+    my ( $self, $kind, $batch_id, $increment ) = @_;
+
+    return unless $batch_id && $increment;
+    my $cache = eval { $self->cache } or return;
+    my $key = "shm:broadcast:$kind:$batch_id";
+    eval {
+        $cache->redis->incrby( $key, $increment );
+        $cache->redis->expire( $key, 30 * 86400 );
+        1;
+    };
+    return;
+}
+
+sub _dispatch_telegram_broadcast {
+    my ( $self, $task, $settings ) = @_;
+
+    my $batch_id = $settings->{broadcast_batch_id} // '';
+    unless ( $batch_id =~ /^[1-9][0-9]*$/ ) {
+        return FAIL, { error => 'Не задан корректный broadcast_batch_id рассылки' };
+    }
+
+    unless ( get_service('SpoolQueue', _id => $batch_id ) ) {
+        return FAIL, { error => "Очередь рассылки #$batch_id не найдена" };
+    }
+
+    my $page_size = int( $settings->{broadcast_page_size} || 250 );
+    $page_size = 1 if $page_size < 1;
+    $page_size = 500 if $page_size > 500;
+
+    my $offset = int( $settings->{broadcast_offset} || 0 );
+    $offset = 0 if $offset < 0;
+
+    my $dbh = $self->dbh;
+    my $rows = $dbh->selectall_arrayref(
+        'SELECT user_id, settings FROM users WHERE block = 0 AND user_id > 0 ORDER BY user_id LIMIT ? OFFSET ?',
+        { Slice => {} }, $page_size + 1, $offset,
+    ) || [];
+
+    my $has_more = @$rows > $page_size;
+    pop @$rows if $has_more;
+
+    my @recipients;
+    my $skipped = 0;
+    for my $row ( @$rows ) {
+        my $user_settings = eval { decode_json( $row->{settings} || '{}' ) } || {};
+        if ( _telegram_profile_available( $user_settings, $settings->{broadcast_profile} ) ) {
+            push @recipients, $row->{user_id};
+        } else {
+            $skipped++;
+        }
+    }
+
+    my $spool = get_service('spool');
+    my $owner_id = $task->user_id || $self->user_id;
+    my @child_settings = (
+        %$settings,
+        broadcast_dispatcher => 0,
+        broadcast_recipient  => 1,
+        broadcast_offset     => $offset,
+    );
+
+    my $ok = eval {
+        for my $recipient_id ( @recipients ) {
+            my $task_id = $spool->add(
+                user_id  => $recipient_id,
+                prio     => 50,
+                queue_id => $batch_id,
+                event    => {
+                    name  => 'BOT_BROADCAST_RECIPIENT',
+                    title => 'Доставка рассылки Telegram',
+                },
+                settings => { @child_settings },
+            );
+            die 'spool.add returned empty task id' unless $task_id;
+        }
+
+        if ( $has_more ) {
+            my $next_id = $spool->add(
+                user_id  => $owner_id,
+                prio     => 1,
+                queue_id => $batch_id,
+                event    => {
+                    name  => 'BOT_BROADCAST',
+                    title => 'Диспетчер рассылки Telegram',
+                },
+                settings => {
+                    %$settings,
+                    broadcast_dispatcher => 1,
+                    broadcast_offset     => $offset + scalar(@$rows),
+                },
+            );
+            die 'spool.add returned empty dispatcher id' unless $next_id;
+        }
+        1;
+    };
+
+    unless ( $ok ) {
+        my $error = $@ || 'неизвестная ошибка spool.add';
+        eval { $self->dbh->rollback };
+        return FAIL, { error => "Не удалось поставить рассылку в очередь: $error" };
+    }
+
+    $self->_telegram_broadcast_counter( 'scanned', $batch_id, scalar @$rows );
+    $self->_telegram_broadcast_counter( 'queued',  $batch_id, scalar @recipients );
+    $self->_telegram_broadcast_counter( 'skipped', $batch_id, $skipped );
+
+    return SUCCESS, {
+        msg            => 'Рассылка поставлена в очередь Telegram',
+        batch_id       => $batch_id,
+        scanned        => scalar @$rows,
+        queued         => scalar @recipients,
+        skipped        => $skipped,
+        next_offset    => $has_more ? $offset + scalar(@$rows) : undef,
+        has_more       => $has_more ? 1 : 0,
+    };
+}
+
 sub task_send {
     my $self = shift;
     my $task = shift;
@@ -252,45 +399,42 @@ sub task_send {
         %{ $task->settings },
     );
 
+    # The dispatcher only expands one page of the broadcast into recipient
+    # tasks. It never renders the broadcast template for the administrator.
+    if ( $settings{broadcast_dispatcher} ) {
+        return $self->_dispatch_telegram_broadcast( $task, \%settings );
+    }
+
     my $template = $self->template( $settings{template_id} );
     unless ( $template ) {
         return undef, {
             error => "template with id `$settings{template_id}` not found",
-        }
+        };
     }
 
     my $tpl_settings_tg = $template->settings->{telegram} || {};
     # Telegram templates may call tg_api() while they are being rendered.
     # Load the selected profile now (token + user chat_id), not only later in
     # send(), which runs after rendering and is bypassed by direct tg_api calls.
-    $self->profile( $tpl_settings_tg->{profile} ) if $tpl_settings_tg->{profile};
+    my $profile = $settings{broadcast_profile} || $tpl_settings_tg->{profile};
+    $self->profile( $profile ) if $profile;
 
     # Override chat_id if present (for backward compatible)
     $self->{chat_id} = $tpl_settings_tg->{chat_id} if $tpl_settings_tg->{chat_id};
 
     my $push_enabled = $tpl_settings_tg->{push_enable} || $settings{push_enable};
-
-    # Save the shared article before checking the recipient's Telegram profile.
-    # The dispatcher task may belong to an administrator without a Telegram
-    # profile, while its child tasks still deliver the message to users.
-    if ($settings{broadcast_dispatcher} && $settings{broadcast_batch_id}) {
-        eval {
-            my $article = defined($settings{broadcast_text}) ? $settings{broadcast_text} : '';
-            $article =~ s/<[^>]+>//g;
-            $article =~ s/^\s+|\s+$//g;
-            my $db = $self->dbh;
-            $db->do(q{CREATE TABLE IF NOT EXISTS cabinet_news (id VARCHAR(64) NOT NULL PRIMARY KEY,title VARCHAR(255) NOT NULL,body MEDIUMTEXT NOT NULL,media_id VARCHAR(255) DEFAULT NULL,media_type VARCHAR(32) DEFAULT NULL,created_at DATETIME NOT NULL,expires_at DATETIME NOT NULL,KEY cabinet_news_expires (expires_at)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4});
-            $db->do('INSERT INTO cabinet_news (id,title,body,media_id,media_type,created_at,expires_at) VALUES (?,?,?,?,?,NOW(),DATE_ADD(NOW(), INTERVAL 24 HOUR)) ON DUPLICATE KEY UPDATE title=VALUES(title),body=VALUES(body),media_id=VALUES(media_id),media_type=VALUES(media_type),expires_at=VALUES(expires_at)', undef, 'tg-' . $settings{broadcast_batch_id}, $settings{broadcast_title} || 'Новость vBios', $article, $settings{broadcast_photo} || undef, $settings{broadcast_media_type} || ($settings{broadcast_photo} ? 'photo' : 'text'));
-            $db->commit;
-            1;
-        } or logger->error('Не удалось сохранить рассылку в MySQL: ' . ($@ || 'unknown database error'));
-    }
+    my $is_broadcast_recipient = $settings{broadcast_recipient} ? 1 : 0;
+    my $broadcast_batch = $settings{broadcast_batch_id};
 
     my $has_telegram = scalar $self->user_profiles();
-    unless ($has_telegram || $push_enabled) {
-        return SUCCESS, {
-            error => "Пользователь ещё не добавил этого бота",
+    unless ( $has_telegram || $push_enabled ) {
+        if ( $is_broadcast_recipient ) {
+            $self->_telegram_broadcast_counter( 'skipped', $broadcast_batch, 1 );
+            return SKIP, { msg => 'Пользователь ещё не добавил этого бота' };
         }
+        return SUCCESS, {
+            error => 'Пользователь ещё не добавил этого бота',
+        };
     }
 
     my $message = $template->parse(
@@ -303,26 +447,23 @@ sub task_send {
             response => sub { $self->response },
         },
     );
-    return SUCCESS, { msg => "Шаблон не содержит данных" } unless $message;
+    unless ( $message ) {
+        if ( $is_broadcast_recipient ) {
+            $self->_telegram_broadcast_counter( 'failed', $broadcast_batch, 1 );
+            return FAIL, { error => 'Шаблон рассылки не содержит данных' };
+        }
+        return SUCCESS, { msg => 'Шаблон не содержит данных' };
+    }
 
-    # Create one cabinet article for a Telegram broadcast before fan-out.
-    # This is deliberately independent of the recipient's broadcast toggle.
-    # The toggle controls delivery to that user, while the article itself is
-    # shared and must exist in the database even when the first recipient is
-    # not subscribed to cabinet broadcasts.
+    # Optional cabinet notification is opt-in for ordinary template events.
+    # Telegram broadcasts must never appear in the cabinet unless a separate
+    # cabinet_broadcast_news template is invoked explicitly.
     my $cabinet_allowed = 1;
-    if (!ref($message) && ($push_enabled || $settings{broadcast_dispatcher})) {
+    if ( !$is_broadcast_recipient && !ref($message) && $push_enabled ) {
         my $recipient_id = $task->settings->{user_id} || $self->user_id;
-        # A broadcast entered in the Telegram admin flow is kept verbatim.
-        # The rendered template is only a transport wrapper and may contain
-        # a shortened preview, so it must not become the cabinet article.
-        my $article = $settings{broadcast_dispatcher} && defined($settings{broadcast_text})
-            ? $settings{broadcast_text} : $message;
-        my $plain = $article;
+        my $plain = $message;
         $plain =~ s/<[^>]+>//g;
         $plain =~ s/^\s+|\s+$//g;
-        # Cabinet news keeps the complete text. Web Push applies its own
-        # payload limit later, while the cabinet retains the full message.
         eval {
             my $owner = eval { $self->user };
             if (!$owner || !$recipient_id || !$owner->can('id') || $owner->id != $recipient_id) {
@@ -332,25 +473,25 @@ sub task_send {
             if (exists($owner->settings->{cabinet_broadcasts_enabled}) && !$owner->settings->{cabinet_broadcasts_enabled}) {
                 $cabinet_allowed = 0;
             } else {
-            my $now = time;
-            my $items = $owner->settings->{cabinet_notifications};
+                my $now = time;
+                my $items = $owner->settings->{cabinet_notifications};
                 $items = [] unless ref($items) eq 'ARRAY';
-            $items = [ grep { ref($_) eq 'HASH' && (($now - ($_->{created_at} || 0)) < 86400) } @$items ];
-            my $news_id = ($settings{broadcast_batch_id} || $now) . '-' . ($recipient_id || 0);
-            unshift @$items, {
-                id => $news_id,
-                title => $settings{broadcast_title} || $tpl_settings_tg->{push_title} || 'Новость vBios',
-                body => $plain,
-                media_id => $settings{broadcast_photo} || undef,
-                media_type => $settings{broadcast_media_type} || ($settings{broadcast_photo} ? 'photo' : 'text'),
-                source_message_id => $settings{broadcast_source_message_id} || undef,
-                source_chat_id => $settings{broadcast_source_chat_id} || undef,
-                url => '/news/' . $news_id,
-                created => scalar localtime,
-                created_at => $now,
-                kind => 'broadcast',
-            };
-            splice @$items, 30 if @$items > 30;
+                $items = [ grep { ref($_) eq 'HASH' && (($now - ($_->{created_at} || 0)) < 86400) } @$items ];
+                my $news_id = ($settings{broadcast_batch_id} || $now) . '-' . ($recipient_id || 0);
+                unshift @$items, {
+                    id => $news_id,
+                    title => $settings{broadcast_title} || $tpl_settings_tg->{push_title} || 'Новость vBios',
+                    body => $plain,
+                    media_id => $settings{broadcast_photo} || undef,
+                    media_type => $settings{broadcast_media_type} || ($settings{broadcast_photo} ? 'photo' : 'text'),
+                    source_message_id => $settings{broadcast_source_message_id} || undef,
+                    source_chat_id => $settings{broadcast_source_chat_id} || undef,
+                    url => '/news/' . $news_id,
+                    created => scalar localtime,
+                    created_at => $now,
+                    kind => 'broadcast',
+                };
+                splice @$items, 30 if @$items > 30;
                 $owner->set_settings({ cabinet_notifications => $items });
             }
             1;
@@ -359,7 +500,7 @@ sub task_send {
 
     # Optional delivery of the same local template to the user's cabinet.
     # It is opt-in so menus and callback acknowledgements do not create noise.
-    if ($push_enabled && $cabinet_allowed && !ref($message)) {
+    if ( !$is_broadcast_recipient && $push_enabled && $cabinet_allowed && !ref($message) ) {
         my $recipient_id = $task->settings->{user_id} || $self->user_id;
         my $push_body = $message;
         $push_body =~ s/<[^>]+>//g;
@@ -378,9 +519,14 @@ sub task_send {
         } or logger->error('Telegram template push delivery failed');
     }
 
-    return SUCCESS, { msg => 'Push отправлен' } unless $has_telegram;
+    unless ( $has_telegram ) {
+        return SUCCESS, { msg => 'Push отправлен' };
+    }
 
-    if ( my $tg_method = $tpl_settings_tg->{raw} ) {
+    if ( $is_broadcast_recipient && !ref($message) && $message =~ /^\s*[\[{]/ ) {
+        my $json = eval { decode_json( $message ) };
+        $message = $json if ref $json eq 'HASH' || ref $json eq 'ARRAY';
+    } elsif ( my $tg_method = $tpl_settings_tg->{raw} ) {
         my $json = decode_json( $message );
         $message = $json if ref $json eq 'HASH' || ref $json eq 'ARRAY';
     } elsif ( my $tg_method = $tpl_settings_tg->{method} ) {
@@ -393,18 +539,28 @@ sub task_send {
     }
 
     my ( $ret ) = $self->send( $message );
-    my $tg_answer_error = $ret->{error};
+    my $tg_answer_error = ref($ret) eq 'HASH' ? $ret->{error} : undef;
 
     if ( ref $tg_answer_error eq 'HASH' ) {
-            # Check `error` field from Telegram answer
-            return SUCCESS, $ret if $tg_answer_error->{error_code} == 403; # skip
-            return undef, $ret if $tg_answer_error->{error_code} == 400; # bad request
-            return undef, $ret if $tg_answer_error->{error_code} == 404; # method not found
-            return FAIL, $ret; # retry
+        # Check `error` field from Telegram answer
+        if ( $tg_answer_error->{error_code} == 403 ) {
+            $self->_telegram_broadcast_counter( 'skipped', $broadcast_batch, 1 ) if $is_broadcast_recipient;
+            return SUCCESS, $ret; # skip
+        }
+        $self->_telegram_broadcast_counter( 'failed', $broadcast_batch, 1 ) if $is_broadcast_recipient;
+        return undef, $ret if $tg_answer_error->{error_code} == 400; # bad request
+        return undef, $ret if $tg_answer_error->{error_code} == 404; # method not found
+        return FAIL, $ret; # retry
     }
 
-    if ( $ret->{error_info} ) {
+    if ( ref($ret) eq 'HASH' && $ret->{error_info} ) {
+        $self->_telegram_broadcast_counter( 'failed', $broadcast_batch, 1 ) if $is_broadcast_recipient;
         return FAIL, $ret;
+    }
+
+    if ( $is_broadcast_recipient ) {
+        my $accepted = ref($ret) eq 'HASH' && ($ret->{message} || '') eq 'successful';
+        $self->_telegram_broadcast_counter( $accepted ? 'accepted' : 'skipped', $broadcast_batch, 1 );
     }
 
     return SUCCESS, $ret;

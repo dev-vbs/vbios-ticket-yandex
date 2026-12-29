@@ -1,0 +1,23 @@
+{{# Шаблон tg_066_admin_menu_system: admin:menu:system #}}
+
+{{# Тип: command; условие: CASE 'admin:menu:system' #}}
+
+{{# admin:menu:system. Источник: docs/telegram-bot-template-vbios-local.txt:3347 #}}
+
+{{ IF callback_query.id }}{{ tg_api(deleteMessage = { message_id = message.message_id }) }}{{ END }}
+{{ sectionText = BLOCK }}
+⚙️ <b>Система и настройки</b>
+
+Настройки управляют поведением бота.
+
+⚠️ Очистка данных доступна только главному администратору и требует подтверждения.
+{{ END }}
+{{ sectionButtons = [[{ text = '⚙️ Настройки бота', callback_data = 'admin:settings' }]] }}
+{{ IF user.settings.role == 'admin' }}
+  {{ sectionButtons.push([{ text = '🧹 Очистить неактивных', callback_data = 'admin:delete_inactive_users' }]) }}
+  {{ sectionButtons.push([{ text = '🗑 Очистить историю задач', callback_data = 'admin:truncate_spool_history' }]) }}
+  {{ sectionButtons.push([{ text = '🔔 Настройки уведомлений', callback_data = 'admin:settings:notifications' }]) }}
+  {{ sectionButtons.push([{ text = '🧪 Тестовый режим', callback_data = 'admin:settings:test' }]) }}
+{{ END }}
+{{ sectionButtons.push([{ text = '⬅️ Панель администратора', callback_data = 'admin:menu' }]) }}
+{{ tg_api(sendMessage = { text = sectionText, parse_mode = 'HTML', reply_markup = { inline_keyboard = sectionButtons } }) }}

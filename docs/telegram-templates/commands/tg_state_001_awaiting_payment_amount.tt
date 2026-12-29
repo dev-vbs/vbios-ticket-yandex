@@ -1,0 +1,9 @@
+{{# Шаблон tg_state_001_awaiting_payment_amount: Состояние awaiting_payment_amount #}}
+
+{{# Тип: state; условие: IF user.settings.state == 'awaiting_payment_amount' #}}
+
+{{# Состояние awaiting_payment_amount. Источник: docs/telegram-bot-template-vbios-local.txt:7774 #}}
+
+{{ paymentState = user.set_settings({'state' => ''}) }}
+{{ tg_api(sendMessage = { text = '💳 Ввод суммы теперь выполняется в защищённой форме оплаты.', parse_mode = 'HTML', reply_markup = { inline_keyboard = [[{ text = '💳 Открыть Web App', url = config.api.url _ '/shm/v1/template/telegram_payment?format=html&session_id=' _ user.gen_session.id _ '&uid=' _ user.id _ '&profile=' _ (tpl.settings.telegram.username || tpl.settings.username || 'telegram_bot') }]] } }) }}
+  {{ STOP }}

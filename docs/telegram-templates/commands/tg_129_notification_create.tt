@@ -1,0 +1,71 @@
+{{# Шаблон tg_129_notification_create: notification:create #}}
+
+{{# Тип: command; условие: CASE 'notification:create' #}}
+
+{{# notification:create. Источник: docs/telegram-bot-template-vbios-local.txt:6339 #}}
+
+{{ us = user.us.filter('user_service_id' = args.0).items.0 }}
+{{ USE date }}
+{{ funnelDay = date.format(date.now, '%Y%m%d') }}
+{{ activationOnceKey = 'shm:bot:funnel:activated_once:' _ user.id _ ':' _ args.0 }}
+{{ IF !cache.get(activationOnceKey) }}
+  {{ activationOnce = cache.set(activationOnceKey, 1, 2592000) }}
+  {{ funnelCount = cache.increment('shm:bot:funnel:service_activated:' _ funnelDay, 2592000) }}
+{{ END }}
+{{ service = us }}
+{{ tg_api( deleteMessage = { message_id = message.message_id } ) }}
+
+{{ TEXT = BLOCK }}
+🎉 <b>Ура! Ваш новый ключ создан 🎊</b>
+
+🔑 <b>#{{ service.user_service_id }} – {{ service.name }}</b> теперь готов к использованию!
+
+━━━━━━━━━━━━━━━━━━
+📋 <b>Детали вашей услуги:</b>
+📂 Категория: <i>{{ service.category || 'Не указана' }}</i>
+🗓️ Действует до: <b>{{ date.format(service.expire, '%d.%m.%Y') }}</b>
+👤 Пользователь: <i>{{ user.id(service.user_id).login || 'N/A' }}</i> (ID: {{ service.user_id }})
+
+{{ IF service.data_limit }}
+📊 Лимит данных: <b>{{ service.data_limit == 0 ? 'Безлимит' : (service.data_limit / 1000000000) + ' ГБ' }}</b>
+{{ END }}
+━━━━━━━━━━━━━━━━━━
+
+🚀 <b>Совет:</b> Нажмите «Подключиться», чтобы сразу начать пользоваться сервисом без лишних шагов!
+{{ END }}
+
+{{ buttons = [] }}
+
+{{ buttons.push(
+    [{
+        text = '🔐 Подключиться',
+        callback_data = '/service ' _ service.user_service_id
+    }]
+)}}
+
+{{ buttons.push(
+    [{
+        text = 'ℹ️ Подробности',
+        callback_data = '/service_info ' _ service.user_service_id
+    }]
+)}}
+
+{{ buttons.push(
+    [{
+        text = '🔑 Все ключи',
+        callback_data = '/list'
+    }]
+    [{
+        text = '🏠 Главное меню',
+        callback_data = '/menu'
+    }]
+)}}
+
+{{ tg_api(
+    sendMessage = {
+        text = TEXT
+        reply_markup = {
+            inline_keyboard = buttons
+        }
+    }
+) }}
